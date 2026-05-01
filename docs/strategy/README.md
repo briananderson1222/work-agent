@@ -14,6 +14,7 @@
 | [differentiators.md](differentiators.md) | What makes Stallion different (tiered, with honest current-state) | When evaluating features or positioning |
 | [competitive-landscape.md](competitive-landscape.md) | Competitor analysis, steal list, industry gaps | When ideating or prioritizing |
 | [roadmap.md](roadmap.md) | Phased execution plan with checkboxable tasks | When picking up implementation work |
+| [phase2-registry-security-audit-prep.md](phase2-registry-security-audit-prep.md) | Phase 2 registry and install-security audit prep | Before implementing registry install hardening |
 | [execution-pattern.md](execution-pattern.md) | How any AI or human picks up and progresses work | Before starting any task |
 | [vision/ai-ui-bridge.md](vision/ai-ui-bridge.md) | The AI <-> UI bridge north star | When working on bridge-related features |
 | [ideation-log.md](ideation-log.md) | Running log of ideation session outputs | When reviewing past ideation |
