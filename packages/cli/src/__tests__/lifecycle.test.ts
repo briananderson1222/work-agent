@@ -798,6 +798,93 @@ describe('collectDoctorReport', () => {
       ]),
     );
   });
+
+  it('reports missing provider and runtime states with actionable fixes', async () => {
+    const { lifecycle } = await loadLifecycleModule();
+
+    const report = await lifecycle.collectDoctorReport({
+      checkOllama: async () => false,
+      env: {},
+      exec: (command) => {
+        if (command === 'node -v') return 'v22.0.0';
+        if (command === 'npm -v') return '10.0.0';
+        if (command === 'git --version') return 'git version 2.42.0';
+        if (command === 'tsx --version') return 'tsx v4.0.0';
+        return null;
+      },
+      exists: () => false,
+      readJson: (_path, fallback) => fallback,
+    });
+
+    expect(report.chatReady).toBe(false);
+    expect(report.runtimeReady).toBe(false);
+    expect(report.recommendation).toContain('No chat-capable path');
+    expect(report.providerState).toEqual({
+      configured: [],
+      detected: [],
+      effective: null,
+    });
+    expect(report.runtimeState).toEqual({
+      configured: [],
+      detected: [],
+      effective: null,
+    });
+    expect(report.fixCommands).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: 'Start a local Ollama runtime',
+          command: 'ollama serve',
+          reason: expect.stringContaining('No chat-capable provider'),
+        }),
+        expect.objectContaining({
+          label: 'Review connected runtimes',
+          command: 'stallion connections runtimes',
+        }),
+      ]),
+    );
+  });
+
+  it('reports configured runtime state separately from missing chat setup', async () => {
+    const { lifecycle } = await loadLifecycleModule();
+
+    const report = await lifecycle.collectDoctorReport({
+      checkOllama: async () => false,
+      env: {},
+      exec: (command) => {
+        if (command === 'node -v') return 'v22.0.0';
+        if (command === 'npm -v') return '10.0.0';
+        if (command === 'git --version') return 'git version 2.42.0';
+        if (command === 'tsx --version') return 'tsx v4.0.0';
+        return null;
+      },
+      exists: (path) => path.endsWith('app.json'),
+      readJson: (path, fallback) => {
+        if (path.endsWith('app.json')) {
+          return {
+            runtimeConnections: {
+              codex: { enabled: true },
+            },
+          } as typeof fallback;
+        }
+        return fallback;
+      },
+    });
+
+    expect(report.chatReady).toBe(false);
+    expect(report.runtimeReady).toBe(true);
+    expect(report.providerState.effective).toBeNull();
+    expect(report.runtimeState).toEqual({
+      configured: ['codex'],
+      detected: [],
+      effective: 'codex',
+    });
+    expect(report.fixCommands).toEqual([
+      expect.objectContaining({
+        label: 'Start a local Ollama runtime',
+        command: 'ollama serve',
+      }),
+    ]);
+  });
 });
 
 describe('upgrade', () => {

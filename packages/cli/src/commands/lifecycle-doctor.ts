@@ -396,7 +396,35 @@ export async function doctor(): Promise<void> {
     `  Effective provider: ${report.providerState.effective ?? 'none'}`,
   );
   console.log(
+    `  Configured providers: ${
+      report.providerState.configured.length > 0
+        ? report.providerState.configured.join(', ')
+        : 'none'
+    }`,
+  );
+  console.log(
+    `  Detected providers: ${
+      report.providerState.detected.length > 0
+        ? report.providerState.detected.join(', ')
+        : 'none'
+    }`,
+  );
+  console.log(
     `  Effective runtime: ${report.runtimeState.effective ?? 'none'}`,
+  );
+  console.log(
+    `  Configured runtimes: ${
+      report.runtimeState.configured.length > 0
+        ? report.runtimeState.configured.join(', ')
+        : 'none'
+    }`,
+  );
+  console.log(
+    `  Detected runtimes: ${
+      report.runtimeState.detected.length > 0
+        ? report.runtimeState.detected.join(', ')
+        : 'none'
+    }`,
   );
   console.log(`\n  Next: ${report.recommendation}`);
 
