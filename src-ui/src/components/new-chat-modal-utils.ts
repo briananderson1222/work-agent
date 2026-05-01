@@ -2,12 +2,14 @@ import type { RuntimeConnectionView } from '@stallion-ai/contracts/tool';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
-  buildRuntimeChatAgent,
-  canAgentStartChat,
   connectionStatusLabel,
   isRuntimeConnectionSelectable,
   runtimeCatalogSourceLabel,
 } from '../utils/execution';
+import {
+  buildProjectScopedRuntimeChatAgents,
+  selectProjectScopedChatAgents,
+} from './agent-selection-policy';
 
 export const GLOBAL_CONTEXT = '__global__';
 
@@ -151,33 +153,24 @@ export function buildNewChatModalViewModel({
   const isGlobal = selectedContext === GLOBAL_CONTEXT;
 
   const query = agentSearch.toLowerCase();
-  const chatReadyAgents = agents.filter(
-    (agent) =>
-      canAgentStartChat(agent, runtimeConnections) &&
-      (!selectedProjectAgentFilter ||
-        selectedProjectAgentFilter.length === 0 ||
-        selectedProjectAgentFilter.includes(agent.slug)),
-  );
-  const providerManagedSet = new Set(providerManagedAgentSlugs);
-  const providerManagedAgents = agents.filter(
-    (agent) =>
-      providerManagedSet.has(agent.slug) &&
-      (!selectedProjectAgentFilter ||
-        selectedProjectAgentFilter.length === 0 ||
-        selectedProjectAgentFilter.includes(agent.slug)),
-  );
+  const { chatReadyAgents, providerManagedAgents } =
+    selectProjectScopedChatAgents({
+      agents,
+      runtimeConnections,
+      selectedProjectAgentFilter,
+      providerManagedAgentSlugs,
+    });
   const existingRuntimeChatSlugs = new Set(
     chatReadyAgents
       .filter((agent) => agent.slug.startsWith('__runtime:'))
       .map((agent) => agent.slug),
   );
-  const runtimeChats = runtimeConnections
-    .filter(
-      (connection) =>
-        connection.type !== 'acp' && isRuntimeConnectionSelectable(connection),
-    )
-    .map((connection) => buildRuntimeChatAgent(connection) as AgentData)
-    .filter((agent) => !existingRuntimeChatSlugs.has(agent.slug));
+  const runtimeChats = buildProjectScopedRuntimeChatAgents({
+    runtimeConnections,
+    selectedProjectAgentFilter,
+    isRuntimeConnectionSelectable,
+    existingRuntimeChatSlugs,
+  });
   const runtimeChatSlugs = new Set(
     [...runtimeChats, ...chatReadyAgents]
       .filter((agent) => agent.slug.startsWith('__runtime:'))

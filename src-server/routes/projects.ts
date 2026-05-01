@@ -7,6 +7,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { KnowledgeNamespaceConfig } from '@stallion-ai/contracts/knowledge';
 import type { PluginManifest } from '@stallion-ai/contracts/plugin';
+import {
+  normalizeProjectAgentScope,
+  validateLayoutAgentReferences,
+  validateProjectAgentScope,
+} from '@stallion-ai/contracts/project-reference-integrity';
 import { Hono } from 'hono';
 import type { IStorageAdapter } from '../domain/storage-adapter.js';
 import type { ProjectService } from '../services/project-service.js';
@@ -125,12 +130,43 @@ function registerPluginNamespaces(
   });
 }
 
+interface ProjectRouteDeps {
+  listAgentSlugs?: () => Promise<string[]> | string[];
+}
+
 export function createProjectRoutes(
   projectService: ProjectService,
   storageAdapter: IStorageAdapter,
   projectHomeDir: string,
+  deps: ProjectRouteDeps = {},
 ) {
   const app = new Hono();
+
+  async function readKnownAgentSlugs(): Promise<string[] | undefined> {
+    return deps.listAgentSlugs ? await deps.listAgentSlugs() : undefined;
+  }
+
+  function normalizeProjectBody<T extends Record<string, unknown>>(body: T): T {
+    if (!Object.hasOwn(body, 'agents')) return body;
+    return {
+      ...body,
+      agents: normalizeProjectAgentScope(
+        body.agents === null
+          ? undefined
+          : (body.agents as string[] | undefined),
+      ),
+    };
+  }
+
+  function integrityError(
+    diagnostics: ReturnType<typeof validateProjectAgentScope>,
+  ) {
+    return {
+      success: false,
+      error: diagnostics[0]?.message ?? 'Invalid project references',
+      diagnostics,
+    };
+  }
 
   // List all projects
   app.get('/', async (c) => {
@@ -145,7 +181,16 @@ export function createProjectRoutes(
   // Create project
   app.post('/', validate(projectCreateSchema), async (c) => {
     try {
-      const body = getBody(c);
+      const body = normalizeProjectBody(getBody(c));
+      const knownAgentSlugs = await readKnownAgentSlugs();
+      if (knownAgentSlugs) {
+        const diagnostics = validateProjectAgentScope(body as any, {
+          knownAgentSlugs,
+        });
+        if (diagnostics.length > 0) {
+          return c.json(integrityError(diagnostics), 400);
+        }
+      }
       const project = await projectService.createProject(body);
       projectOps.add(1, { op: 'create' });
       return c.json({ success: true, data: project }, 201);
@@ -159,7 +204,20 @@ export function createProjectRoutes(
     try {
       const slug = param(c, 'slug');
       const project = await projectService.getProject(slug);
-      return c.json({ success: true, data: project });
+      const knownAgentSlugs = await readKnownAgentSlugs();
+      const diagnostics = knownAgentSlugs
+        ? validateProjectAgentScope(project, {
+            knownAgentSlugs,
+            severity: 'warning',
+          })
+        : [];
+      return c.json({
+        success: true,
+        data:
+          diagnostics.length > 0
+            ? { ...project, _integrityDiagnostics: diagnostics }
+            : project,
+      });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 404);
     }
@@ -169,7 +227,18 @@ export function createProjectRoutes(
   app.put('/:slug', validate(projectUpdateSchema), async (c) => {
     try {
       const slug = param(c, 'slug');
-      const body = getBody(c);
+      const body = normalizeProjectBody(getBody(c));
+      const knownAgentSlugs = await readKnownAgentSlugs();
+      if (knownAgentSlugs) {
+        const existing = await projectService.getProject(slug);
+        const diagnostics = validateProjectAgentScope(
+          { ...existing, ...body },
+          { knownAgentSlugs },
+        );
+        if (diagnostics.length > 0) {
+          return c.json(integrityError(diagnostics), 400);
+        }
+      }
       const updated = await projectService.updateProject(slug, body);
       projectOps.add(1, { op: 'update' });
       return c.json({ success: true, data: updated });
@@ -206,6 +275,16 @@ export function createProjectRoutes(
     try {
       const slug = param(c, 'slug');
       const body = getBody(c);
+      const knownAgentSlugs = await readKnownAgentSlugs();
+      if (knownAgentSlugs) {
+        const project = storageAdapter.getProject(slug);
+        const diagnostics = validateLayoutAgentReferences(project, body, {
+          knownAgentSlugs,
+        });
+        if (diagnostics.length > 0) {
+          return c.json(integrityError(diagnostics), 400);
+        }
+      }
 
       // Auto-resolve workingDirectory for coding layouts from project
       if (body.type === 'coding' && !body.config?.workingDirectory) {
@@ -260,7 +339,24 @@ export function createProjectRoutes(
         }
       }
 
-      return c.json({ success: true, data: layout });
+      const knownAgentSlugs = await readKnownAgentSlugs();
+      const diagnostics = knownAgentSlugs
+        ? validateLayoutAgentReferences(
+            storageAdapter.getProject(slug),
+            layout,
+            {
+              knownAgentSlugs,
+              severity: 'warning',
+            },
+          )
+        : [];
+      return c.json({
+        success: true,
+        data:
+          diagnostics.length > 0
+            ? { ...layout, _integrityDiagnostics: diagnostics }
+            : layout,
+      });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 404);
     }
@@ -274,6 +370,16 @@ export function createProjectRoutes(
       try {
         const slug = param(c, 'slug');
         const body = getBody(c);
+        const knownAgentSlugs = await readKnownAgentSlugs();
+        if (knownAgentSlugs) {
+          const project = storageAdapter.getProject(slug);
+          const diagnostics = validateLayoutAgentReferences(project, body, {
+            knownAgentSlugs,
+          });
+          if (diagnostics.length > 0) {
+            return c.json(integrityError(diagnostics), 400);
+          }
+        }
         storageAdapter.saveLayout(slug, body);
         return c.json({ success: true, data: body });
       } catch (error: unknown) {
@@ -346,6 +452,16 @@ export function createProjectRoutes(
           createdAt: now,
           updatedAt: now,
         };
+        const knownAgentSlugs = await readKnownAgentSlugs();
+        if (knownAgentSlugs) {
+          const project = storageAdapter.getProject(slug);
+          const diagnostics = validateLayoutAgentReferences(project, layout, {
+            knownAgentSlugs,
+          });
+          if (diagnostics.length > 0) {
+            return c.json(integrityError(diagnostics), 400);
+          }
+        }
 
         storageAdapter.saveLayout(slug, layout);
 

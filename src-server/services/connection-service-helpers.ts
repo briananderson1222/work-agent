@@ -22,6 +22,11 @@ import type {
   RuntimeConnectionView,
 } from '@stallion-ai/contracts/tool';
 import type { ProviderAdapterShape } from '../providers/adapter-shape.js';
+import {
+  connectionStatusFromRuntimeReadiness,
+  hasRequiredMissingPrerequisites,
+  resolveRuntimeAdapterReadiness,
+} from '../runtime/runtime-adapter-readiness.js';
 import { providerCatalogOps } from '../telemetry/metrics.js';
 
 export type ACPConnectionStatus = {
@@ -41,11 +46,7 @@ export const MODEL_CAPABILITY_SET = new Set<ConnectionCapability>([
 ]);
 
 export function hasRequiredMissing(prerequisites: Prerequisite[]): boolean {
-  return prerequisites.some(
-    (prerequisite) =>
-      prerequisite.category === 'required' &&
-      prerequisite.status !== 'installed',
-  );
+  return hasRequiredMissingPrerequisites(prerequisites);
 }
 
 export function statusFromPrerequisites(
@@ -445,6 +446,12 @@ export async function listRuntimeConnectionsForAdapters(options: {
       const id = runtimeIdForAdapter(adapter);
       const settings = runtimeSettingsFor(options.appConfig, id);
       const enabled = settings.enabled ?? true;
+      const readiness = resolveRuntimeAdapterReadiness({
+        adapter,
+        runtimeId: id,
+        enabled,
+        prerequisites,
+      });
       const liveModelOptions = await adapter
         .listModels?.()
         .catch(() => undefined);
@@ -473,6 +480,8 @@ export async function listRuntimeConnectionsForAdapters(options: {
           provider: adapter.provider,
           providerLabel: providerLabelForAdapter(adapter),
           executionClass: adapter.metadata.executionClass ?? 'connected',
+          readinessState: readiness.state,
+          readinessReason: readiness.reason,
         },
         runtimeCatalog,
         capabilityInventory: buildRuntimeCapabilityInventory({
@@ -485,7 +494,7 @@ export async function listRuntimeConnectionsForAdapters(options: {
           commands,
         }),
         prerequisites,
-        status: statusFromPrerequisites(enabled, prerequisites),
+        status: connectionStatusFromRuntimeReadiness(readiness),
         lastCheckedAt: null,
       } satisfies RuntimeConnectionView;
     }),

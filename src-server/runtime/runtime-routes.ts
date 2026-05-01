@@ -279,6 +279,10 @@ export function configureRuntimeRoutes(
       context.projectService,
       context.storageAdapter,
       context.configLoader.getProjectHomeDir(),
+      {
+        listAgentSlugs: async () =>
+          (await context.agentService.listAgents()).map((agent) => agent.slug),
+      },
     ),
   );
   context.app.route(

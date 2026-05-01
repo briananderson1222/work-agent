@@ -20,7 +20,10 @@ import { AgentsSection } from './project-settings/AgentsSection';
 import { KnowledgeSection } from './project-settings/KnowledgeSection';
 import { LayoutsSection } from './project-settings/LayoutsSection';
 import type { ProjectForm } from './project-settings/types';
-import { buildProjectForm } from './project-settings/utils';
+import {
+  buildProjectForm,
+  buildProjectSavePayload,
+} from './project-settings/utils';
 import './page-layout.css';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
@@ -106,8 +109,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
           onClick={() =>
             saveMutation.mutate({
               slug,
-              ...form,
-              workingDirectory: workingDirectory || undefined,
+              ...buildProjectSavePayload(form, workingDirectory),
             })
           }
         >

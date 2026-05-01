@@ -17,6 +17,10 @@ import type {
 import type { Prerequisite } from '../providers/provider-contracts.js';
 import type { IProviderAdapterRegistry } from '../providers/provider-interfaces.js';
 import {
+  requiredMissingPrerequisites,
+  resolveRuntimeAdapterReadiness,
+} from '../runtime/runtime-adapter-readiness.js';
+import {
   adapterSessionStartDuration,
   adapterTurnDuration,
   orchestrationCommandsDispatched,
@@ -410,14 +414,21 @@ export class OrchestrationService {
     adapter: ProviderAdapterShape,
   ): Promise<void> {
     const prerequisites = await this.readPrerequisites(adapter);
-    const missing = prerequisites.filter(
-      (item) =>
-        item.category === 'required' &&
-        (item.status === 'missing' || item.status === 'error'),
-    );
+    const readiness = resolveRuntimeAdapterReadiness({
+      adapter,
+      runtimeId: adapter.metadata.runtimeId ?? `${adapter.provider}-runtime`,
+      enabled: true,
+      prerequisites,
+    });
+    const missing = requiredMissingPrerequisites(prerequisites);
 
     if (missing.length === 0) {
-      return;
+      if (readiness.state === 'configured') {
+        return;
+      }
+      throw new Error(
+        `${adapter.provider} runtime is not ready: ${readiness.reason ?? readiness.state}`,
+      );
     }
 
     throw new Error(

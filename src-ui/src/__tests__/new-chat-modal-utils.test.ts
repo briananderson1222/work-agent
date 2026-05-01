@@ -338,6 +338,55 @@ describe('new-chat-modal-utils', () => {
     );
   });
 
+  test('treats undefined project agent scope as all agents and empty scope as no agents', () => {
+    const base = {
+      agents: [
+        {
+          slug: 'alpha',
+          name: 'Alpha',
+          source: 'local',
+          execution: { runtimeConnectionId: 'bedrock-runtime' },
+        } as any,
+      ],
+      projects: [],
+      runtimeConnections: [
+        {
+          id: 'bedrock-runtime',
+          kind: 'runtime',
+          type: 'bedrock-runtime',
+          name: 'Managed Runtime',
+          enabled: true,
+          capabilities: ['agent-runtime'],
+          config: {},
+          status: 'ready',
+          runtimeCatalog: { source: 'live', models: [], fallbackModels: [] },
+          prerequisites: [],
+        } as any,
+      ],
+      selectedContext: 'project-a',
+      contextSearch: '',
+      agentSearch: '',
+      layoutAvailableAgents: [],
+      layoutName: undefined,
+      layoutIcon: undefined,
+      providerManagedAgentSlugs: [],
+      recentSlugs: [],
+    };
+
+    expect(
+      buildNewChatModalViewModel({
+        ...base,
+        selectedProjectAgentFilter: undefined,
+      }).flatList.map((agent) => agent.slug),
+    ).toEqual(['__runtime:bedrock-runtime', 'alpha']);
+    expect(
+      buildNewChatModalViewModel({
+        ...base,
+        selectedProjectAgentFilter: [],
+      }).flatList.map((agent) => agent.slug),
+    ).toEqual([]);
+  });
+
   test('hides recent runtime agents from the runtime section and keeps runtime chat last', () => {
     const viewModel = buildNewChatModalViewModel({
       agents: [

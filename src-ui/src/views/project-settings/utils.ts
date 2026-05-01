@@ -1,6 +1,17 @@
 import type { ProjectConfig } from '../../contexts/ProjectsContext';
 import type { ProjectForm } from './types';
 
+export function buildProjectSavePayload(
+  form: ProjectForm,
+  workingDirectory?: string,
+) {
+  return {
+    ...form,
+    workingDirectory: workingDirectory || undefined,
+    agents: form.agents ?? null,
+  };
+}
+
 export function buildProjectForm(project: ProjectConfig): ProjectForm {
   return {
     name: project.name,
@@ -8,7 +19,7 @@ export function buildProjectForm(project: ProjectConfig): ProjectForm {
     description: project.description ?? '',
     defaultModel: project.defaultModel ?? '',
     workingDirectory: project.workingDirectory ?? '',
-    agents: project.agents ?? [],
+    agents: project.agents,
   };
 }
 

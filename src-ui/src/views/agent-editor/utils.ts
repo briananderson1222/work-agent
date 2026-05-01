@@ -1,3 +1,7 @@
+import {
+  getAgentEditorTabs,
+  resolveAgentTypeFromRuntimeConnection,
+} from '@stallion-ai/contracts/agent-capability-profile';
 import type { ConnectionConfig } from '@stallion-ai/contracts/tool';
 import type { Tool } from '../../types';
 import type { AgentEditorTab, AgentFormData, AgentType } from './types';
@@ -13,42 +17,19 @@ export function getAgentType(
   runtimeConnectionId?: string,
   runtimeConnections: ConnectionConfig[] = [],
 ): AgentType {
-  if (!runtimeConnectionId) {
-    return 'managed';
-  }
-  if (runtimeConnectionId === 'acp') {
-    return 'acp';
-  }
   const runtimeConnection = runtimeConnections.find(
     (connection) => connection.id === runtimeConnectionId,
   );
-  if (runtimeConnection?.config.executionClass === 'managed') {
-    return 'managed';
-  }
-  return 'connected';
+  return resolveAgentTypeFromRuntimeConnection(
+    runtimeConnectionId,
+    runtimeConnection,
+  );
 }
 
 export function getEditorTabs(
   agentType: AgentType,
 ): Array<{ key: AgentEditorTab; label: string }> {
-  if (agentType === 'managed') {
-    return [
-      { key: 'basic', label: 'Basic' },
-      { key: 'skills', label: 'Skills' },
-      { key: 'tools', label: 'Tools' },
-      { key: 'commands', label: 'Commands' },
-    ];
-  }
-  if (agentType === 'connected') {
-    return [
-      { key: 'basic', label: 'Basic' },
-      { key: 'runtime', label: 'Runtime' },
-    ];
-  }
-  return [
-    { key: 'basic', label: 'Basic' },
-    { key: 'connection', label: 'Connection' },
-  ];
+  return getAgentEditorTabs(agentType);
 }
 
 export function buildDescriptionPrompt(form: AgentFormData): string {

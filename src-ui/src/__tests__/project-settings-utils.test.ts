@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   buildProjectForm,
+  buildProjectSavePayload,
   getKnowledgeTimeAgo,
 } from '../views/project-settings/utils';
 
@@ -21,7 +22,7 @@ describe('project-settings utils', () => {
       description: '',
       defaultModel: '',
       workingDirectory: '',
-      agents: [],
+      agents: undefined,
     });
   });
 
@@ -31,5 +32,25 @@ describe('project-settings utils', () => {
       'just now',
     );
     expect(getKnowledgeTimeAgo('2026-01-01T11:00:00.000Z', now)).toBe('1h ago');
+  });
+
+  test('buildProjectSavePayload serializes unscoped agents as null so updates clear saved scopes', () => {
+    expect(
+      buildProjectSavePayload({
+        name: 'Demo',
+        icon: '',
+        description: '',
+        defaultModel: '',
+        workingDirectory: '',
+        agents: undefined,
+      }),
+    ).toEqual({
+      name: 'Demo',
+      icon: '',
+      description: '',
+      defaultModel: '',
+      workingDirectory: undefined,
+      agents: null,
+    });
   });
 });

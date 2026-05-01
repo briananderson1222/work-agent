@@ -1,9 +1,10 @@
 import type { AgentSpec } from '@stallion-ai/contracts/agent';
+import { requiresAgentPromptForRuntime as contractRequiresAgentPromptForRuntime } from '@stallion-ai/contracts/agent-validation';
 
 export function requiresAgentPromptForRuntime(
   runtimeConnectionId?: string | null,
 ): boolean {
-  return !runtimeConnectionId || runtimeConnectionId === 'bedrock-runtime';
+  return contractRequiresAgentPromptForRuntime(runtimeConnectionId);
 }
 
 export function requiresAgentPrompt(

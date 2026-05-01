@@ -5,7 +5,7 @@ import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import { useModels } from '../contexts/ModelsContext';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import type { ChatSession } from '../types';
-import { canAgentStartChat } from '../utils/execution';
+import { selectChatReadyAgents } from './agent-selection-policy';
 import { SessionTab } from './SessionTab';
 
 interface ChatDockTabBarProps {
@@ -154,9 +154,10 @@ export function ChatDockTabBar({
           type="button"
           className="chat-dock__new"
           onClick={() => {
-            const chatReady = agents.filter((a) =>
-              canAgentStartChat(a, runtimeConnections),
-            );
+            const chatReady = selectChatReadyAgents({
+              agents,
+              runtimeConnections,
+            });
             if (chatReady.length === 1) {
               openChatForAgent(chatReady[0]);
             } else {

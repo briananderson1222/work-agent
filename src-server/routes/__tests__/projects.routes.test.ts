@@ -58,7 +58,7 @@ function createMockStorageAdapter() {
     deleteLayout: vi.fn((_slug: string, layoutSlug: string) =>
       layouts.delete(layoutSlug),
     ),
-    getProject: vi.fn(() => ({ workingDirectory: '/tmp' })),
+    getProject: vi.fn(() => ({ workingDirectory: '/tmp', agents: ['alpha'] })),
   };
 }
 
@@ -89,6 +89,50 @@ describe('Project Routes', () => {
       body: JSON.stringify({ name: 'Test', slug: 'test' }),
     });
     expect(res.status).toBe(201);
+  });
+
+  test('POST / rejects unknown scoped project agents when agent catalog is available', async () => {
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+      { listAgentSlugs: async () => ['alpha'] },
+    );
+    const res = await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Test',
+        slug: 'test',
+        agents: ['alpha', 'missing'],
+      }),
+    });
+    const body = await json(res);
+    expect(res.status).toBe(400);
+    expect(body.diagnostics?.[0]?.code).toBe('unknown_project_agent');
+  });
+
+  test('PUT /:slug accepts null agents to clear an existing project scope', async () => {
+    const svc = createMockProjectService();
+    await svc.createProject({
+      name: 'Test',
+      slug: 'test',
+      agents: ['alpha'],
+    });
+    const app = createProjectRoutes(
+      svc as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+      { listAgentSlugs: async () => ['alpha'] },
+    );
+    const res = await app.request('/test', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agents: null }),
+    });
+    const body = await json(res);
+    expect(res.status).toBe(200);
+    expect(body.data.agents).toBeUndefined();
   });
 
   test('GET /:slug returns 404 for missing', async () => {
@@ -134,6 +178,30 @@ describe('Project Routes', () => {
       body: JSON.stringify({ slug: 'new-layout', name: 'New', type: 'chat' }),
     });
     expect(res.status).toBe(201);
+  });
+
+  test('POST /:slug/layouts rejects layout agents outside the project scope', async () => {
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+      { listAgentSlugs: async () => ['alpha', 'beta'] },
+    );
+    const res = await app.request('/test/layouts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'new-layout',
+        name: 'New',
+        type: 'chat',
+        config: { availableAgents: ['beta'] },
+      }),
+    });
+    const body = await json(res);
+    expect(res.status).toBe(400);
+    expect(body.diagnostics?.[0]?.code).toBe(
+      'layout_agent_outside_project_scope',
+    );
   });
 
   test('DELETE /:slug/layouts/:layoutSlug deletes layout', async () => {

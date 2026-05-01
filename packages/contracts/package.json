@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./acp": "./src/acp.ts",
+    "./agent-capability-profile": "./src/agent-capability-profile.ts",
     "./agent": "./src/agent.ts",
     "./agent-validation": "./src/agent-validation.ts",
     "./auth": "./src/auth.ts",
@@ -18,6 +19,8 @@
     "./portability": "./src/portability.ts",
     "./plugin": "./src/plugin.ts",
     "./project": "./src/project.ts",
+    "./project-reference-integrity": "./src/project-reference-integrity.ts",
+    "./registry-lifecycle": "./src/registry-lifecycle.ts",
     "./runtime": "./src/runtime.ts",
     "./runtime-events": "./src/runtime-events.ts",
     "./runs": "./src/runs.ts",

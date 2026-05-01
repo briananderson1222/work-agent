@@ -95,6 +95,20 @@ describe('Agent schema validation', () => {
       /System prompt is required for managed agents/,
     );
   });
+
+  it('rejects an empty prompt for non-Bedrock managed runtimes', () => {
+    const spec = {
+      name: 'Ollama Managed Agent',
+      prompt: '',
+      execution: {
+        runtimeConnectionId: 'ollama-runtime',
+      },
+    };
+
+    expect(() => validator.validateAgentSpec(spec)).toThrowError(
+      /System prompt is required for managed agents/,
+    );
+  });
 });
 
 describe('App schema validation', () => {

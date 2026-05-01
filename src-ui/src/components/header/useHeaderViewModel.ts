@@ -11,11 +11,9 @@ import {
 } from '../../hooks/useActiveChatSessions';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import type { NavigationView } from '../../types';
-import {
-  canAgentStartChat,
-  resolveAgentExecution,
-} from '../../utils/execution';
+import { resolveAgentExecution } from '../../utils/execution';
 import { getInitials } from '../../utils/layout';
+import { selectFirstChatTarget } from '../agent-selection-policy';
 import { getHeaderBreadcrumb, getHelpPrompts } from './utils';
 
 interface UseHeaderViewModelOptions {
@@ -52,11 +50,7 @@ export function useHeaderViewModel({
   function handleHelpPrompt(prompt: string) {
     setShowHelp(false);
     setDockState(true);
-    const chatTarget = agents.find(
-      (agent) =>
-        agent.slug.startsWith('__runtime:') ||
-        canAgentStartChat(agent, runtimeConnections),
-    );
+    const chatTarget = selectFirstChatTarget({ agents, runtimeConnections });
     if (!chatTarget) {
       navigate('/connections/runtimes');
       return;

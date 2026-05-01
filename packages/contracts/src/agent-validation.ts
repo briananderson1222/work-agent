@@ -1,9 +1,12 @@
 import type { AgentSpec } from './agent';
+import { resolveAgentTypeFromRuntimeConnection } from './agent-capability-profile.js';
 
 export function requiresAgentPromptForRuntime(
   runtimeConnectionId?: string | null,
 ): boolean {
-  return !runtimeConnectionId || runtimeConnectionId === 'bedrock-runtime';
+  return (
+    resolveAgentTypeFromRuntimeConnection(runtimeConnectionId) === 'managed'
+  );
 }
 
 export function requiresAgentPrompt(

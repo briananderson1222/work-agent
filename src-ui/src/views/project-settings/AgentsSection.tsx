@@ -15,11 +15,19 @@ export function AgentsSection({
     data?: Array<{ slug: string; name: string; icon?: string }>;
   };
   const selected = new Set(form.agents ?? []);
-  const allSelected = selected.size === 0;
+  const allSelected = form.agents === undefined;
 
   function toggle(slug: string) {
     setForm((currentForm) => {
       if (!currentForm) return currentForm;
+      if (currentForm.agents === undefined) {
+        return {
+          ...currentForm,
+          agents: allAgents
+            .map((agent) => agent.slug)
+            .filter((agentSlug) => agentSlug !== slug),
+        };
+      }
       const current = new Set(currentForm.agents ?? []);
       if (current.has(slug)) current.delete(slug);
       else current.add(slug);
@@ -37,6 +45,19 @@ export function AgentsSection({
           ? 'All agents are available (no filter set).'
           : `${selected.size} agent${selected.size !== 1 ? 's' : ''} selected.`}
       </span>
+      {!allSelected && (
+        <button
+          className="secondary-btn small"
+          type="button"
+          onClick={() =>
+            setForm((currentForm) =>
+              currentForm ? { ...currentForm, agents: undefined } : currentForm,
+            )
+          }
+        >
+          Use all agents
+        </button>
+      )}
       <div className="editor__tools-server">
         <div className="editor__tools-list">
           {allAgents.map((agent) => (

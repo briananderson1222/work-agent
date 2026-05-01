@@ -354,6 +354,25 @@ describe('OrchestrationService', () => {
     expect(blockedClaude.startSession).not.toHaveBeenCalled();
   });
 
+  test('rejects startSession when the adapter cannot provide agent runtime chat', async () => {
+    const modelOnly = new FakeAdapter('codex');
+    (modelOnly.metadata as any).capabilities = ['llm'];
+    const blockedService = new OrchestrationService({
+      adapterRegistry: createRegistry([bedrock, modelOnly]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+
+    await expect(
+      blockedService.dispatch({
+        type: 'startSession',
+        input: { threadId: 'blocked-thread', provider: 'codex' },
+      }),
+    ).rejects.toThrow(/runtime is not ready/i);
+    expect(modelOnly.startSession).not.toHaveBeenCalled();
+  });
+
   test('routes interrupt and approval commands after resolving session ownership dynamically', async () => {
     const codex = new FakeAdapter('codex');
     const routingService = new OrchestrationService({
