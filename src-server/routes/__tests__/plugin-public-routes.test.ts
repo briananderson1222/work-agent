@@ -9,6 +9,7 @@ import { registerPluginPublicRoutes } from '../plugin-public-routes.js';
 vi.mock('../../telemetry/metrics.js', () => ({
   pluginServerRequestDuration: { record: vi.fn() },
   pluginServerRequests: { add: vi.fn() },
+  routingDecision: { add: vi.fn() },
 }));
 
 const cleanupDirs: string[] = [];

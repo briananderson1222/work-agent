@@ -80,6 +80,14 @@ export const pluginServerRequestDuration = meter.createHistogram(
   },
 );
 
+export const routingDecision = meter.createCounter(
+  'stallion.routing.decision',
+  {
+    description:
+      'Smart routing decisions by plugin, selected model tier, reason, and fallback use',
+  },
+);
+
 // ── CRUD operations ──
 export const agentOps = meter.createCounter('stallion.agent.operations', {
   description: 'Agent CRUD operations',

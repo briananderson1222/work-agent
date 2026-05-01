@@ -33,6 +33,11 @@ export interface PluginServerModuleContext {
   logger: Logger;
   pluginName: string;
   projectHomeDir: string;
+  telemetry: {
+    recordRoutingDecision: (
+      attributes: Record<string, string | number | boolean>,
+    ) => void;
+  };
 }
 
 export interface LoadedPluginServerModule {

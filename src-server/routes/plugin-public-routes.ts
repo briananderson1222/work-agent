@@ -14,6 +14,7 @@ import {
 import {
   pluginServerRequestDuration,
   pluginServerRequests,
+  routingDecision,
 } from '../telemetry/metrics.js';
 import type { Logger } from '../utils/logger.js';
 import { resolvePluginBundle } from './plugin-bundles.js';
@@ -161,6 +162,11 @@ export function registerPluginPublicRoutes(
       logger,
       pluginName: name,
       projectHomeDir,
+      telemetry: {
+        recordRoutingDecision: (attributes) => {
+          routingDecision.add(1, { plugin: name, ...attributes });
+        },
+      },
     };
 
     routeApp.use('*', async (subc, next) => {

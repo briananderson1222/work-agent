@@ -42,6 +42,13 @@
       "description": "Knowledge-rich multi-provider workspace example with calendar, CRM, notes, and provider contracts.",
       "version": "1.0.0",
       "source": "../enterprise-layout"
+    },
+    {
+      "id": "smart-routing",
+      "displayName": "Smart Routing",
+      "description": "Deterministic model-tier routing plugin with routing-decision telemetry.",
+      "version": "1.0.0",
+      "source": "../smart-routing"
     }
   ],
   "tools": []
