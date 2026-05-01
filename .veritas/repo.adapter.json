@@ -217,6 +217,18 @@
         "summary": "Advisory family lane for low-severity refactor-shape tombstones that should be retired or softened."
       },
       {
+        "id": "fallow-advisory",
+        "command": "npm run veritas:fallow:advisory",
+        "method": "auditability",
+        "summary": "Runs baseline-aware Fallow audit as advisory codebase-intelligence evidence.",
+        "externalTool": {
+          "tool": "fallow",
+          "format": "work-agent-fallow-advisory-v1",
+          "blocking": false,
+          "artifactPath": ".veritas/external/fallow-audit.json"
+        }
+      },
+      {
         "id": "static-verification",
         "command": "npm run verify:static",
         "method": "validation",
@@ -245,7 +257,7 @@
       ".veritas/proof-families/repo-guardrails.families.json"
     ],
     "requiredProofLaneIds": ["repo-governance"],
-    "defaultProofLaneIds": ["repo-governance"],
+    "defaultProofLaneIds": ["repo-governance", "fallow-advisory"],
     "surfaceProofRoutes": [
       {
         "nodeIds": [
@@ -258,6 +270,7 @@
           "repo-governance",
           "architecture-boundaries",
           "sdk-builds",
+          "fallow-advisory",
           "static-verification"
         ]
       },
@@ -266,6 +279,7 @@
         "proofLaneIds": [
           "repo-governance",
           "ui-data-access",
+          "fallow-advisory",
           "static-verification",
           "app-builds"
         ]
@@ -276,6 +290,7 @@
           "repo-governance",
           "runtime-contracts",
           "connected-agents",
+          "fallow-advisory",
           "static-verification",
           "app-builds"
         ]
@@ -287,7 +302,7 @@
           "governance.veritas",
           "governance.root-manifests"
         ],
-        "proofLaneIds": ["repo-governance"]
+        "proofLaneIds": ["repo-governance", "fallow-advisory"]
       },
       {
         "nodeIds": [
@@ -295,7 +310,7 @@
           "governance.strategy",
           "governance.plans"
         ],
-        "proofLaneIds": ["repo-governance"]
+        "proofLaneIds": ["repo-governance", "fallow-advisory"]
       }
     ],
     "uncoveredPathPolicy": "warn"

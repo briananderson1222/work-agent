@@ -84,7 +84,7 @@ describe('e2e manifest', () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(
-      "Unknown E2E suite 'unknown'. Use product, smoke-live, extended, audit, screenshot.",
+      "Unknown E2E suite 'unknown'. Use product, smoke-live, extended, audit, screenshot, android.",
     );
   });
 });

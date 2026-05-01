@@ -12,6 +12,7 @@ const SUPPORTED_SUITES = [
   'extended',
   'audit',
   'screenshot',
+  'android',
 ];
 
 function parseSuite(argv) {
@@ -146,6 +147,7 @@ async function main() {
         PW_BASE_URL: `http://localhost:${uiPort}`,
         PW_API_BASE_URL: `http://localhost:${serverPort}`,
         STALLION_PORT: String(serverPort),
+        STALLION_E2E_SYSTEM_STATUS_READY: '1',
       },
     });
   } finally {

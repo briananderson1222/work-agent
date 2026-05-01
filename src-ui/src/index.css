@@ -5223,6 +5223,14 @@ button:hover {
   .chat-dock__maximize-btn {
     font-size: 0.85rem;
     padding: 0.2rem 0.35rem;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .chat-dock__icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
 }
 

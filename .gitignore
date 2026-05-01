@@ -50,6 +50,7 @@ docs/audits/
 
 # Generated Veritas artifacts; commit only curated fixtures/examples.
 .veritas/evidence/
+.veritas/external/
 .veritas/eval-drafts/
 .veritas/evals/
 .veritas/checkins/

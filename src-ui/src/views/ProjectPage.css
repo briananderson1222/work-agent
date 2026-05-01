@@ -1037,3 +1037,18 @@
   margin-top: 14px;
   text-align: right;
 }
+
+@media (max-width: 768px) {
+  .project-page__settings-btn,
+  .project-page__dir-display,
+  .project-page__add-btn,
+  .project-page__ns-tab,
+  .project-page__doc-group-header {
+    min-height: 44px;
+  }
+
+  .project-page__add-btn,
+  .project-page__ns-tab {
+    min-width: 44px;
+  }
+}

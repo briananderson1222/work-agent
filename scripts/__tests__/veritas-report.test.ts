@@ -101,6 +101,7 @@ describe('veritas-report', () => {
     expect(record.selected_proof_commands).toEqual([
       'npm run proof:repo-governance',
       'npm run proof:ui-data-access',
+      'npm run veritas:fallow:advisory',
       'npm run verify:static',
       'npm run build:server && npm run build:ui',
     ]);

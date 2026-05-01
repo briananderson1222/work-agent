@@ -150,6 +150,64 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
   const app = new Hono();
 
   app.get('/status', async (c) => {
+    if (process.env.STALLION_E2E_SYSTEM_STATUS_READY === '1') {
+      systemOps.add(1, { op: 'get_status' });
+      return c.json({
+        prerequisites: [],
+        acp: {
+          connected: false,
+          connections: [],
+        },
+        providers: {
+          configuredChatReady: true,
+          configured: [
+            {
+              id: 'e2e-model',
+              type: 'codex',
+              enabled: true,
+              capabilities: ['llm'],
+            },
+          ],
+          detected: {
+            ollama: false,
+            bedrock: false,
+          },
+        },
+        clis: {
+          'kiro-cli': false,
+          codex: false,
+          claude: false,
+        },
+        capabilities: {
+          chat: {
+            ready: true,
+            source: 'codex',
+          },
+          runtime: {
+            ready: true,
+            source: 'codex',
+          },
+          knowledge: {
+            ready: false,
+            source: null,
+          },
+          acp: {
+            ready: false,
+            source: null,
+          },
+        },
+        recommendation: {
+          code: 'configured-chat-ready',
+          type: 'providers',
+          actionLabel: 'Review model connections',
+          title: 'A chat-capable model connection is already configured',
+          detail:
+            'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
+        },
+        ready: true,
+      });
+    }
+
     const [
       credentialsFound,
       kiroCliInstalled,

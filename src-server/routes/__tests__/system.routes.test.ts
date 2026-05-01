@@ -46,6 +46,28 @@ async function json(res: Response) {
 }
 
 describe('System Routes', () => {
+  test('GET /status can be forced chat-ready for deterministic E2E runs', async () => {
+    process.env.STALLION_E2E_SYSTEM_STATUS_READY = '1';
+    try {
+      const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+      const body = await json(await app.request('/status'));
+      expect(body.ready).toBe(true);
+      expect(body.providers.configuredChatReady).toBe(true);
+      expect(body.capabilities.chat).toEqual({
+        ready: true,
+        source: 'codex',
+      });
+      expect(body.recommendation.code).toBe('configured-chat-ready');
+      expect(body.clis).toEqual({
+        'kiro-cli': false,
+        codex: false,
+        claude: false,
+      });
+    } finally {
+      delete process.env.STALLION_E2E_SYSTEM_STATUS_READY;
+    }
+  });
+
   test('GET /status returns readiness check', async () => {
     const app = createSystemRoutes(createMockDeps() as any, mockLogger);
     const body = await json(await app.request('/status'));
