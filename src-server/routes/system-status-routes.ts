@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { Hono } from 'hono';
 import { checkBedrockCredentials } from '../providers/bedrock.js';
 import { getAllPrerequisites } from '../providers/registry.js';
-import { systemOps } from '../telemetry/metrics.js';
+import { onboardingRecommendations, systemOps } from '../telemetry/metrics.js';
 import type {
   CapabilityState,
   ConfiguredProvider,
@@ -146,12 +146,43 @@ const whichCmd = (cmd: string) =>
     );
   });
 
+function recommendationOutcome(
+  recommendation: Pick<SystemRecommendation, 'code'>,
+): 'ready' | 'action_required' {
+  return recommendation.code === 'configured-chat-ready'
+    ? 'ready'
+    : 'action_required';
+}
+
+function recordOnboardingRecommendation(input: {
+  recommendation: SystemRecommendation;
+  source: 'system-status' | 'system-status-e2e';
+}) {
+  onboardingRecommendations.add(1, {
+    source: input.source,
+    code: input.recommendation.code,
+    outcome: recommendationOutcome(input.recommendation),
+    missing_kind: input.recommendation.type,
+  });
+}
+
 export function createSystemStatusRoutes(deps: SystemStatusDeps) {
   const app = new Hono();
 
   app.get('/status', async (c) => {
     if (process.env.STALLION_E2E_SYSTEM_STATUS_READY === '1') {
       systemOps.add(1, { op: 'get_status' });
+      recordOnboardingRecommendation({
+        source: 'system-status-e2e',
+        recommendation: {
+          code: 'configured-chat-ready',
+          type: 'providers',
+          actionLabel: 'Review model connections',
+          title: 'A chat-capable model connection is already configured',
+          detail:
+            'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
+        },
+      });
       return c.json({
         prerequisites: [],
         acp: {
@@ -245,6 +276,10 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       codexInstalled,
       claudeInstalled,
       acpConnected: acpStatus.connected,
+    });
+    recordOnboardingRecommendation({
+      recommendation,
+      source: 'system-status',
     });
     const prerequisites = await getAllPrerequisites();
 

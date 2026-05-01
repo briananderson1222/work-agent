@@ -23,6 +23,7 @@ import {
 import {
   adapterSessionStartDuration,
   adapterTurnDuration,
+  chatStartGate,
   orchestrationCommandsDispatched,
 } from '../telemetry/metrics.js';
 import type { EventBus } from './event-bus.js';
@@ -47,6 +48,23 @@ function createDeferred<T>(): Deferred<T> {
     resolve = res;
   });
   return { promise, resolve };
+}
+
+function chatStartGateReason(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown';
+  if (error.message.includes('prerequisites missing')) {
+    return 'missing_prerequisites';
+  }
+  if (error.message.includes('runtime is not ready')) {
+    return 'runtime_not_ready';
+  }
+  return 'start_failed';
+}
+
+function chatStartGateAgentType(adapter: ProviderAdapterShape): string {
+  return adapter.provider === 'acp'
+    ? 'acp'
+    : (adapter.metadata.executionClass ?? 'unknown');
 }
 
 class AsyncEventQueue implements AsyncIterable<CanonicalRuntimeEvent> {
@@ -290,16 +308,32 @@ export class OrchestrationService {
       switch (command.type) {
         case 'startSession': {
           const adapter = this.requireAdapter(command.input.provider);
-          await this.assertAdapterReady(adapter);
-          const startedAt = performance.now();
-          const session = await adapter.startSession(command.input);
-          adapterSessionStartDuration.record(performance.now() - startedAt, {
-            provider: adapter.provider,
-          });
-          this.trackSession(session);
-          this.options.eventStore?.upsertSession(session);
-          this.persistReceipt(receipt);
-          return session;
+          try {
+            await this.assertAdapterReady(adapter);
+            chatStartGate.add(1, {
+              agent_type: chatStartGateAgentType(adapter),
+              runtime_type: adapter.provider,
+              outcome: 'allowed',
+              reason: 'adapter_configured',
+            });
+            const startedAt = performance.now();
+            const session = await adapter.startSession(command.input);
+            adapterSessionStartDuration.record(performance.now() - startedAt, {
+              provider: adapter.provider,
+            });
+            this.trackSession(session);
+            this.options.eventStore?.upsertSession(session);
+            this.persistReceipt(receipt);
+            return session;
+          } catch (error) {
+            chatStartGate.add(1, {
+              agent_type: chatStartGateAgentType(adapter),
+              runtime_type: adapter.provider,
+              outcome: 'blocked',
+              reason: chatStartGateReason(error),
+            });
+            throw error;
+          }
         }
         case 'sendTurn': {
           const adapter = await resolveOrchestrationAdapterForThread({

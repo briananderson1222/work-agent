@@ -13,6 +13,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../providers/provider-interfaces.js';
+import { chatStartGate } from '../../telemetry/metrics.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -20,6 +21,7 @@ import { OrchestrationService } from '../orchestration-service.js';
 vi.mock('../../telemetry/metrics.js', () => ({
   adapterSessionStartDuration: { record: vi.fn() },
   adapterTurnDuration: { record: vi.fn() },
+  chatStartGate: { add: vi.fn() },
   orchestrationCommandsDispatched: { add: vi.fn() },
   orchestrationEventsPersisted: { add: vi.fn() },
   orchestrationEventPersistDuration: { record: vi.fn() },
@@ -106,7 +108,7 @@ class FakeAdapter implements ProviderAdapterShape {
     >();
 
   constructor(
-    readonly provider: 'bedrock' | 'claude' | 'codex',
+    readonly provider: 'bedrock' | 'claude' | 'codex' | 'acp',
     prerequisites: Prerequisite[] = [],
   ) {
     this.metadata = {
@@ -232,6 +234,49 @@ describe('OrchestrationService', () => {
     expect(bedrock.sendTurn).not.toHaveBeenCalled();
   });
 
+  test('records chat start gate outcomes across managed, connected, and ACP adapters', async () => {
+    const codex = new FakeAdapter('codex');
+    const acp = new FakeAdapter('acp');
+    const crossRuntimeService = new OrchestrationService({
+      adapterRegistry: createRegistry([bedrock, codex, acp]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+
+    await crossRuntimeService.dispatch({
+      type: 'startSession',
+      input: { threadId: 'managed-thread', provider: 'bedrock' },
+    });
+    await crossRuntimeService.dispatch({
+      type: 'startSession',
+      input: { threadId: 'connected-thread', provider: 'codex' },
+    });
+    await crossRuntimeService.dispatch({
+      type: 'startSession',
+      input: { threadId: 'acp-thread', provider: 'acp' },
+    });
+
+    expect(chatStartGate.add).toHaveBeenCalledWith(1, {
+      agent_type: 'managed',
+      runtime_type: 'bedrock',
+      outcome: 'allowed',
+      reason: 'adapter_configured',
+    });
+    expect(chatStartGate.add).toHaveBeenCalledWith(1, {
+      agent_type: 'connected',
+      runtime_type: 'codex',
+      outcome: 'allowed',
+      reason: 'adapter_configured',
+    });
+    expect(chatStartGate.add).toHaveBeenCalledWith(1, {
+      agent_type: 'acp',
+      runtime_type: 'acp',
+      outcome: 'allowed',
+      reason: 'adapter_configured',
+    });
+  });
+
   test('lists providers with prerequisites and active session counts', async () => {
     await service.dispatch({
       type: 'startSession',
@@ -352,6 +397,12 @@ describe('OrchestrationService', () => {
       }),
     ).rejects.toThrow(/claude prerequisites missing: ANTHROPIC_API_KEY/i);
     expect(blockedClaude.startSession).not.toHaveBeenCalled();
+    expect(chatStartGate.add).toHaveBeenCalledWith(1, {
+      agent_type: 'connected',
+      runtime_type: 'claude',
+      outcome: 'blocked',
+      reason: 'missing_prerequisites',
+    });
   });
 
   test('rejects startSession when the adapter cannot provide agent runtime chat', async () => {
@@ -371,6 +422,12 @@ describe('OrchestrationService', () => {
       }),
     ).rejects.toThrow(/runtime is not ready/i);
     expect(modelOnly.startSession).not.toHaveBeenCalled();
+    expect(chatStartGate.add).toHaveBeenCalledWith(1, {
+      agent_type: 'connected',
+      runtime_type: 'codex',
+      outcome: 'blocked',
+      reason: 'runtime_not_ready',
+    });
   });
 
   test('routes interrupt and approval commands after resolving session ownership dynamically', async () => {

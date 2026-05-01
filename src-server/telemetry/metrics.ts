@@ -130,6 +130,11 @@ export const orchestrationCommandsDispatched = meter.createCounter(
   },
 );
 
+export const chatStartGate = meter.createCounter('stallion.chat.start_gate', {
+  description:
+    'Chat session start gate outcomes by agent/runtime class and reason',
+});
+
 export const orchestrationEventsPersisted = meter.createCounter(
   'stallion.orchestration.events_persisted',
   {
@@ -237,6 +242,25 @@ export const terminalOps = meter.createCounter('stallion.terminal.operations', {
 // ── ACP ──
 export const acpOps = meter.createCounter('stallion.acp.operations', {
   description: 'ACP connection lifecycle events',
+});
+
+// ── Phase 1 onboarding/core closeout ──
+export const onboardingRecommendations = meter.createCounter(
+  'stallion.onboarding.recommendation',
+  {
+    description:
+      'Doctor and system-status onboarding recommendation outcomes by missing capability kind',
+  },
+);
+export const navigationSwitches = meter.createCounter(
+  'stallion.navigation.switch',
+  {
+    description:
+      'Navigation switch outcomes for conversation, agent, and project changes',
+  },
+);
+export const controlActions = meter.createCounter('stallion.control.action', {
+  description: 'stallion-control management action outcomes',
 });
 
 // ── Voice ──
