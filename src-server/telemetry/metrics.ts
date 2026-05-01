@@ -159,11 +159,6 @@ export const orchestrationCommandsDispatched = meter.createCounter(
   },
 );
 
-export const chatStartGate = meter.createCounter('stallion.chat.start_gate', {
-  description:
-    'Chat session start gate outcomes by agent/runtime class and reason',
-});
-
 export const orchestrationEventsPersisted = meter.createCounter(
   'stallion.orchestration.events_persisted',
   {
