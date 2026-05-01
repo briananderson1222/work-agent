@@ -30,9 +30,15 @@ describe('ProjectSidebarNav', () => {
       'Schedule',
       'Monitoring',
     ]);
+    expect(
+      buttons.some((button) => button.textContent?.trim() === 'Prompts'),
+    ).toBe(false);
     expect(buttons[2].className).toContain('sidebar__nav-btn--active');
 
     fireEvent.click(screen.getByRole('button', { name: 'Agents' }));
     expect(navigate).toHaveBeenCalledWith('/agents');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guidance' }));
+    expect(navigate).toHaveBeenCalledWith('/playbooks');
   });
 });

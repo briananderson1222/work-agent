@@ -217,13 +217,14 @@
 - `DELETE /notifications` - Clear all notifications
 - `GET /notifications/providers` - List notification providers
 
-#### Prompts (6)
-- `GET /api/prompts/providers` - List prompt providers
-- `GET /api/prompts` - List prompts
-- `GET /api/prompts/:id` - Get prompt
-- `POST /api/prompts` - Create prompt
-- `PUT /api/prompts/:id` - Update prompt
-- `DELETE /api/prompts/:id` - Delete prompt
+#### Playbooks (6 primary + legacy alias)
+- `GET /api/playbooks/providers` - List playbook providers
+- `GET /api/playbooks` - List playbooks
+- `GET /api/playbooks/:id` - Get playbook
+- `POST /api/playbooks` - Create playbook
+- `PUT /api/playbooks/:id` - Update playbook
+- `DELETE /api/playbooks/:id` - Delete playbook
+- `/api/prompts/*` remains a backward-compatible legacy alias
 
 #### Templates (4)
 - `GET /api/templates` - List templates

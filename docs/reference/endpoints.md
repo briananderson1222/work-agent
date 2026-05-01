@@ -477,16 +477,17 @@ The following endpoint groups were missing from this document and are now docume
 | `/api/feedback/status` | GET | — | Pipeline status |
 | `/api/feedback/test` | POST | — | Diagnostic test |
 
-### Prompts (`/api/prompts`)
+### Playbooks (`/api/playbooks`; legacy alias `/api/prompts`)
 
 | Endpoint | Method | Schema | Description |
 |----------|--------|--------|-------------|
-| `/api/prompts/providers` | GET | — | List prompt providers |
-| `/api/prompts/` | GET | — | List all prompts |
-| `/api/prompts/:id` | GET | — | Get prompt by ID |
-| `/api/prompts/` | POST | `promptCreateSchema` | Create prompt |
-| `/api/prompts/:id` | PUT | `promptUpdateSchema` | Update prompt |
-| `/api/prompts/:id` | DELETE | — | Delete prompt |
+| `/api/playbooks/providers` | GET | — | List playbook providers |
+| `/api/playbooks/` | GET | — | List all playbooks |
+| `/api/playbooks/:id` | GET | — | Get playbook by ID |
+| `/api/playbooks/` | POST | `promptCreateSchema` | Create playbook |
+| `/api/playbooks/:id` | PUT | `promptUpdateSchema` | Update playbook |
+| `/api/playbooks/:id` | DELETE | — | Delete playbook |
+| `/api/prompts/*` | all | same as playbooks | Backward-compatible legacy alias |
 
 ### Registry (`/api/registry`)
 

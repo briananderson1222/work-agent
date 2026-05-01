@@ -387,6 +387,72 @@ describe('new-chat-modal-utils', () => {
     ).toEqual([]);
   });
 
+  test('project agent scope exposes only selected agents and selected runtime chat rows', () => {
+    const viewModel = buildNewChatModalViewModel({
+      agents: [
+        {
+          slug: 'alpha',
+          name: 'Alpha',
+          source: 'local',
+          execution: { runtimeConnectionId: 'bedrock-runtime' },
+        } as any,
+        {
+          slug: 'beta',
+          name: 'Beta',
+          source: 'local',
+          execution: { runtimeConnectionId: 'bedrock-runtime' },
+        } as any,
+      ],
+      projects: [
+        { slug: 'project-a', name: 'Project A', layoutCount: 0 } as any,
+      ],
+      runtimeConnections: [
+        {
+          id: 'bedrock-runtime',
+          kind: 'runtime',
+          type: 'bedrock-runtime',
+          name: 'Managed Runtime',
+          enabled: true,
+          capabilities: ['agent-runtime'],
+          config: {},
+          status: 'ready',
+          runtimeCatalog: { source: 'live', models: [], fallbackModels: [] },
+          prerequisites: [],
+        } as any,
+        {
+          id: 'codex-runtime',
+          kind: 'runtime',
+          type: 'codex-runtime',
+          name: 'Codex Runtime',
+          enabled: true,
+          capabilities: ['agent-runtime'],
+          config: {},
+          status: 'ready',
+          runtimeCatalog: { source: 'live', models: [], fallbackModels: [] },
+          prerequisites: [],
+        } as any,
+      ],
+      selectedContext: 'project-a',
+      contextSearch: '',
+      agentSearch: '',
+      selectedProjectAgentFilter: ['alpha', '__runtime:codex-runtime'],
+      layoutAvailableAgents: [],
+      layoutName: undefined,
+      layoutIcon: undefined,
+      providerManagedAgentSlugs: [],
+      recentSlugs: [],
+    });
+
+    expect(viewModel.groups.map((group) => group.label)).toEqual([
+      'Runtime Chat',
+      'Global',
+    ]);
+    expect(viewModel.flatList.map((agent) => agent.slug)).toEqual([
+      '__runtime:codex-runtime',
+      'alpha',
+    ]);
+  });
+
   test('hides recent runtime agents from the runtime section and keeps runtime chat last', () => {
     const viewModel = buildNewChatModalViewModel({
       agents: [

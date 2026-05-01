@@ -112,6 +112,56 @@ describe('Project Routes', () => {
     expect(body.diagnostics?.[0]?.code).toBe('unknown_project_agent');
   });
 
+  test('POST / preserves an explicit empty project agent scope', async () => {
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+      { listAgentSlugs: async () => ['alpha'] },
+    );
+    const res = await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Test',
+        slug: 'test',
+        agents: [],
+      }),
+    });
+    const body = await json(res);
+    expect(res.status).toBe(201);
+    expect(body.data.agents).toEqual([]);
+  });
+
+  test('GET /:slug surfaces stale agent diagnostics without rewriting project scope', async () => {
+    const svc = createMockProjectService();
+    await svc.createProject({
+      name: 'Test',
+      slug: 'test',
+      agents: ['alpha', 'missing'],
+    });
+    const app = createProjectRoutes(
+      svc as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+      { listAgentSlugs: async () => ['alpha'] },
+    );
+
+    const res = await app.request('/test');
+    const body = await json(res);
+
+    expect(res.status).toBe(200);
+    expect(body.data.agents).toEqual(['alpha', 'missing']);
+    expect(body.data._integrityDiagnostics).toEqual([
+      expect.objectContaining({
+        code: 'unknown_project_agent',
+        severity: 'warning',
+        refId: 'missing',
+      }),
+    ]);
+    expect((await svc.getProject('test')).agents).toEqual(['alpha', 'missing']);
+  });
+
   test('PUT /:slug accepts null agents to clear an existing project scope', async () => {
     const svc = createMockProjectService();
     await svc.createProject({

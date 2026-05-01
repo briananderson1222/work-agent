@@ -415,6 +415,11 @@ interface ProjectConfig {
 }
 ```
 
+`agents` is optional by design: `undefined` means the project can use all
+known agents, while an explicit empty array means the project exposes no agents.
+Stale agent references are surfaced as integrity diagnostics instead of being
+silently deleted from project configuration.
+
 ### `ProjectMetadata`
 
 ```ts
