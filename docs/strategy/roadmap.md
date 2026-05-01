@@ -167,6 +167,8 @@ Polish the existing functionality.
 **Status: In Progress**
 
 > Phase 1 proof/hardening is closed. Phase 2 remains active until plugin-dev hot reload, curated starter plugins, hosted/fixture registry proof, CLI/UI install parity, install-security gates, and smart-routing implementation or dated re-scope are complete.
+>
+> Registry-manifest note (2026-05-01): the checked-in `examples/registry/manifest.json` fixture now has reproducible local proof through `npm run proof:registry-manifest`. That proof does not close the hosted-manifest requirement unless Phase 2 is explicitly rescoped to local-only registry proof in this roadmap and closeout evidence.
 
 ### 2a. Frictionless Plugin Creation
 
@@ -195,7 +197,7 @@ Polish the existing functionality.
 
 ### 2c. Plugin Registry
 
-- [ ] Host a registry manifest (GitHub Pages or similar)
+- [ ] Host a registry manifest (GitHub Pages or similar), or explicitly rescope Phase 2 to local-only registry proof
 - [x] Registry UI is browsable in the app
 - [ ] One-click install from registry via the UI
 - [x] `stallion registry` CLI command works end-to-end
@@ -205,6 +207,7 @@ Polish the existing functionality.
 - `src-server/providers/json-manifest-registry.ts` -- existing registry provider
 - `src-ui/src/views/RegistryView.tsx`
 - `examples/registry/manifest.json`
+- `examples/registry/README.md`
 
 **Done when:** A user can browse plugins in the UI and install one with a single click.
 

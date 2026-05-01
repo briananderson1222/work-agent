@@ -20,10 +20,12 @@
 
 Phase 2 requires a registry manifest hosted at a reproducible URL that both CLI and UI/server can consume. The repo currently has a local fixture manifest at `examples/registry/manifest.json`; that is enough for local fixture tests but not enough to mark the hosted-manifest checkbox complete.
 
+**2026-05-01 update:** `npm run proof:registry-manifest` now validates the checked-in fixture through the server `JsonManifestRegistryProvider` and CLI registry resolver. It also covers hosted-compatible relative URL resolution plus unavailable and malformed hosted-manifest failures. This is a local fixture proof only; Phase 2 still needs a stable hosted URL, or a dated roadmap re-scope that explicitly makes local-only registry proof acceptable.
+
 Required future proof before Phase 2 completion:
 
 1. Publish or package a stable manifest URL, preferably through the existing GitHub Pages/docs publishing path.
-2. Add a server/provider test that fetches the hosted URL or a controlled hosted fixture and validates schema, relative source resolution, and unavailable/malformed-host errors.
+2. Add a server/provider test that fetches the hosted URL and validates schema, relative source resolution, and unavailable/malformed-host errors.
 3. Add a CLI test or smoke command proving `stallion registry <hosted-url>` then `stallion registry install <id>` resolves the same source identity as the UI/server path.
 4. Record the hosted URL and freshness/date in the Phase 2 closeout evidence. If the team chooses local-only proof, update the roadmap with dated re-scope rationale before marking Phase 2 complete.
 

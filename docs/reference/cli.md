@@ -464,12 +464,20 @@ With a URL argument, saves it to `~/.stallion-ai/config.json` and exits.
 # Set registry URL
 stallion registry https://registry.example.com/plugins.json
 
+# Use the checked-in local fixture
+stallion registry ./examples/registry/manifest.json
+
 # Browse registry
 stallion registry
 
 # Install from the configured registry
 stallion registry install demo-layout
 ```
+
+`examples/registry/manifest.json` is the reproducible local fixture used by
+`npm run proof:registry-manifest`. It is not a hosted registry proof by itself:
+Phase 2 hosted completion requires a stable hosted URL, unless the roadmap is
+explicitly rescoped to local-only registry proof.
 
 ---
 

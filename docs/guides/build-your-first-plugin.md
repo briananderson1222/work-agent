@@ -50,11 +50,15 @@ If you want to test the registry path too, point Stallion at the bundled local m
 ./stallion registry install demo-layout
 ```
 
-That manifest ships with three curated examples:
+Read `plugins[].id` in `examples/registry/manifest.json` for the current fixture entries.
 
-- `minimal-layout`
-- `demo-layout`
-- `enterprise-layout`
+The local fixture is reproducible from a checkout and is covered by:
+
+```bash
+npm run proof:registry-manifest
+```
+
+This proves the local fixture and hosted-compatible manifest resolution paths. It does not prove that Phase 2 has a hosted registry manifest; hosted completion still requires a stable URL, or an explicit dated roadmap re-scope to local-only registry proof.
 
 ## Add Server Logic
 

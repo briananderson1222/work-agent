@@ -19,6 +19,7 @@
     "proof:runtime-contracts": "node scripts/proof-family-lane.mjs --lane=runtime-contracts",
     "proof:retired-surfaces": "node scripts/proof-family-lane.mjs --lane=retired-surfaces",
     "proof:migration-tombstones": "node scripts/proof-family-lane.mjs --lane=migration-tombstones",
+    "proof:registry-manifest": "vitest run src-server/providers/__tests__/json-manifest-registry.test.ts packages/cli/src/__tests__/registry-manifest-fixture.test.ts",
     "proof:sdk-builds": "npm run build:sdk && npm run build:connect",
     "proof:app-builds": "npm run build:server && npm run build:ui",
     "fallow": "fallow audit --summary",
