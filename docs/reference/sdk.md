@@ -506,13 +506,15 @@ Fetches git status for a working directory. Disabled when `workingDirectory` is 
 
 Fetches git log for a working directory. Default count: 5. Disabled when `workingDirectory` is null/undefined.
 
-### `usePromptsQuery(config?)`
+### `usePlaybooksQuery(config?)`
 
-Fetches all prompts from the prompt registry.
+Fetches all playbooks from the playbook registry.
+
+`usePromptsQuery(config?)` remains as a deprecated compatibility alias.
 
 ### `usePromptQuery(id, config?)`
 
-Fetches a single prompt by id. Disabled when `id` is null/undefined.
+Fetches a single playbook by id. Disabled when `id` is null/undefined.
 
 ### `useAcpCommandsQuery(agentSlug, config?)`
 
@@ -713,7 +715,7 @@ Bulk-deletes knowledge documents.
 
 #### `fetchPromptById(id: string): Promise<Playbook | null>`
 
-Fetches a single prompt/playbook by id for imperative flows such as launching plugin-scoped prompts from a layout.
+Fetches a single playbook by id for imperative flows such as launching plugin-scoped playbooks from a layout. The function name is retained for compatibility.
 
 #### `fetchAcpCommands(agentSlug: string): Promise<AcpSlashCommandDescriptor[]>`
 

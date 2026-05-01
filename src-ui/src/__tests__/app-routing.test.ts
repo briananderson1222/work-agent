@@ -43,6 +43,25 @@ describe('app-shell routing', () => {
     });
   });
 
+  test('resolveViewFromPath keeps root restore and playbook compatibility aliases distinct', () => {
+    expect(resolveViewFromPath('/')).toEqual({ type: 'project-new' });
+    expect(
+      resolveViewFromPath('/', {
+        lastProject: 'alpha',
+        lastProjectLayout: 'coding',
+      }),
+    ).toEqual({
+      type: 'layout',
+      projectSlug: 'alpha',
+      layoutSlug: 'coding',
+    });
+    expect(resolveViewFromPath('/playbooks')).toEqual({ type: 'playbooks' });
+    expect(resolveViewFromPath('/prompts')).toEqual({ type: 'playbooks' });
+    expect(resolveViewFromPath('/manage/prompts')).toEqual({
+      type: 'playbooks',
+    });
+  });
+
   test('getPathForView serializes navigable views', () => {
     expect(getPathForView({ type: 'agents' })).toBe('/agents');
     expect(getPathForView({ type: 'agent-tools', slug: 'planner' })).toBe(
