@@ -197,6 +197,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/plugin-dev-hot-reload.spec.ts',
+    bucket: 'product',
+    surface: 'Plugins',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'P2-G1 proof that a generated plugin runs in plugin dev and browser hot reloads after source edits.',
+    exceptions: [],
+  },
+  {
     path: 'tests/schedule-runs.spec.ts',
     bucket: 'product',
     surface: 'Schedule',

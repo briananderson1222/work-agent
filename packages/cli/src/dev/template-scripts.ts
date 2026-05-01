@@ -5,7 +5,6 @@ export function buildThemeBootstrapScript(): string {
 export function buildDevSharedRuntimeScript(sdkMockJs: string): string {
   return `
 ${sdkMockJs}
-window.require=function(m){if(m==='react')return window.React;if(m==='react-dom')return window.ReactDOM;if(m==='react/jsx-runtime')return window.__jsx;throw new Error('require not available: '+m)}
 var __sdkMock = window.__stallion_ai_sdk_mock;
 window.__stallion_ai_shared = {
   'react': window.React,
@@ -19,7 +18,8 @@ window.__stallion_ai_shared = {
   'dompurify': {sanitize:function(s){return s},default:{sanitize:function(s){return s}}},
   'debug': function(){return function(){}},
   'zod': window.__stallion_ai_zod
-};`;
+};
+window.require=function(m){if(window.__stallion_ai_shared&&window.__stallion_ai_shared[m])return window.__stallion_ai_shared[m];throw new Error('require not available: '+m)};`;
 }
 
 export interface DevAppScriptOptions {

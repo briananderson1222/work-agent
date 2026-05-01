@@ -35,8 +35,8 @@ ${DEV_TEMPLATE_STYLES}
 </div>
 <div id="root"></div>
 <script src="/react-dev.js"></script>
-<script src="/sdk-dev.js"></script>
 <script>${buildDevSharedRuntimeScript(sdkMockJs)}</script>
+<script src="/sdk-dev.js"></script>
 <script src="/bundle.js"></script>
 <script>${buildDevAppScript({ pluginName, tabsJson, registryJson })}</script>
 <script>${buildReloadScript()}</script>
