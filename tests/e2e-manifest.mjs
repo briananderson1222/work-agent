@@ -251,6 +251,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/cross-runtime-chat-switching.spec.ts',
+    bucket: 'product',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'P1-G5 packaged proof for managed, connected Claude/Codex, ACP, conversation, agent, and project switching.',
+    exceptions: [],
+  },
+  {
     path: 'tests/ui-crud-smoke.spec.ts',
     bucket: 'smoke-live',
     surface: 'Live Smoke',
