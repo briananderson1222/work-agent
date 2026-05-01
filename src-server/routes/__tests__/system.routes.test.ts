@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('../../telemetry/metrics.js', () => ({
+  onboardingRecommendations: { add: vi.fn() },
   systemOps: { add: vi.fn() },
 }));
 vi.mock('../../providers/bedrock.js', () => ({
@@ -15,6 +16,9 @@ vi.mock('../../services/skill-service.js', () => ({
 
 const { createSystemRoutes } = await import('../system.js');
 const { checkBedrockCredentials } = await import('../../providers/bedrock.js');
+const { onboardingRecommendations } = await import(
+  '../../telemetry/metrics.js'
+);
 
 function createMockDeps() {
   return {
@@ -87,6 +91,12 @@ describe('System Routes', () => {
       }),
     );
     expect(body.ready).toBe(true);
+    expect(onboardingRecommendations.add).toHaveBeenCalledWith(1, {
+      source: 'system-status',
+      code: 'detected-provider',
+      outcome: 'action_required',
+      missing_kind: 'providers',
+    });
   });
 
   test('GET /status is ready when a configured provider exists without bedrock credentials', async () => {
@@ -123,6 +133,12 @@ describe('System Routes', () => {
         }),
       ]),
     );
+    expect(onboardingRecommendations.add).toHaveBeenCalledWith(1, {
+      source: 'system-status',
+      code: 'configured-chat-ready',
+      outcome: 'ready',
+      missing_kind: 'providers',
+    });
   });
 
   test('GET /status stays not ready when only non-llm providers are configured', async () => {

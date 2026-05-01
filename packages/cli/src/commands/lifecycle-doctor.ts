@@ -12,11 +12,28 @@ export interface DoctorCheck {
   detail: string;
 }
 
+export interface DoctorFixCommand {
+  label: string;
+  command: string;
+  reason: string;
+}
+
 export interface DoctorReport {
   checks: DoctorCheck[];
   recommendation: string;
   chatReady: boolean;
   runtimeReady: boolean;
+  providerState: {
+    configured: string[];
+    detected: string[];
+    effective: string | null;
+  };
+  runtimeState: {
+    configured: string[];
+    detected: string[];
+    effective: string | null;
+  };
+  fixCommands: DoctorFixCommand[];
 }
 
 interface DoctorDeps {
@@ -62,6 +79,97 @@ function doctorStatusSymbol(status: DoctorCheckStatus): string {
   if (status === 'pass') return '✓';
   if (status === 'warn') return '⚠';
   return '✗';
+}
+
+function stringField(record: Record<string, unknown>, key: string): string {
+  const value = record[key];
+  return typeof value === 'string' && value.trim() ? value : '';
+}
+
+function providerLabel(provider: Record<string, unknown>): string {
+  const id = stringField(provider, 'id');
+  const type = stringField(provider, 'type');
+  return [id, type ? `(${type})` : ''].filter(Boolean).join(' ');
+}
+
+function buildFixCommands(input: {
+  chatReady: boolean;
+  configuredChatProviderCount: number;
+  runtimeReady: boolean;
+  ollamaReachable: boolean;
+  awsConfigured: boolean;
+  nodeVersion: string | null;
+  npmVersion: string | null;
+  gitVersion: string | null;
+  tsxVersion: string | null;
+}): DoctorFixCommand[] {
+  const fixes: DoctorFixCommand[] = [];
+
+  if (!input.nodeVersion || parseInt(input.nodeVersion.slice(1), 10) < 20) {
+    fixes.push({
+      label: 'Install Node.js 20+',
+      command: 'nvm install 22 && nvm use 22',
+      reason: 'Stallion requires a modern Node runtime.',
+    });
+  }
+  if (!input.npmVersion) {
+    fixes.push({
+      label: 'Install npm dependencies',
+      command: 'npm install',
+      reason: 'npm was not found on PATH.',
+    });
+  }
+  if (!input.gitVersion) {
+    fixes.push({
+      label: 'Install git',
+      command: 'git --version',
+      reason: 'git is required for repo-backed workflows and updates.',
+    });
+  }
+  if (!input.tsxVersion) {
+    fixes.push({
+      label: 'Install project dependencies',
+      command: 'npm install',
+      reason: 'tsx is provided by the project dependency set.',
+    });
+  }
+
+  if (input.configuredChatProviderCount === 0) {
+    if (input.ollamaReachable) {
+      fixes.push({
+        label: 'Save detected Ollama as a model connection',
+        command:
+          'stallion connections create --data \'{"id":"ollama-local","type":"ollama","enabled":true,"capabilities":["llm"],"config":{"baseUrl":"http://127.0.0.1:11434"}}\'',
+        reason:
+          'Ollama is reachable, but no enabled chat-capable connection is saved.',
+      });
+    } else if (input.awsConfigured) {
+      fixes.push({
+        label: 'Save Bedrock as a model connection',
+        command:
+          'stallion connections create --data \'{"id":"bedrock-default","type":"bedrock","enabled":true,"capabilities":["llm"],"config":{}}\'',
+        reason:
+          'AWS credentials are present, but no enabled Bedrock chat connection is saved.',
+      });
+    } else if (!input.chatReady) {
+      fixes.push({
+        label: 'Start a local Ollama runtime',
+        command: 'ollama serve',
+        reason: 'No chat-capable provider or local model runtime was detected.',
+      });
+    }
+  }
+
+  if (!input.runtimeReady) {
+    fixes.push({
+      label: 'Review connected runtimes',
+      command: 'stallion connections runtimes',
+      reason:
+        'No connected runtime, ACP connection, Claude CLI, Codex CLI, or Bedrock credential source was detected.',
+    });
+  }
+
+  return fixes;
 }
 
 export async function collectDoctorReport(
@@ -210,6 +318,30 @@ export async function collectDoctorReport(
     Boolean(codexVersion) ||
     Boolean(claudeVersion) ||
     enabledRuntimeConnections.length > 0;
+  const configuredProviderLabels = enabledLlmProviders
+    .map(providerLabel)
+    .filter(Boolean);
+  const detectedProviders = [
+    ollamaReachable ? 'ollama' : null,
+    awsConfigured ? 'bedrock' : null,
+  ].filter((value): value is string => Boolean(value));
+  const configuredRuntimes = enabledRuntimeConnections.map(([id]) => id);
+  const detectedRuntimes = [
+    codexVersion ? 'codex-cli' : null,
+    claudeVersion ? 'claude-cli' : null,
+    kiroVersion ? 'kiro-cli' : null,
+  ].filter((value): value is string => Boolean(value));
+  const fixCommands = buildFixCommands({
+    chatReady,
+    configuredChatProviderCount: enabledLlmProviders.length,
+    runtimeReady,
+    ollamaReachable,
+    awsConfigured,
+    nodeVersion,
+    npmVersion,
+    gitVersion,
+    tsxVersion,
+  });
   const recommendation =
     enabledLlmProviders.length > 0
       ? 'Chat looks reachable. Review Connections if you want to change the default path.'
@@ -224,6 +356,23 @@ export async function collectDoctorReport(
     recommendation,
     chatReady,
     runtimeReady,
+    providerState: {
+      configured: configuredProviderLabels,
+      detected: detectedProviders,
+      effective:
+        configuredProviderLabels[0] ??
+        (ollamaReachable ? 'ollama (detected)' : null) ??
+        (awsConfigured ? 'bedrock (detected)' : null),
+    },
+    runtimeState: {
+      configured: configuredRuntimes,
+      detected: detectedRuntimes,
+      effective:
+        configuredRuntimes[0] ??
+        detectedRuntimes[0] ??
+        (awsConfigured ? 'bedrock-credentials' : null),
+    },
+    fixCommands,
   };
 }
 
@@ -243,7 +392,21 @@ export async function doctor(): Promise<void> {
   console.log(
     `  Runtime readiness: ${report.runtimeReady ? 'ready' : 'setup needed'}`,
   );
+  console.log(
+    `  Effective provider: ${report.providerState.effective ?? 'none'}`,
+  );
+  console.log(
+    `  Effective runtime: ${report.runtimeState.effective ?? 'none'}`,
+  );
   console.log(`\n  Next: ${report.recommendation}`);
+
+  if (report.fixCommands.length > 0) {
+    console.log('\n  Fix commands:');
+    for (const fix of report.fixCommands) {
+      console.log(`  - ${fix.label}: ${fix.command}`);
+      console.log(`    ${fix.reason}`);
+    }
+  }
 
   if (report.checks.some((check) => check.status === 'fail')) {
     console.log('\nMissing required prerequisites.');

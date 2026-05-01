@@ -50,6 +50,23 @@ function createDeferred<T>(): Deferred<T> {
   return { promise, resolve };
 }
 
+function chatStartGateReason(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown';
+  if (error.message.includes('prerequisites missing')) {
+    return 'missing_prerequisites';
+  }
+  if (error.message.includes('runtime is not ready')) {
+    return 'runtime_not_ready';
+  }
+  return 'start_failed';
+}
+
+function chatStartGateAgentType(adapter: ProviderAdapterShape): string {
+  return adapter.provider === 'acp'
+    ? 'acp'
+    : (adapter.metadata.executionClass ?? 'unknown');
+}
+
 class AsyncEventQueue implements AsyncIterable<CanonicalRuntimeEvent> {
   private items: CanonicalRuntimeEvent[] = [];
   private waiters: Array<Deferred<IteratorResult<CanonicalRuntimeEvent>>> = [];
@@ -291,22 +308,32 @@ export class OrchestrationService {
       switch (command.type) {
         case 'startSession': {
           const adapter = this.requireAdapter(command.input.provider);
-          await this.assertAdapterReady(adapter);
-          chatStartGate.add(1, {
-            agent_type: 'runtime',
-            runtime_type: adapter.metadata.runtimeId ?? adapter.provider,
-            outcome: 'ready',
-            reason: 'adapter_ready',
-          });
-          const startedAt = performance.now();
-          const session = await adapter.startSession(command.input);
-          adapterSessionStartDuration.record(performance.now() - startedAt, {
-            provider: adapter.provider,
-          });
-          this.trackSession(session);
-          this.options.eventStore?.upsertSession(session);
-          this.persistReceipt(receipt);
-          return session;
+          try {
+            await this.assertAdapterReady(adapter);
+            chatStartGate.add(1, {
+              agent_type: chatStartGateAgentType(adapter),
+              runtime_type: adapter.provider,
+              outcome: 'allowed',
+              reason: 'adapter_configured',
+            });
+            const startedAt = performance.now();
+            const session = await adapter.startSession(command.input);
+            adapterSessionStartDuration.record(performance.now() - startedAt, {
+              provider: adapter.provider,
+            });
+            this.trackSession(session);
+            this.options.eventStore?.upsertSession(session);
+            this.persistReceipt(receipt);
+            return session;
+          } catch (error) {
+            chatStartGate.add(1, {
+              agent_type: chatStartGateAgentType(adapter),
+              runtime_type: adapter.provider,
+              outcome: 'blocked',
+              reason: chatStartGateReason(error),
+            });
+            throw error;
+          }
         }
         case 'sendTurn': {
           const adapter = await resolveOrchestrationAdapterForThread({
@@ -433,23 +460,11 @@ export class OrchestrationService {
       if (readiness.state === 'configured') {
         return;
       }
-      chatStartGate.add(1, {
-        agent_type: 'runtime',
-        runtime_type: adapter.metadata.runtimeId ?? adapter.provider,
-        outcome: 'blocked',
-        reason: readiness.state,
-      });
       throw new Error(
         `${adapter.provider} runtime is not ready: ${readiness.reason ?? readiness.state}`,
       );
     }
 
-    chatStartGate.add(1, {
-      agent_type: 'runtime',
-      runtime_type: adapter.metadata.runtimeId ?? adapter.provider,
-      outcome: 'blocked',
-      reason: 'missing_prerequisites',
-    });
     throw new Error(
       `${adapter.provider} prerequisites missing: ${missing
         .map((item) => item.name)

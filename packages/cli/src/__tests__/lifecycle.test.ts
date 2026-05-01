@@ -715,6 +715,24 @@ describe('collectDoctorReport', () => {
     expect(report.chatReady).toBe(true);
     expect(report.runtimeReady).toBe(false);
     expect(report.recommendation).toContain('Ollama is reachable');
+    expect(report.providerState).toEqual({
+      configured: [],
+      detected: ['ollama'],
+      effective: 'ollama (detected)',
+    });
+    expect(report.runtimeState.effective).toBeNull();
+    expect(report.fixCommands).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: 'Save detected Ollama as a model connection',
+          command: expect.stringContaining('stallion connections create'),
+        }),
+        expect.objectContaining({
+          label: 'Review connected runtimes',
+          command: 'stallion connections runtimes',
+        }),
+      ]),
+    );
     expect(report.checks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -763,6 +781,14 @@ describe('collectDoctorReport', () => {
 
     expect(report.chatReady).toBe(true);
     expect(report.runtimeReady).toBe(true);
+    expect(report.providerState).toEqual({
+      configured: ['ollama-local'],
+      detected: [],
+      effective: 'ollama-local',
+    });
+    expect(report.runtimeState.detected).toEqual(['codex-cli']);
+    expect(report.runtimeState.effective).toBe('codex-cli');
+    expect(report.fixCommands).toEqual([]);
     expect(report.checks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

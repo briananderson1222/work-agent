@@ -54,7 +54,9 @@ test.describe('Onboarding Setup Launcher', () => {
     await expect(page.getByTestId('setup-launcher')).toBeVisible({
       timeout: 10000,
     });
-    await expect(page.getByText('No AI connection configured yet')).toBeVisible();
+    await expect(
+      page.getByText('No AI connection configured yet'),
+    ).toBeVisible();
   });
 
   test('shows detection-led guidance when Ollama is reachable but not configured', async ({
@@ -101,8 +103,66 @@ test.describe('Onboarding Setup Launcher', () => {
     await expect(page.getByText('Ollama is available')).toBeVisible();
     await expect(page.getByText('Detected: Ollama')).toBeVisible();
     await expect(
+      page.getByText('Open the recommended setup screen'),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Save one chat-capable connection'),
+    ).toBeVisible();
+    await expect(page.getByText('Come back and start chatting')).toBeVisible();
+    await expect(
       page.getByRole('button', { name: 'Review Connections' }),
     ).toBeVisible();
+  });
+
+  test('quick-start action opens the routed setup surface', async ({
+    page,
+  }) => {
+    await page.addInitScript(SEED_STORAGE);
+
+    await page.route('**/api/system/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ready: false,
+          prerequisites: [],
+          acp: { connected: false, connections: [] },
+          providers: {
+            configuredChatReady: false,
+            configured: [],
+            detected: {
+              ollama: false,
+              bedrock: false,
+            },
+          },
+          recommendation: {
+            code: 'runtime-only',
+            type: 'runtimes',
+            actionLabel: 'Review runtimes',
+            title: 'A runtime is available before chat is configured',
+            detail:
+              'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+          },
+          clis: { codex: true },
+        }),
+      }),
+    );
+    await page.route('**/api/connections/runtimes', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [] }),
+      }),
+    );
+
+    await page.goto('/');
+    await expect(page.getByTestId('setup-launcher')).toBeVisible({
+      timeout: 10000,
+    });
+
+    await page.getByRole('button', { name: 'Review Runtimes' }).click();
+
+    await expect(page).toHaveURL(/\/connections\/runtimes/);
   });
 
   test('hides the setup launcher when Ollama is already configured', async ({
