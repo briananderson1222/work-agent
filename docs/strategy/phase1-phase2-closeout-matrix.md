@@ -75,7 +75,7 @@
 
 | Lane name | Gate coverage | Suggested file(s) |
 | --- | --- | --- |
-| `phase1-no-aws-startup` | P1-G1 | New smoke/integration script or Playwright fixture that runs `./stallion start --temp-home --clean --force --instance=phase1-no-aws --port=<unique> --ui-port=<unique>`. |
+| `phase1-no-aws-startup` | P1-G1 | `npm run proof:phase1-no-aws-startup` runs `./stallion start --temp-home --clean --force --instance=phase1-no-aws-* --port=<unique> --ui-port=<unique>` with AWS env scrubbed, checks `/api/system/status`, stops the instance, and fails if `~/.stallion-ai` changes. |
 | `adapter-registration-contract` | P1-G2 | Extend `src-server/providers/__tests__/provider-system.spec.ts`, `src-server/runtime/__tests__/*plugin-loader*.test.ts`, and contract tests if shared surface moves to `packages/contracts`. |
 | `ollama-basic-chat` | P1-G3 | Extend `src-server/providers/__tests__` or add deterministic e2e/route-intercepted Playwright proof. |
 | `onboarding-quick-start` | P1-G4/P1-G4b | Extend `tests/onboarding-setup-banner.spec.ts` or add a first-run transcript artifact plus Playwright route to chat-capable path. |

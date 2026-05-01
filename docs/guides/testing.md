@@ -51,6 +51,20 @@ claim.
 
 For roadmap work that changes product behavior, prefer adding or extending a named verification lane rather than relying on ad hoc manual checks.
 
+Phase 1 no-AWS startup proof:
+
+```bash
+npm run proof:phase1-no-aws-startup
+```
+
+This lane launches `./stallion start --temp-home --clean --force` with a
+unique instance and port block, removes AWS environment variables from the
+child process, checks `/api/system/status` for a provider-neutral
+recommendation, stops the instance, and writes the proof JSON plus server log
+under `.omx/artifacts/phase1-no-aws-startup/`. It also snapshots the default
+`~/.stallion-ai` directory before and after the run and fails if the default
+home changes.
+
 Recommended lane types:
 
 1. **Hermetic startup smoke**

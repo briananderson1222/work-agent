@@ -70,7 +70,8 @@
     "version-packages": "changeset version",
     "publish-packages": "changeset publish",
     "test:coverage": "vitest run --coverage",
-    "test:connected-agents": "vitest run src-server/providers/__tests__/bedrock-adapter.test.ts src-server/providers/__tests__/claude-adapter.test.ts src-server/providers/__tests__/codex-adapter.test.ts src-server/services/__tests__/orchestration-service.test.ts src-server/services/__tests__/event-store.test.ts src-server/routes/__tests__/orchestration.routes.test.ts"
+    "test:connected-agents": "vitest run src-server/providers/__tests__/bedrock-adapter.test.ts src-server/providers/__tests__/claude-adapter.test.ts src-server/providers/__tests__/codex-adapter.test.ts src-server/services/__tests__/orchestration-service.test.ts src-server/services/__tests__/event-store.test.ts src-server/routes/__tests__/orchestration.routes.test.ts",
+    "proof:phase1-no-aws-startup": "node scripts/proof-phase1-no-aws-startup.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^0.14.1",
