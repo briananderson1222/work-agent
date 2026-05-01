@@ -42,6 +42,51 @@ export function extractPluginName(source: string): string {
   return source.split('/').pop() || 'unknown';
 }
 
+function isGitPluginSource(source: string): boolean {
+  return (
+    source.startsWith('git@') ||
+    source.endsWith('.git') ||
+    (source.startsWith('https://') &&
+      (source.includes('.git') ||
+        source.includes('gitlab') ||
+        source.includes('github')))
+  );
+}
+
+function sourceProtocol(source: string): string | null {
+  if (source.startsWith('git@')) {
+    return null;
+  }
+  if (process.platform === 'win32' && /^[a-zA-Z]:[\\/]/.test(source)) {
+    return null;
+  }
+  if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(source)) {
+    return null;
+  }
+  try {
+    return new URL(source).protocol;
+  } catch {
+    return null;
+  }
+}
+
+function assertSupportedPluginSource(source: string): void {
+  const protocol = sourceProtocol(source);
+  if (!protocol) {
+    return;
+  }
+
+  if (protocol !== 'https:') {
+    throw new Error(`Unsupported plugin source protocol: ${protocol}`);
+  }
+
+  if (!isGitPluginSource(source)) {
+    throw new Error(
+      'Unsupported plugin source URL: registry installs must use a git HTTPS source or a contained local path',
+    );
+  }
+}
+
 export async function getPluginGitInfo(
   dir: string,
   logger: Logger,
@@ -81,13 +126,13 @@ export async function fetchPluginSource(
   pluginsDir: string,
   logger: Logger,
 ): Promise<{ tempDir: string; tempName: string } | { error: string }> {
-  const isGit =
-    source.startsWith('git@') ||
-    source.endsWith('.git') ||
-    (source.startsWith('https://') &&
-      (source.includes('.git') ||
-        source.includes('gitlab') ||
-        source.includes('github')));
+  try {
+    assertSupportedPluginSource(source);
+  } catch (error: unknown) {
+    return { error: errorMessage(error) };
+  }
+
+  const isGit = isGitPluginSource(source);
 
   const tempName = extractPluginName(source);
   const tempDir = join(pluginsDir, `.preview-${tempName}`);

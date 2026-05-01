@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { RegistryItem } from '@stallion-ai/contracts/catalog';
 import type { PluginManifest } from '@stallion-ai/contracts/plugin';
@@ -103,6 +103,86 @@ function writeRegistryInstallAliases(
   );
 }
 
+function assertPluginNameSegment(pluginName: string): void {
+  if (
+    !pluginName ||
+    pluginName === '.' ||
+    pluginName === '..' ||
+    isAbsolute(pluginName) ||
+    pluginName.includes('/') ||
+    pluginName.includes('\\')
+  ) {
+    throw new Error(`Invalid plugin name: ${pluginName || '(empty)'}`);
+  }
+}
+
+function assertPathInside(
+  root: string,
+  candidate: string,
+  label: string,
+): void {
+  const rootPath = resolve(root);
+  const candidatePath = resolve(candidate);
+  if (
+    candidatePath !== rootPath &&
+    !candidatePath.startsWith(`${rootPath}${sep}`)
+  ) {
+    throw new Error(`${label} escapes plugin install root`);
+  }
+}
+
+function assertRegistryAliasAvailable(
+  aliases: Record<string, string>,
+  registryId: string,
+  pluginName: string,
+): void {
+  const existingTarget = aliases[registryId];
+  if (existingTarget && existingTarget !== pluginName) {
+    throw new Error(
+      `Registry item '${registryId}' already points to plugin '${existingTarget}', not '${pluginName}'`,
+    );
+  }
+
+  for (const [existingRegistryId, existingPluginName] of Object.entries(
+    aliases,
+  )) {
+    if (
+      existingRegistryId !== registryId &&
+      existingPluginName === pluginName
+    ) {
+      throw new Error(
+        `Plugin '${pluginName}' is already linked to registry item '${existingRegistryId}'`,
+      );
+    }
+  }
+}
+
+function assertRegistryInstallTargetAvailable(
+  projectHomeDir: string,
+  pluginsDir: string,
+  registryId: string | undefined,
+  pluginName: string,
+): void {
+  if (!registryId) {
+    return;
+  }
+
+  const aliases = readRegistryInstallAliases(projectHomeDir);
+  assertRegistryAliasAvailable(aliases, registryId, pluginName);
+
+  const pluginDir = join(pluginsDir, pluginName);
+  const existingTarget = aliases[registryId];
+  if (
+    registryId !== pluginName &&
+    existingTarget !== pluginName &&
+    existsSync(join(pluginDir, 'plugin.json'))
+  ) {
+    throw new Error(
+      `Plugin '${pluginName}' is already installed outside registry item '${registryId}'`,
+    );
+  }
+}
+
 function rememberRegistryInstall(
   projectHomeDir: string,
   registryId: string | undefined,
@@ -113,6 +193,7 @@ function rememberRegistryInstall(
   }
 
   const aliases = readRegistryInstallAliases(projectHomeDir);
+  assertRegistryAliasAvailable(aliases, registryId, pluginName);
   aliases[registryId] = pluginName;
   writeRegistryInstallAliases(projectHomeDir, aliases);
 }
@@ -219,7 +300,15 @@ export async function installPluginFromSource(
   try {
     const manifest = await readPluginManifestFile(join(tempDir, 'plugin.json'));
     const pluginName = manifest.name || tempName;
+    assertPluginNameSegment(pluginName);
     const pluginDir = join(pluginsDir, pluginName);
+    assertPathInside(pluginsDir, pluginDir, 'Plugin install target');
+    assertRegistryInstallTargetAvailable(
+      projectHomeDir,
+      pluginsDir,
+      options?.registryId,
+      pluginName,
+    );
 
     const dependencyResults: InstalledPluginResult['dependencies'] = [];
     for (const dependency of manifest.dependencies || []) {

@@ -123,4 +123,151 @@ describe('install-registry helpers', () => {
 
     log.mockRestore();
   });
+
+  test('rejects registry plugin sources with disallowed protocols', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-registry-cli-'));
+    cleanupDirs.push(root);
+    const projectHome = join(root, 'home');
+    const registryDir = join(root, 'registry');
+    mkdirSync(projectHome, { recursive: true });
+    mkdirSync(registryDir, { recursive: true });
+
+    const manifestPath = join(registryDir, 'plugins.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        version: 1,
+        plugins: [{ id: 'unsafe', source: 'file:///tmp/unsafe' }],
+        tools: [],
+      }),
+    );
+    writeFileSync(
+      join(projectHome, 'config.json'),
+      JSON.stringify({ registryUrl: manifestPath }, null, 2),
+    );
+
+    process.env.STALLION_AI_DIR = projectHome;
+    const { resolveRegistryPluginSource } = await import(
+      '../commands/install-registry.js'
+    );
+
+    await expect(resolveRegistryPluginSource('unsafe')).rejects.toThrow(
+      /Unsupported plugin source protocol/,
+    );
+  });
+
+  test('rejects local registry sources that escape the registry root', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-registry-cli-'));
+    cleanupDirs.push(root);
+    const projectHome = join(root, 'home');
+    const registryDir = join(root, 'registry');
+    mkdirSync(projectHome, { recursive: true });
+    mkdirSync(registryDir, { recursive: true });
+
+    const manifestPath = join(registryDir, 'plugins.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        version: 1,
+        plugins: [{ id: 'escape', source: '../../outside-plugin' }],
+        tools: [],
+      }),
+    );
+    writeFileSync(
+      join(projectHome, 'config.json'),
+      JSON.stringify({ registryUrl: manifestPath }, null, 2),
+    );
+
+    process.env.STALLION_AI_DIR = projectHome;
+    const { resolveRegistryPluginSource } = await import(
+      '../commands/install-registry.js'
+    );
+
+    await expect(resolveRegistryPluginSource('escape')).rejects.toThrow(
+      /escapes the registry root/,
+    );
+  });
+
+  test('rejects malformed registry manifests before resolving plugin sources', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-registry-cli-'));
+    cleanupDirs.push(root);
+    const projectHome = join(root, 'home');
+    const registryDir = join(root, 'registry');
+    mkdirSync(projectHome, { recursive: true });
+    mkdirSync(registryDir, { recursive: true });
+
+    const manifestPath = join(registryDir, 'plugins.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({ version: 1, plugins: [{ id: 'missing-source' }] }),
+    );
+    writeFileSync(
+      join(projectHome, 'config.json'),
+      JSON.stringify({ registryUrl: manifestPath }, null, 2),
+    );
+
+    process.env.STALLION_AI_DIR = projectHome;
+    const { resolveRegistryPluginSource } = await import(
+      '../commands/install-registry.js'
+    );
+
+    await expect(resolveRegistryPluginSource('missing-source')).rejects.toThrow(
+      /Malformed registry manifest/,
+    );
+  });
+
+  test('rejects duplicate plugin ids in registry manifests', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-registry-cli-'));
+    cleanupDirs.push(root);
+    const projectHome = join(root, 'home');
+    const registryDir = join(root, 'registry');
+    mkdirSync(projectHome, { recursive: true });
+    mkdirSync(registryDir, { recursive: true });
+
+    const manifestPath = join(registryDir, 'plugins.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        version: 1,
+        plugins: [
+          { id: 'demo-layout', source: './demo-layout-a' },
+          { id: 'demo-layout', source: './demo-layout-b' },
+        ],
+        tools: [],
+      }),
+    );
+    writeFileSync(
+      join(projectHome, 'config.json'),
+      JSON.stringify({ registryUrl: manifestPath }, null, 2),
+    );
+
+    process.env.STALLION_AI_DIR = projectHome;
+    const { resolveRegistryPluginSource } = await import(
+      '../commands/install-registry.js'
+    );
+
+    await expect(resolveRegistryPluginSource('demo-layout')).rejects.toThrow(
+      /Duplicate registry plugin id/,
+    );
+  });
+
+  test('rejects registry alias collisions instead of rewriting installed-state semantics', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-registry-cli-'));
+    cleanupDirs.push(root);
+    const projectHome = join(root, 'home');
+    mkdirSync(join(projectHome, 'config'), { recursive: true });
+    writeFileSync(
+      join(projectHome, 'config', 'registry-installs.json'),
+      JSON.stringify({ 'curated-a': 'actual-plugin' }, null, 2),
+    );
+
+    process.env.STALLION_AI_DIR = projectHome;
+    const { recordRegistryInstall } = await import(
+      '../commands/install-registry.js'
+    );
+
+    expect(() => recordRegistryInstall('curated-b', 'actual-plugin')).toThrow(
+      /already linked to registry item/,
+    );
+  });
 });

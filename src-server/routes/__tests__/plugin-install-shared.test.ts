@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +26,36 @@ vi.mock('../../providers/registry.js', () => ({
 
 const cleanupDirs: string[] = [];
 
+function logger() {
+  return {
+    debug: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  } as any;
+}
+
+function deps(root: string) {
+  return {
+    agentsDir: join(root, 'agents'),
+    buildPlugin: vi.fn().mockResolvedValue(undefined),
+    logger: logger(),
+    pluginsDir: join(root, 'plugins'),
+    projectHomeDir: root,
+  };
+}
+
+function writePlugin(
+  sourceDir: string,
+  manifest: Record<string, unknown>,
+): void {
+  mkdirSync(sourceDir, { recursive: true });
+  writeFileSync(
+    join(sourceDir, 'plugin.json'),
+    JSON.stringify(manifest, null, 2),
+  );
+}
+
 afterEach(async () => {
   await Promise.all(
     cleanupDirs
@@ -29,6 +65,89 @@ afterEach(async () => {
 });
 
 describe('installPluginFromSource', () => {
+  test('records registry installs in the shared alias file used by CLI and UI state', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-registry-'));
+    cleanupDirs.push(root);
+    const sourceDir = join(root, 'registry', 'actual-plugin');
+    writePlugin(sourceDir, { name: 'actual-plugin', version: '1.0.0' });
+
+    await installPluginFromSource(sourceDir, [], deps(root), {
+      registryId: 'curated-demo',
+    });
+
+    expect(
+      JSON.parse(
+        readFileSync(join(root, 'config', 'registry-installs.json'), 'utf-8'),
+      ),
+    ).toEqual({ 'curated-demo': 'actual-plugin' });
+  });
+
+  test('rejects disallowed registry source protocols before installing', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-registry-'));
+    cleanupDirs.push(root);
+
+    await expect(
+      installPluginFromSource('file:///tmp/unsafe-plugin', [], deps(root), {
+        registryId: 'unsafe-plugin',
+      }),
+    ).rejects.toThrow(/Unsupported plugin source protocol/);
+  });
+
+  test('rejects malformed plugin manifests without creating an install directory', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-registry-'));
+    cleanupDirs.push(root);
+    const sourceDir = join(root, 'registry', 'broken-plugin');
+    mkdirSync(sourceDir, { recursive: true });
+    writeFileSync(join(sourceDir, 'plugin.json'), '{ "name": ');
+
+    await expect(
+      installPluginFromSource(sourceDir, [], deps(root), {
+        registryId: 'broken-plugin',
+      }),
+    ).rejects.toThrow();
+
+    expect(existsSync(join(root, 'plugins', 'broken-plugin'))).toBe(false);
+  });
+
+  test('rejects plugin names that escape the plugin install root', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-registry-'));
+    cleanupDirs.push(root);
+    const sourceDir = join(root, 'registry', 'escape-plugin');
+    writePlugin(sourceDir, { name: '../escape-plugin', version: '1.0.0' });
+
+    await expect(
+      installPluginFromSource(sourceDir, [], deps(root), {
+        registryId: 'escape-plugin',
+      }),
+    ).rejects.toThrow(/Invalid plugin name/);
+
+    expect(existsSync(join(root, 'escape-plugin'))).toBe(false);
+  });
+
+  test('rejects registry alias collisions instead of overwriting an unrelated plugin', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-registry-'));
+    cleanupDirs.push(root);
+    const sourceDir = join(root, 'registry', 'actual-plugin');
+    const installedDir = join(root, 'plugins', 'actual-plugin');
+    writePlugin(sourceDir, { name: 'actual-plugin', version: '2.0.0' });
+    writePlugin(installedDir, { name: 'actual-plugin', version: '1.0.0' });
+    mkdirSync(join(root, 'config'), { recursive: true });
+    writeFileSync(
+      join(root, 'config', 'registry-installs.json'),
+      JSON.stringify({ 'curated-a': 'actual-plugin' }, null, 2),
+    );
+
+    await expect(
+      installPluginFromSource(sourceDir, [], deps(root), {
+        registryId: 'curated-b',
+      }),
+    ).rejects.toThrow(/already linked to registry item/);
+
+    expect(
+      JSON.parse(readFileSync(join(installedDir, 'plugin.json'), 'utf-8')),
+    ).toMatchObject({ version: '1.0.0' });
+  });
+
   test('rejects unsafe plugin prompt files during install', async () => {
     const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-install-'));
     cleanupDirs.push(root);
@@ -54,16 +173,7 @@ describe('installPluginFromSource', () => {
 
     await expect(
       installPluginFromSource(sourceDir, [], {
-        agentsDir: join(root, 'agents'),
-        buildPlugin: vi.fn().mockResolvedValue(undefined),
-        logger: {
-          debug: vi.fn(),
-          error: vi.fn(),
-          info: vi.fn(),
-          warn: vi.fn(),
-        } as any,
-        pluginsDir: join(root, 'plugins'),
-        projectHomeDir: root,
+        ...deps(root),
       }),
     ).rejects.toBeInstanceOf(ContextSafetyError);
   });
@@ -85,16 +195,7 @@ describe('installPluginFromSource', () => {
 
     await expect(
       uninstallInstalledPlugin(pluginName, {
-        agentsDir: join(root, 'agents'),
-        buildPlugin: vi.fn().mockResolvedValue(undefined),
-        logger: {
-          debug: vi.fn(),
-          error: vi.fn(),
-          info: vi.fn(),
-          warn: vi.fn(),
-        } as any,
-        pluginsDir: join(root, 'plugins'),
-        projectHomeDir: root,
+        ...deps(root),
       }),
     ).resolves.toEqual({ success: true });
 
