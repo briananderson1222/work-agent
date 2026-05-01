@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { ProviderAdapterShape } from '../providers/adapter-shape.js';
 import { isContextSafetyError } from '../services/context-safety.js';
 import { readPluginManifestFileSync } from '../services/plugin-manifest-loader.js';
 import { scanPromptDirDetailed } from '../services/prompt-scanner.js';
@@ -70,6 +71,7 @@ export async function loadRuntimePluginProviders(
   const {
     clearPluginProviders,
     registerProvider,
+    registerProviderAdapter,
     registerBrandingProvider,
     registerSettingsProvider,
     registerAuthProvider,
@@ -137,7 +139,16 @@ export async function loadRuntimePluginProviders(
       const factory = mod.default || mod;
       const instance = typeof factory === 'function' ? factory() : factory;
 
-      if (entry.type === 'auth') {
+      if (entry.type === 'providerAdapter') {
+        if (!isProviderAdapterShape(instance)) {
+          context.logger.error('Invalid plugin provider adapter shape', {
+            plugin: entry.pluginName,
+            type: entry.type,
+          });
+          continue;
+        }
+        registerProviderAdapter(instance);
+      } else if (entry.type === 'auth') {
         registerAuthProvider(instance);
       } else if (entry.type === 'userIdentity') {
         registerUserIdentityProvider(instance);
@@ -172,4 +183,31 @@ export async function loadRuntimePluginProviders(
       });
     }
   }
+}
+
+function isProviderAdapterShape(value: unknown): value is ProviderAdapterShape {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<ProviderAdapterShape>;
+  const metadata = candidate.metadata as
+    | ProviderAdapterShape['metadata']
+    | undefined;
+  const requiredMethods: Array<keyof ProviderAdapterShape> = [
+    'startSession',
+    'sendTurn',
+    'interruptTurn',
+    'respondToRequest',
+    'stopSession',
+    'listSessions',
+    'hasSession',
+    'stopAll',
+    'streamEvents',
+  ];
+  return (
+    typeof candidate.provider === 'string' &&
+    !!metadata &&
+    typeof metadata.displayName === 'string' &&
+    typeof metadata.description === 'string' &&
+    Array.isArray(metadata.capabilities) &&
+    requiredMethods.every((method) => typeof candidate[method] === 'function')
+  );
 }

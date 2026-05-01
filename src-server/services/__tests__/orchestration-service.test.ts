@@ -18,8 +18,10 @@ import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
 vi.mock('../../telemetry/metrics.js', () => ({
+  adapterReadiness: { add: vi.fn() },
   adapterSessionStartDuration: { record: vi.fn() },
   adapterTurnDuration: { record: vi.fn() },
+  chatStartGate: { add: vi.fn() },
   orchestrationCommandsDispatched: { add: vi.fn() },
   orchestrationEventsPersisted: { add: vi.fn() },
   orchestrationEventPersistDuration: { record: vi.fn() },

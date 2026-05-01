@@ -3,6 +3,7 @@ import type {
   Prerequisite,
 } from '@stallion-ai/contracts/tool';
 import type { ProviderAdapterShape } from '../providers/adapter-shape.js';
+import { adapterReadiness } from '../telemetry/metrics.js';
 
 export type RuntimeAdapterReadinessState =
   | 'configured'
@@ -51,7 +52,20 @@ export function resolveRuntimeAdapterReadiness({
 }): RuntimeAdapterReadiness {
   const capabilities = [...adapter.metadata.capabilities];
   const missingPrerequisites = requiredMissingPrerequisites(prerequisites);
+  const record = (
+    state: RuntimeAdapterReadinessState,
+    reason: string,
+  ): void => {
+    adapterReadiness.add(1, {
+      adapter_id: adapter.provider,
+      runtime_type: runtimeId,
+      state,
+      reason,
+      source: adapter.metadata.builtin ? 'builtin' : 'plugin',
+    });
+  };
   if (!enabled) {
+    record('runtime_connection_missing', 'disabled');
     return {
       state: 'runtime_connection_missing',
       ready: false,
@@ -65,6 +79,7 @@ export function resolveRuntimeAdapterReadiness({
     };
   }
   if (missingPrerequisites.length > 0) {
+    record('unavailable_prerequisites', 'missing_required_prerequisites');
     return {
       state: 'unavailable_prerequisites',
       ready: false,
@@ -78,6 +93,7 @@ export function resolveRuntimeAdapterReadiness({
     };
   }
   if (!capabilities.includes('agent-runtime')) {
+    record('unusable_for_chat', 'missing_agent_runtime_capability');
     return {
       state: 'unusable_for_chat',
       ready: false,
@@ -90,6 +106,7 @@ export function resolveRuntimeAdapterReadiness({
       reason: 'Runtime does not expose agent chat execution.',
     };
   }
+  record('configured', 'ready');
   return {
     state: 'configured',
     ready: true,

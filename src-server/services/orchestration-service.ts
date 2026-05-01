@@ -23,6 +23,7 @@ import {
 import {
   adapterSessionStartDuration,
   adapterTurnDuration,
+  chatStartGate,
   orchestrationCommandsDispatched,
 } from '../telemetry/metrics.js';
 import type { EventBus } from './event-bus.js';
@@ -291,6 +292,12 @@ export class OrchestrationService {
         case 'startSession': {
           const adapter = this.requireAdapter(command.input.provider);
           await this.assertAdapterReady(adapter);
+          chatStartGate.add(1, {
+            agent_type: 'runtime',
+            runtime_type: adapter.metadata.runtimeId ?? adapter.provider,
+            outcome: 'ready',
+            reason: 'adapter_ready',
+          });
           const startedAt = performance.now();
           const session = await adapter.startSession(command.input);
           adapterSessionStartDuration.record(performance.now() - startedAt, {
@@ -426,11 +433,23 @@ export class OrchestrationService {
       if (readiness.state === 'configured') {
         return;
       }
+      chatStartGate.add(1, {
+        agent_type: 'runtime',
+        runtime_type: adapter.metadata.runtimeId ?? adapter.provider,
+        outcome: 'blocked',
+        reason: readiness.state,
+      });
       throw new Error(
         `${adapter.provider} runtime is not ready: ${readiness.reason ?? readiness.state}`,
       );
     }
 
+    chatStartGate.add(1, {
+      agent_type: 'runtime',
+      runtime_type: adapter.metadata.runtimeId ?? adapter.provider,
+      outcome: 'blocked',
+      reason: 'missing_prerequisites',
+    });
     throw new Error(
       `${adapter.provider} prerequisites missing: ${missing
         .map((item) => item.name)

@@ -107,6 +107,34 @@ export const providerCatalogOps = meter.createCounter(
   },
 );
 
+export const adapterRegistration = meter.createCounter(
+  'stallion.adapter.registration',
+  {
+    description:
+      'Runtime provider adapter registration outcomes by source and adapter id',
+  },
+);
+
+export const adapterReadiness = meter.createCounter(
+  'stallion.adapter.readiness',
+  {
+    description:
+      'Runtime provider adapter readiness checks by provider and runtime state',
+  },
+);
+
+export const startupDefaultSelection = meter.createCounter(
+  'stallion.startup.default_selection',
+  {
+    description:
+      'Startup default provider/runtime selection decisions for first-run readiness',
+  },
+);
+
+export const chatStartGate = meter.createCounter('stallion.chat.start_gate', {
+  description: 'Chat session start readiness gate outcomes by runtime type',
+});
+
 export const adapterSessionStartDuration = meter.createHistogram(
   'stallion.adapter.session_start_duration',
   {

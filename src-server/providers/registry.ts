@@ -3,6 +3,7 @@
  */
 
 import type { ProviderKind } from '@stallion-ai/contracts/provider';
+import { adapterRegistration } from '../telemetry/metrics.js';
 import type { ProviderAdapterShape } from './adapter-shape.js';
 import {
   BuiltinIntegrationRegistryProvider,
@@ -106,6 +107,10 @@ export function clearPluginProviders(): void {
 
 export function registerProviderAdapter(adapter: ProviderAdapterShape): void {
   const existing = additiveStore.get('providerAdapter') ?? [];
+  const replacing = existing.some(
+    (entry) =>
+      (entry.provider as ProviderAdapterShape).provider === adapter.provider,
+  );
   additiveStore.set(
     'providerAdapter',
     existing.filter(
@@ -116,6 +121,12 @@ export function registerProviderAdapter(adapter: ProviderAdapterShape): void {
   registerProvider('providerAdapter', adapter, {
     source: adapter.provider,
     builtin: adapter.metadata.builtin ?? false,
+  });
+  adapterRegistration.add(1, {
+    adapter_id: adapter.provider,
+    source: adapter.metadata.builtin ? 'builtin' : 'plugin',
+    outcome: replacing ? 'replaced' : 'registered',
+    reason: 'registerProviderAdapter',
   });
 }
 

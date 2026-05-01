@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { UsageAggregator } from '../analytics/usage-aggregator.js';
+import { startupDefaultSelection } from '../telemetry/metrics.js';
 
 const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 
@@ -104,6 +105,12 @@ export async function seedRuntimeDefaultProviderConnection(
       connection.capabilities?.includes?.('llm'),
     )
   ) {
+    startupDefaultSelection.add(1, {
+      selected_provider: 'existing',
+      selected_runtime: 'provider-managed',
+      fallback: false,
+      reason: 'existing_llm_provider',
+    });
     return;
   }
 
@@ -119,17 +126,35 @@ export async function seedRuntimeDefaultProviderConnection(
         capabilities: ['llm', 'embedding'],
       });
       context.logger.info('Seeded default Ollama provider connection');
+      startupDefaultSelection.add(1, {
+        selected_provider: 'ollama',
+        selected_runtime: 'provider-managed',
+        fallback: false,
+        reason: 'ollama_detected',
+      });
       return;
     }
   } catch (error) {
     context.logger.debug('Failed to check Ollama availability for seeding', {
       error,
     });
+    startupDefaultSelection.add(1, {
+      selected_provider: 'none',
+      selected_runtime: 'provider-managed',
+      fallback: false,
+      reason: 'ollama_detection_error',
+    });
   }
 
   try {
     const hasCreds = await (context.checkBedrockCredentials?.() ?? false);
     if (!hasCreds) {
+      startupDefaultSelection.add(1, {
+        selected_provider: 'none',
+        selected_runtime: 'provider-managed',
+        fallback: false,
+        reason: 'no_detected_provider',
+      });
       return;
     }
 
@@ -144,9 +169,21 @@ export async function seedRuntimeDefaultProviderConnection(
       capabilities: ['llm'],
     });
     context.logger.info('Seeded default Bedrock provider connection');
+    startupDefaultSelection.add(1, {
+      selected_provider: 'bedrock',
+      selected_runtime: 'provider-managed',
+      fallback: true,
+      reason: 'bedrock_credentials_detected',
+    });
   } catch (error) {
     context.logger.debug('Failed to check Bedrock credentials for seeding', {
       error,
+    });
+    startupDefaultSelection.add(1, {
+      selected_provider: 'none',
+      selected_runtime: 'provider-managed',
+      fallback: false,
+      reason: 'bedrock_detection_error',
     });
   }
 }
