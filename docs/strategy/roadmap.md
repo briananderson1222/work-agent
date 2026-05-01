@@ -2,9 +2,9 @@
 
 > Phased execution plan for Stallion AI. Each phase has scoped tasks, key files, verification criteria, and a definition of done. Tasks within a phase can be parallelized unless marked as blocking. See [execution-pattern.md](execution-pattern.md) for how to pick up work.
 
-*Last updated: 2026-04-12*
-*Active phase: Phase 1 (Harden & Onboard)*
-*Active initiative: [Entity Hierarchy & Navigation Restructure](../plans/plan-entity-hierarchy.md)*
+*Last updated: 2026-05-01*
+*Active phase: Phase 2 (Plugin Ecosystem Bootstrap)*
+*Active initiative: Phase 2 plugin ecosystem closeout*
 
 ---
 
@@ -87,7 +87,9 @@ When a roadmap item is marked done, its verification lane should still be useful
 
 **Execution plan:** [../plans/plan-phase1-hardening.md](../plans/plan-phase1-hardening.md)
 
-**Status: In Progress**
+**Status: Complete**
+
+**Closeout proof:** Phase 1 was closed on 2026-05-01 after reusable gates passed for no-AWS hermetic startup, adapter registration/Ollama chat, doctor/onboarding/new-user transcript, cross-runtime chat and switching, entity-hierarchy proof, and `stallion-control` management action. Final integration gates passed: `npm run verify:static`, `npm run proof:phase1-no-aws-startup`, `npm run verify:e2e:full`, and `npm run veritas:shadow`.
 
 ### 1a. Remove the Bedrock Gate (BLOCKING)
 
@@ -98,7 +100,7 @@ Make the core runtime provider-agnostic. No AWS credentials required for first r
 - [x] Replace Bedrock-first model-provider routing with registry/factory-based model connection creation
 - [x] Auto-detect available providers on first run (for example Ollama or Bedrock credentials)
 - [x] Update README prerequisites so AWS credentials are no longer required for first launch
-- [ ] Remove remaining Bedrock-first defaults in runtime/UI execution paths
+- [x] Remove remaining Bedrock-first defaults in runtime/UI execution paths
 
 **Key files:**
 - `packages/contracts/src/provider.ts` -- `ProviderKind` type
@@ -114,11 +116,11 @@ Make the core runtime provider-agnostic. No AWS credentials required for first r
 
 Allow plugins to register new `ProviderAdapterShape` implementations.
 
-- [ ] Extract adapter registration from startup wiring into a plugin-extensible registration path
-- [ ] Define adapter registration interface in a shared contract surface
-- [ ] Ship Ollama runtime adapter implementing `ProviderAdapterShape`
-- [ ] Verify existing adapters (Bedrock, Claude, Codex) work through the shared registry
-- [ ] Document the adapter interface for contributors
+- [x] Extract adapter registration from startup wiring into a plugin-extensible registration path
+- [x] Define adapter registration interface in a stable server contract surface
+- [x] Ship Ollama runtime adapter implementing `ProviderAdapterShape`
+- [x] Verify existing adapters (Bedrock, Claude, Codex, ACP) work through the shared registry
+- [x] Document the adapter interface for contributors
 
 **Key files:**
 - `src-server/runtime/runtime-initialize.ts` -- current built-in adapter registration
@@ -134,7 +136,7 @@ Make the first-run experience intuitive.
 
 - [x] First-run setup launcher detects available providers/runtimes and points users to the right configuration screen
 - [x] Default agent path works with detected model connections instead of requiring Bedrock-first setup
-- [ ] Quick-start guide accessible from the UI (not just README)
+- [x] Quick-start guide accessible from the UI (not just README)
 - [x] `./stallion doctor` validates prerequisites/readiness with clear fix instructions
 - [x] Prompt injection defense for context file loading (inspired by Hermes)
 
@@ -146,11 +148,11 @@ Polish the existing functionality.
 
 **Active initiative:** [Entity Hierarchy & Navigation Restructure](../plans/plan-entity-hierarchy.md)
 
-- [ ] Audit chat flow end-to-end for all 3 agent types (managed, connected, ACP)
-- [ ] Fix any biome/tsc/test failures
-- [ ] Review and fix UX friction in layout/navigation system
-- [ ] Ensure conversation switching, agent switching, and project switching are reliable
-- [ ] Verify `stallion-control` MCP tools work correctly
+- [x] Audit chat flow end-to-end for all 3 agent types (managed, connected, ACP)
+- [x] Fix any biome/tsc/test failures
+- [x] Review and fix UX friction in layout/navigation system
+- [x] Ensure conversation switching, agent switching, and project switching are reliable
+- [x] Verify `stallion-control` MCP tools work correctly
 
 **Done when:** All CI gates pass. Manual smoke test of each agent type completes without errors.
 
@@ -162,9 +164,9 @@ Polish the existing functionality.
 
 **Goal:** It's trivially easy to create a plugin. A curated set exists. A registry is browsable.
 
-**Status: Queued**
+**Status: In Progress**
 
-> Foundations are partially landed here already (plugin create, tutorial, registry browse flows), but this is not the active phase until Phase 1 proof/hardening is closed.
+> Phase 1 proof/hardening is closed. Phase 2 remains active until plugin-dev hot reload, curated starter plugins, hosted/fixture registry proof, CLI/UI install parity, install-security gates, and smart-routing implementation or dated re-scope are complete.
 
 ### 2a. Frictionless Plugin Creation
 
