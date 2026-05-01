@@ -1,5 +1,6 @@
 import type { AgentSpec } from '@stallion-ai/contracts/agent';
 import type { RuntimeContext } from '../runtime/types.js';
+import { controlActions } from '../telemetry/metrics.js';
 import { isAuthError } from '../utils/auth-errors.js';
 import { errorMessage } from './schemas.js';
 
@@ -134,9 +135,32 @@ export async function invokeAgentTool(
   }
 
   const toolStart = performance.now();
-  const toolResult = await (
-    tool as { execute(args: unknown): Promise<unknown> }
-  ).execute(toolArgs);
+  const invokedToolName = ctx.getOriginalToolName?.(tool.name) || tool.name;
+  const isControlTool =
+    invokedToolName.startsWith('stallion-control_') ||
+    tool.name.startsWith('stallionControl_');
+  let toolResult: unknown;
+  try {
+    toolResult = await (
+      tool as { execute(args: unknown): Promise<unknown> }
+    ).execute(toolArgs);
+    if (isControlTool) {
+      controlActions.add(1, {
+        tool: invokedToolName,
+        outcome: 'success',
+        reason: 'completed',
+      });
+    }
+  } catch (error) {
+    if (isControlTool) {
+      controlActions.add(1, {
+        tool: invokedToolName,
+        outcome: 'failure',
+        reason: errorMessage(error).slice(0, 120) || 'tool_error',
+      });
+    }
+    throw error;
+  }
   const toolDuration = performance.now() - toolStart;
 
   return Response.json({

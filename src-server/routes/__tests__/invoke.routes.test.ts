@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('../../telemetry/metrics.js', () => ({
   chatRequests: { add: vi.fn() },
+  controlActions: { add: vi.fn() },
 }));
 
 vi.mock('../../utils/auth-errors.js', () => ({
@@ -17,6 +18,7 @@ vi.mock('../../services/cron.js', () => ({
 }));
 
 const { createInvokeRoutes } = await import('../invoke.js');
+const { controlActions } = await import('../../telemetry/metrics.js');
 
 function createMockCtx(overrides: Record<string, unknown> = {}) {
   const mockAgent = {
@@ -53,6 +55,8 @@ function createMockCtx(overrides: Record<string, unknown> = {}) {
       systemPrompt: null,
     },
     replaceTemplateVariables: vi.fn((s: string) => s),
+    getNormalizedToolName: vi.fn((name: string) => name),
+    getOriginalToolName: vi.fn((name: string) => name),
     logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
     ...overrides,
   };
@@ -177,5 +181,103 @@ describe('Invoke Routes', () => {
     const body = await json(res);
     expect(body.success).toBe(false);
     expect(body.error).toBeDefined();
+  });
+
+  test('POST /agents/:slug/tools/:toolName records stallion-control success telemetry', async () => {
+    const execute = vi.fn().mockResolvedValue({
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            success: true,
+            data: { id: 'phase-proof', name: 'Phase Proof' },
+          }),
+        },
+      ],
+    });
+    const ctx = createMockCtx({
+      agentTools: new Map([
+        [
+          'default',
+          [
+            {
+              name: 'stallionControl_createPlaybook',
+              execute,
+            },
+          ],
+        ],
+      ]),
+      getNormalizedToolName: vi.fn((name: string) =>
+        name === 'stallion-control_create_playbook'
+          ? 'stallionControl_createPlaybook'
+          : name,
+      ),
+      getOriginalToolName: vi.fn((name: string) =>
+        name === 'stallionControl_createPlaybook'
+          ? 'stallion-control_create_playbook'
+          : name,
+      ),
+    });
+    const app = createInvokeRoutes(ctx as any);
+
+    const body = await json(
+      await app.request(
+        '/agents/default/tools/stallion-control_create_playbook',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Phase Proof',
+            content: 'Use real control tooling.',
+          }),
+        },
+      ),
+    );
+
+    expect(body.success).toBe(true);
+    expect(body.response.data.id).toBe('phase-proof');
+    expect(execute).toHaveBeenCalledWith({
+      name: 'Phase Proof',
+      content: 'Use real control tooling.',
+    });
+    expect(controlActions.add).toHaveBeenCalledWith(1, {
+      tool: 'stallion-control_create_playbook',
+      outcome: 'success',
+      reason: 'completed',
+    });
+  });
+
+  test('POST /agents/:slug/tools/:toolName records stallion-control failure telemetry', async () => {
+    const execute = vi.fn().mockRejectedValue(new Error('create failed'));
+    const ctx = createMockCtx({
+      agentTools: new Map([
+        [
+          'default',
+          [
+            {
+              name: 'stallion-control_create_playbook',
+              execute,
+            },
+          ],
+        ],
+      ]),
+    });
+    const app = createInvokeRoutes(ctx as any);
+
+    const res = await app.request(
+      '/agents/default/tools/stallion-control_create_playbook',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Phase Proof' }),
+      },
+    );
+
+    expect(res.status).toBe(500);
+    expect(controlActions.add).toHaveBeenCalledWith(1, {
+      tool: 'stallion-control_create_playbook',
+      outcome: 'failure',
+      reason: 'create failed',
+    });
   });
 });

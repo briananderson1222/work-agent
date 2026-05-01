@@ -70,6 +70,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/stallion-control-management-action.spec.ts',
+    bucket: 'product',
+    surface: 'Platform Control',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Phase 1 P1-G6 proof that the default agent can invoke a real stallion-control management action and persist the result.',
+    exceptions: [],
+  },
+  {
     path: 'tests/builtin-runtime-workflow.spec.ts',
     bucket: 'product',
     surface: 'Agents',
