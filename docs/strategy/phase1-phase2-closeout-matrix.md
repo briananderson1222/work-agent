@@ -1,8 +1,8 @@
 # Phase 1 / Phase 2 Closeout Matrix
 
 **Date:** 2026-05-01
-**Scope:** Lane 0 baseline/current-state audit for `.omx/plans/prd-phase1-phase2-closeout.md` and `.omx/plans/test-spec-phase1-phase2-closeout.md`; stored under `docs/strategy/` because `docs/plans/` is ignored for generated planning artifacts.
-**Roadmap authority:** This matrix is evidence inventory only. It does **not** mark Phase 1 or Phase 2 complete, and `docs/strategy/roadmap.md` must stay unchanged until the test-spec gates pass.
+**Scope:** Lane 0 baseline/current-state audit and final closeout evidence for `.omx/plans/prd-phase1-phase2-closeout.md` and `.omx/plans/test-spec-phase1-phase2-closeout.md`; stored under `docs/strategy/` because `docs/plans/` is ignored for generated planning artifacts.
+**Roadmap authority:** This matrix records evidence. Roadmap phase status can change only after the corresponding test-spec gates pass.
 
 ## Status Legend
 
@@ -14,17 +14,23 @@
 
 | Area | Current status | Phase-close effect | Notes |
 | --- | --- | --- | --- |
-| Phase 1 provider-agnostic startup | Needs proof | Blocks Phase 1 completion | Ollama detection/default seeding and temp-home CLI flags exist, but P1-G1 requires a fresh `./stallion start --temp-home` smoke with AWS env scrubbed and no default-home mutation proof. |
-| Phase 1 adapter registry | Needs proof | Blocks Phase 1 completion | Shared adapter registry and Ollama adapter exist. Plugin-manifest adapter registration and full built-in regression proof remain unclosed. |
-| Phase 1 onboarding/doctor | Needs proof | Blocks Phase 1 completion | UI setup launcher and onboarding tests exist; closeout still needs a reusable quick-start-to-chat proof plus adoption-blockers or scripted first-run transcript. |
-| Phase 1 cross-agent chat/switching | Implemented | No longer the open P1-G5 blocker by itself; Phase 1 still waits on the other proof lanes and full closeout verification | `tests/cross-runtime-chat-switching.spec.ts` packages the route-intercepted managed + connected Claude/Codex + ACP chat proof and conversation/agent/project switching proof; the spec is now in the product e2e manifest. |
-| Phase 1 `stallion-control` management action | Needs proof | Blocks Phase 1 completion | Tool mapping/unit coverage exists; closeout requires a temp-home integration/e2e that performs and verifies a real management action. |
-| Phase 1 entity hierarchy active workstreams | Needs proof | Blocks Phase 1 completion | Contracts and editor/runtime surfaces are partially landed. Project agent scoping and navigation/sidebar proof remain incomplete. |
-| Phase 2 plugin dev loop | Needs proof | Blocks Phase 2 completion; audit/prep only before Phase 1 closes | CLI create/dev implementation exists. Hot-reload browser proof is not yet the P2-G1 gate. |
-| Phase 2 starter plugins | Needs proof | Blocks Phase 2 completion; audit/prep only before Phase 1 closes | Registry ships `minimal-layout`, `demo-layout`, and `enterprise-layout`; they do not yet cleanly match the required Getting Started / Coding / Knowledge starter set with smoke tests. |
-| Phase 2 registry/install parity | Needs proof | Blocks Phase 2 completion; audit/prep only before Phase 1 closes | UI/CLI registry install paths and tests exist, but shared parity/security gates are not complete. |
-| Phase 2 smart routing plugin | Open | Blocks Phase 2 completion unless roadmap is re-scoped | No smart routing plugin or dated re-scope was found. |
-| Telemetry matrix | Open | Blocks both phase closeouts for changed lanes | Existing metrics are generic; the closeout-specific instruments named in the PRD are not present. |
+| Phase 1 provider-agnostic startup | Closed | Phase 1 completion evidence | `npm run proof:phase1-no-aws-startup` proves temp-home startup with AWS env scrubbed and default-home mutation guard. |
+| Phase 1 adapter registry | Closed | Phase 1 completion evidence | Built-in and plugin adapter registration paths are covered by registry tests and the Ollama/provider closeout lane. |
+| Phase 1 onboarding/doctor | Closed | Phase 1 completion evidence | Doctor/system-status readiness tests, onboarding Playwright coverage, and the dated first-run transcript close the reusable proof lane. |
+| Phase 1 cross-agent chat/switching | Closed | Phase 1 completion evidence | `tests/cross-runtime-chat-switching.spec.ts` packages managed, connected Claude/Codex, ACP chat, and conversation/project/agent switching proof in the product e2e manifest. |
+| Phase 1 `stallion-control` management action | Closed | Phase 1 completion evidence | `tests/stallion-control-management-action.spec.ts` invokes and verifies a real persisted management action through the API/UI proof path. |
+| Phase 1 entity hierarchy active workstreams | Closed | Phase 1 completion evidence | Project scoping, editor surfaces, sidebar/navigation, registry consolidation, and playbooks rename coverage are in the reusable Phase 1 proof lanes. |
+| Phase 2 plugin dev loop | Closed | Phase 2 completion evidence | `tests/plugin-dev-hot-reload.spec.ts` creates a generated plugin, runs dev preview on unique ports, edits content, and observes reload. |
+| Phase 2 starter plugins | Closed | Phase 2 completion evidence | `examples/getting-started-starter`, `examples/coding-starter`, and `examples/knowledge-docs-starter` are in the registry fixture with README/smoke coverage. |
+| Phase 2 registry/install parity | Closed | Phase 2 completion evidence | Registry fixture proof, UI install e2e, shared install-security tests, and CLI install-registry tests cover parity and negative cases. |
+| Phase 2 smart routing plugin | Closed | Phase 2 completion evidence | `examples/smart-routing` implements the plugin and route tests prove decision/fallback behavior plus `stallion.routing.decision` telemetry. |
+| Telemetry matrix | Closed for Phase 1/2 closeout | Phase 1/2 completion evidence | Closeout-specific instruments were added or mapped for adapter registration/readiness, startup defaults, onboarding, chat start, navigation, control actions, registry/plugin lifecycle, and routing decisions. |
+
+## Final Closeout Evidence
+
+- Phase 1 final gates passed: `npm run verify:static`, `npm run proof:phase1-no-aws-startup`, `npm run verify:e2e:full`, and `npm run veritas:shadow`.
+- Phase 2 final gates passed: `npm run proof:registry-manifest`, focused Phase 2 Vitest lanes, `npm run verify:static`, `npm run verify:e2e:full`, and `npm run veritas:shadow`.
+- Phase 2 registry scope is explicitly local-fixture proof for this phase. Hosted registry deployment remains publish/distribution work, not a Phase 2 blocker.
 
 ## Phase 1 Matrix
 

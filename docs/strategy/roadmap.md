@@ -3,8 +3,8 @@
 > Phased execution plan for Stallion AI. Each phase has scoped tasks, key files, verification criteria, and a definition of done. Tasks within a phase can be parallelized unless marked as blocking. See [execution-pattern.md](execution-pattern.md) for how to pick up work.
 
 *Last updated: 2026-05-01*
-*Active phase: Phase 2 (Plugin Ecosystem Bootstrap)*
-*Active initiative: Phase 2 plugin ecosystem closeout*
+*Active phase: Phase 3 (Elevate stallion-control)*
+*Active initiative: Phase 3 definition-of-done verification*
 
 ---
 
@@ -164,17 +164,19 @@ Polish the existing functionality.
 
 **Goal:** It's trivially easy to create a plugin. A curated set exists. A registry is browsable.
 
-**Status: In Progress**
+**Status: Complete**
 
-> Phase 1 proof/hardening is closed. Phase 2 remains active until plugin-dev hot reload, curated starter plugins, hosted/fixture registry proof, CLI/UI install parity, install-security gates, and smart-routing implementation or dated re-scope are complete.
+> Phase 2 was closed on 2026-05-01 after reusable gates passed for plugin create/dev hot reload, curated starter plugins, local registry-manifest proof, UI/CLI install parity, install-security checks, and the smart-routing plugin.
 >
-> Registry-manifest note (2026-05-01): the checked-in `examples/registry/manifest.json` fixture now has reproducible local proof through `npm run proof:registry-manifest`. That proof does not close the hosted-manifest requirement unless Phase 2 is explicitly rescoped to local-only registry proof in this roadmap and closeout evidence.
+> Registry-manifest scope (2026-05-01): Phase 2 is explicitly scoped to the checked-in, hosted-compatible local registry fixture rather than a deployed hosted manifest. The fixture is proved by `npm run proof:registry-manifest`; hosting the same manifest remains optional publish/distribution work, not a Phase 2 blocker.
+
+**Closeout proof:** Final Phase 2 integration gates passed on 2026-05-01: `npm run proof:registry-manifest`, focused Phase 2 Vitest lanes, `npm run verify:static`, `npm run verify:e2e:full`, and `npm run veritas:shadow`. The full e2e gate includes the server-backed UI registry install and plugin-dev hot-reload coverage.
 
 ### 2a. Frictionless Plugin Creation
 
 - [x] `stallion plugin create` CLI command with options (layout-only, provider-only, full)
 - [x] Template scaffolds include the core manifest/build/source structure for layout, provider, and full plugin paths
-- [ ] `stallion plugin dev` hot-reload experience works reliably
+- [x] `stallion plugin dev` hot-reload experience works reliably
 - [x] "Build Your First Plugin" tutorial (in `docs/guides/`)
 - [x] Request-scoped plugin lifecycle hooks with correlation IDs (inspired by Hermes)
 
@@ -188,20 +190,20 @@ Polish the existing functionality.
 
 ### 2b. Curated Starter Plugins
 
-- [ ] "Getting Started" default layout -- works out of box, demos capabilities
-- [ ] Coding layout -- file browser, terminal, diff view, code-focused chat
-- [ ] Knowledge/docs layout -- upload documents, ask questions, manage knowledge
-- [ ] Each plugin demonstrates SDK patterns others can copy as a curated starter set
+- [x] "Getting Started" default layout -- works out of box, demos capabilities
+- [x] Coding layout -- file browser, terminal, diff view, code-focused chat
+- [x] Knowledge/docs layout -- upload documents, ask questions, manage knowledge
+- [x] Each plugin demonstrates SDK patterns others can copy as a curated starter set
 
 **Done when:** 3 quality plugins exist in `examples/` (or a separate plugins repo). Each has a README and works out of box.
 
 ### 2c. Plugin Registry
 
-- [ ] Host a registry manifest (GitHub Pages or similar), or explicitly rescope Phase 2 to local-only registry proof
+- [x] Host a registry manifest (GitHub Pages or similar), or explicitly rescope Phase 2 to local-only registry proof
 - [x] Registry UI is browsable in the app
-- [ ] One-click install from registry via the UI
+- [x] One-click install from registry via the UI
 - [x] `stallion registry` CLI command works end-to-end
-- [ ] Smart model routing available as a plugin (inspired by Hermes cheap-vs-strong pattern)
+- [x] Smart model routing available as a plugin (inspired by Hermes cheap-vs-strong pattern)
 
 **Key files:**
 - `src-server/providers/json-manifest-registry.ts` -- existing registry provider
