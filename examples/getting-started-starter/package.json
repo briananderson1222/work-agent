@@ -1,0 +1,28 @@
+{
+  "name": "@stallion-ai/getting-started-starter",
+  "version": "1.0.0",
+  "description": "Default Stallion starter plugin.",
+  "type": "module",
+  "main": "./src/index.tsx",
+  "files": [
+    "layout.json",
+    "plugin.json",
+    "src"
+  ],
+  "peerDependencies": {
+    "@stallion-ai/sdk": "*",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@stallion-ai/sdk": "*",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "keywords": [
+    "stallion-ai",
+    "starter",
+    "plugin",
+    "layout"
+  ],
+  "license": "MIT"
+}

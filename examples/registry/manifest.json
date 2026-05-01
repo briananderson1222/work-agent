@@ -9,6 +9,27 @@
       "source": "../minimal-layout"
     },
     {
+      "id": "getting-started-starter",
+      "displayName": "Getting Started Starter",
+      "description": "Default starter layout that demonstrates agents, chat dock control, navigation, and toast feedback without external services.",
+      "version": "1.0.0",
+      "source": "../getting-started-starter"
+    },
+    {
+      "id": "coding-starter",
+      "displayName": "Coding Starter",
+      "description": "Code-focused starter layout with file browser, terminal notes, diff review, and chat handoff patterns.",
+      "version": "1.0.0",
+      "source": "../coding-starter"
+    },
+    {
+      "id": "knowledge-docs-starter",
+      "displayName": "Knowledge Docs Starter",
+      "description": "Knowledge and documentation starter layout for document intake, source review, and question answering.",
+      "version": "1.0.0",
+      "source": "../knowledge-docs-starter"
+    },
+    {
       "id": "demo-layout",
       "displayName": "Demo Layout",
       "description": "Starter workspace plugin that demonstrates layout tabs, chat launch, and local state.",

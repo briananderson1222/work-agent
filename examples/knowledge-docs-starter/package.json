@@ -1,0 +1,29 @@
+{
+  "name": "@stallion-ai/knowledge-docs-starter",
+  "version": "1.0.0",
+  "description": "Knowledge and documentation Stallion starter plugin.",
+  "type": "module",
+  "main": "./src/index.tsx",
+  "files": [
+    "layout.json",
+    "plugin.json",
+    "src"
+  ],
+  "peerDependencies": {
+    "@stallion-ai/sdk": "*",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@stallion-ai/sdk": "*",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "keywords": [
+    "stallion-ai",
+    "starter",
+    "plugin",
+    "knowledge",
+    "docs"
+  ],
+  "license": "MIT"
+}
