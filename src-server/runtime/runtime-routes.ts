@@ -47,6 +47,7 @@ import { createRunRoutes } from '../routes/runs.js';
 import { createSchedulerRoutes } from '../routes/scheduler.js';
 import { createSkillRoutes } from '../routes/skills.js';
 import { createSystemRoutes } from '../routes/system.js';
+import { createTaskRoutes } from '../routes/tasks.js';
 import { createTelemetryRoutes } from '../routes/telemetry-events.js';
 import { createTemplateRoutes } from '../routes/templates.js';
 import { createToolRoutes } from '../routes/tools.js';
@@ -70,6 +71,7 @@ import type { ProviderService } from '../services/provider-service.js';
 import { RunService } from '../services/run-service.js';
 import type { SchedulerService } from '../services/scheduler-service.js';
 import type { SkillService } from '../services/skill-service.js';
+import type { TaskGraphService } from '../services/task-graph-service.js';
 import type { TerminalService } from '../services/terminal-service.js';
 import type { Logger } from '../utils/logger.js';
 import { configureRuntimeHttp } from './runtime-http.js';
@@ -99,6 +101,7 @@ export interface ConfigureRuntimeRoutesContext {
   agentService: AgentService;
   connectionService: ConnectionService;
   mcpService: MCPService;
+  taskGraphService: TaskGraphService;
   orchestrationService: OrchestrationService;
   layoutService: LayoutService;
   modelCatalog?: BedrockModelCatalog;
@@ -229,6 +232,7 @@ export function configureRuntimeRoutes(
     }),
   );
   context.app.route('/api/ui', createUICommandRoutes(context.eventBus));
+  context.app.route('/api/tasks', createTaskRoutes(context.taskGraphService));
   context.app.route(
     '/api/orchestration',
     createOrchestrationRoutes(context.orchestrationService, {

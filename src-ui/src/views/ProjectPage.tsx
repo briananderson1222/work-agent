@@ -21,6 +21,7 @@ import {
   ProjectLayoutsSection,
 } from './project-page/ProjectLayoutsSection';
 import { ProjectPageHeader } from './project-page/ProjectPageHeader';
+import { ProjectTasksSection } from './project-page/ProjectTasksSection';
 import type { AvailableLayout, ConversationRecord } from './project-page/types';
 import './ProjectPage.css';
 
@@ -161,6 +162,12 @@ export function ProjectPage({ slug }: { slug: string }) {
           layouts={layouts as any[]}
           setLayout={setLayout}
           onOpenAddLayout={() => setShowAddLayout(true)}
+        />
+
+        <ProjectTasksSection
+          slug={slug}
+          projectWorkingDirectory={project.workingDirectory}
+          agents={project.agents}
         />
 
         <ProjectKnowledgeSection

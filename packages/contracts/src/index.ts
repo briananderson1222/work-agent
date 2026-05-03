@@ -20,5 +20,6 @@ export * from './runs.js';
 export * from './runtime.js';
 export * from './runtime-events.js';
 export * from './scheduler.js';
+export * from './task-graph.js';
 export * from './tool.js';
 export * from './ui-block.js';

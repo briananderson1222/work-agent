@@ -400,6 +400,27 @@ export class OrchestrationService {
     }
   }
 
+  seedSessionRecord(input: {
+    threadId: string;
+    provider: ProviderKind;
+    model?: string;
+    status?: ProviderSession['status'];
+  }): ProviderSession {
+    this.initialize();
+    const now = new Date().toISOString();
+    const session: ProviderSession = {
+      provider: input.provider,
+      threadId: input.threadId,
+      status: input.status ?? 'ready',
+      model: input.model,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.trackSession(session);
+    this.options.eventStore?.upsertSession(session);
+    return session;
+  }
+
   streamEvents(): AsyncIterable<CanonicalRuntimeEvent> {
     this.initialize();
     return this.events;

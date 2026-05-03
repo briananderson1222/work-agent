@@ -18,6 +18,7 @@
     "sourceMap": true,
     "types": ["node", "vitest/globals"],
     "paths": {
+      "@stallion-ai/contracts": ["packages/contracts/src/index.ts"],
       "@stallion-ai/contracts/*": ["packages/contracts/src/*"]
     }
   },
