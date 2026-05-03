@@ -18,6 +18,16 @@ describe('orchestration session contract shapes', () => {
       eventCount: 2,
       lastEventAt: '2026-04-18T00:00:02.000Z',
       lastEventMethod: 'turn.completed',
+      workspaceIsolation: {
+        mode: 'worktree',
+        repoPath: '/repo',
+        path: '/repo-worktrees/stallion-session-thread-1',
+        branch: 'stallion/session/thread-1',
+        baseRef: 'HEAD',
+        cleanupPolicy: 'cleanup',
+        preserveOnFailure: true,
+        createdAt: '2026-04-18T00:00:00.000Z',
+      },
     };
 
     expect(summary).toEqual(
@@ -27,6 +37,11 @@ describe('orchestration session contract shapes', () => {
         isPersisted: true,
         eventCount: 2,
         lastEventMethod: 'turn.completed',
+        workspaceIsolation: expect.objectContaining({
+          mode: 'worktree',
+          branch: 'stallion/session/thread-1',
+          cleanupPolicy: 'cleanup',
+        }),
       }),
     );
   });
