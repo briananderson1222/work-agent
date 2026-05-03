@@ -18,6 +18,19 @@ export type OrchestrationCommand =
     }
   | { type: 'stopSession'; threadId: string };
 
+export interface OrchestrationCommandReceipt {
+  commandId: string;
+  threadId: string;
+  commandType: OrchestrationCommand['type'];
+  status: 'accepted' | 'rejected' | 'failed';
+  createdAt: string;
+}
+
+export interface OrchestrationCommandDispatchResult<T = unknown> {
+  receipt: OrchestrationCommandReceipt;
+  result: T;
+}
+
 export interface OrchestrationSessionSummary extends ProviderSession {
   isLoaded: boolean;
   isPersisted: boolean;

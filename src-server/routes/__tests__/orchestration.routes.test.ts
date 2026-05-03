@@ -62,10 +62,19 @@ describe('Orchestration Routes', () => {
     const service = {
       listProviders: vi.fn(),
       listSessions: vi.fn().mockResolvedValue([]),
-      dispatch: vi.fn().mockResolvedValue({
-        provider: 'bedrock',
-        threadId: 'thread-1',
-        status: 'ready',
+      dispatchWithReceipt: vi.fn().mockResolvedValue({
+        receipt: {
+          commandId: 'cmd-1',
+          threadId: 'thread-1',
+          commandType: 'startSession',
+          status: 'accepted',
+          createdAt: '2026-03-28T00:00:00.000Z',
+        },
+        result: {
+          provider: 'bedrock',
+          threadId: 'thread-1',
+          status: 'ready',
+        },
       }),
     };
     const app = createOrchestrationRoutes(service as any, {
@@ -83,7 +92,7 @@ describe('Orchestration Routes', () => {
     });
     const body = await res.json();
 
-    expect(service.dispatch).toHaveBeenCalledWith({
+    expect(service.dispatchWithReceipt).toHaveBeenCalledWith({
       type: 'startSession',
       input: { threadId: 'thread-1', provider: 'bedrock' },
     });
@@ -92,6 +101,48 @@ describe('Orchestration Routes', () => {
       provider: 'bedrock',
       threadId: 'thread-1',
     });
+    expect(body.receipt).toEqual({
+      commandId: 'cmd-1',
+      threadId: 'thread-1',
+      commandType: 'startSession',
+      status: 'accepted',
+      createdAt: '2026-03-28T00:00:00.000Z',
+    });
+  });
+
+  test('GET /commands/receipts exposes command receipt history and detail', async () => {
+    const receipt = {
+      commandId: 'cmd-9',
+      threadId: 'thread-9',
+      commandType: 'sendTurn',
+      status: 'accepted',
+      createdAt: '2026-03-28T00:00:00.000Z',
+    };
+    const service = {
+      listProviders: vi.fn(),
+      listSessions: vi.fn().mockResolvedValue([]),
+      listCommandReceipts: vi.fn().mockReturnValue([receipt]),
+      readCommandReceipt: vi.fn().mockReturnValue(receipt),
+      dispatchWithReceipt: vi.fn(),
+    };
+    const app = createOrchestrationRoutes(service as any, {
+      eventBus: new EventBus(),
+      logger: { debug: vi.fn() },
+    });
+
+    const listRes = await app.request('/commands/receipts?threadId=thread-9');
+    expect(await listRes.json()).toEqual({
+      success: true,
+      data: [receipt],
+    });
+    expect(service.listCommandReceipts).toHaveBeenCalledWith('thread-9');
+
+    const detailRes = await app.request('/commands/receipts/cmd-9');
+    expect(await detailRes.json()).toEqual({
+      success: true,
+      data: receipt,
+    });
+    expect(service.readCommandReceipt).toHaveBeenCalledWith('cmd-9');
   });
 
   test('GET /sessions/read-model and /sessions/loaded expose stable read-model surfaces', async () => {

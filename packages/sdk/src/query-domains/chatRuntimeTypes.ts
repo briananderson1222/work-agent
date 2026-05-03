@@ -93,5 +93,27 @@ export type OrchestrationCommandInput =
       type: 'respondToRequest';
       threadId: string;
       requestId: string;
-      decision: 'accept' | 'acceptForSession' | 'decline';
+      decision: 'accept' | 'acceptForSession' | 'decline' | 'cancel';
+    }
+  | {
+      type: 'interruptTurn';
+      threadId: string;
+      turnId?: string;
+    }
+  | {
+      type: 'stopSession';
+      threadId: string;
     };
+
+export interface OrchestrationCommandReceipt {
+  commandId: string;
+  threadId: string;
+  commandType: OrchestrationCommandInput['type'];
+  status: 'accepted' | 'rejected' | 'failed';
+  createdAt: string;
+}
+
+export interface OrchestrationCommandDispatchResult<T = unknown> {
+  receipt: OrchestrationCommandReceipt;
+  result: T;
+}

@@ -235,6 +235,64 @@ describe('OrchestrationService', () => {
     expect(bedrock.sendTurn).not.toHaveBeenCalled();
   });
 
+  test('returns and exposes command receipts without changing dispatch compatibility', async () => {
+    const response = await service.dispatchWithReceipt({
+      type: 'startSession',
+      input: { threadId: 'thread-receipt', provider: 'claude' },
+    });
+
+    expect(response.result).toMatchObject({
+      provider: 'claude',
+      threadId: 'thread-receipt',
+    });
+    expect(response.receipt).toEqual({
+      commandId: expect.any(String),
+      threadId: 'thread-receipt',
+      commandType: 'startSession',
+      status: 'accepted',
+      createdAt: expect.any(String),
+    });
+    expect(service.readCommandReceipt(response.receipt.commandId)).toEqual(
+      response.receipt,
+    );
+    expect(service.listCommandReceipts('thread-receipt')).toEqual([
+      response.receipt,
+    ]);
+
+    await expect(
+      service.dispatch({
+        type: 'sendTurn',
+        input: { threadId: 'thread-receipt', input: 'hello' },
+      }),
+    ).resolves.toEqual({
+      threadId: 'thread-receipt',
+      turnId: 'claude-turn',
+    });
+  });
+
+  test('persists failed command receipts for rejected commands', async () => {
+    await expect(
+      service.dispatchWithReceipt({
+        type: 'sendTurn',
+        input: { threadId: 'missing-thread', input: 'hello' },
+      }),
+    ).rejects.toMatchObject({
+      receipt: expect.objectContaining({
+        threadId: 'missing-thread',
+        commandType: 'sendTurn',
+        status: 'failed',
+      }),
+    });
+
+    expect(service.listCommandReceipts('missing-thread')).toEqual([
+      expect.objectContaining({
+        threadId: 'missing-thread',
+        commandType: 'sendTurn',
+        status: 'failed',
+      }),
+    ]);
+  });
+
   test('records chat start gate outcomes across managed, connected, and ACP adapters', async () => {
     const codex = new FakeAdapter('codex');
     const acp = new FakeAdapter('acp');
