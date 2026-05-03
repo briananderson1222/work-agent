@@ -205,3 +205,35 @@ export const templateCreateSchema = z.object({
   icon: z.string().optional(),
   config: z.record(z.unknown()).optional(),
 });
+
+export const proposedChangeSnapshotSchema = z.object({
+  content: z.string().nullable(),
+  hash: z.string().optional(),
+  language: z.string().optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const proposedChangeCreateSchema = z.object({
+  id: z.string().optional(),
+  sessionId: z.string().min(1),
+  projectId: z.string().min(1),
+  path: z.string().min(1),
+  changeType: z.enum(['create', 'modify', 'delete', 'rename']),
+  contentKind: z.enum(['code', 'markdown', 'text', 'json', 'unknown']),
+  baseSnapshot: proposedChangeSnapshotSchema.nullable().optional(),
+  proposedSnapshot: proposedChangeSnapshotSchema.nullable().optional(),
+  sourceRuntime: z.string().min(1),
+  createdAt: z.string().optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const proposedChangeDecisionSchema = z.object({
+  reason: z.string().max(2000).optional(),
+  actorId: z.string().optional(),
+  actorType: z.enum(['human', 'agent', 'system']).optional(),
+});
+
+export const proposedChangeBulkDecisionSchema =
+  proposedChangeDecisionSchema.extend({
+    ids: z.array(z.string().min(1)).min(1).max(50),
+  });

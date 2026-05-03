@@ -14,6 +14,7 @@ export * from './plugin.js';
 export * from './portability.js';
 export * from './project.js';
 export * from './project-reference-integrity.js';
+export * from './proposed-change.js';
 export * from './provider.js';
 export * from './registry-lifecycle.js';
 export * from './runs.js';

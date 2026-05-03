@@ -41,6 +41,7 @@ import { createOrchestrationRoutes } from '../routes/orchestration.js';
 import { createPluginRoutes } from '../routes/plugins.js';
 import { createProjectRoutes } from '../routes/projects.js';
 import { createPromptRoutes } from '../routes/prompts.js';
+import { createProposedChangeRoutes } from '../routes/proposed-changes.js';
 import { createProviderRoutes } from '../routes/providers.js';
 import { createRegistryRoutes } from '../routes/registry.js';
 import { createRunRoutes } from '../routes/runs.js';
@@ -66,6 +67,7 @@ import type { NotificationService } from '../services/notification-service.js';
 import type { OrchestrationService } from '../services/orchestration-service.js';
 import type { ProjectService } from '../services/project-service.js';
 import { PromptService } from '../services/prompt-service.js';
+import type { ProposedChangeService } from '../services/proposed-change-service.js';
 import type { ProviderService } from '../services/provider-service.js';
 import { RunService } from '../services/run-service.js';
 import type { SchedulerService } from '../services/scheduler-service.js';
@@ -95,6 +97,7 @@ export interface ConfigureRuntimeRoutesContext {
   fileTreeService: FileTreeService;
   storageAdapter: FileStorageAdapter;
   providerService: ProviderService;
+  proposedChangeService: ProposedChangeService;
   projectService: ProjectService;
   agentService: AgentService;
   connectionService: ConnectionService;
@@ -162,6 +165,10 @@ export function configureRuntimeRoutes(
     createAnalyticsRoutes(context.usageAggregator),
   );
   context.app.route('/api/telemetry', createTelemetryRoutes(context.logger));
+  context.app.route(
+    '/api/proposed-changes',
+    createProposedChangeRoutes(context.proposedChangeService),
+  );
   context.app.route('/api/auth', createAuthRoutes());
   context.app.route('/api/users', createUserRoutes());
   context.app.route(

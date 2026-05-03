@@ -208,6 +208,21 @@ export {
   useProjectConversationsQuery,
 } from './query-domains/projectData';
 export {
+  approveProposedChange,
+  bulkApproveProposedChanges,
+  bulkRejectProposedChanges,
+  createProposedChange,
+  fetchProposedChanges,
+  proposedChangesQueryKey,
+  rejectProposedChange,
+  useApproveProposedChangeMutation,
+  useBulkApproveProposedChangesMutation,
+  useBulkRejectProposedChangesMutation,
+  useCreateProposedChangeMutation,
+  useProposedChangesQuery,
+  useRejectProposedChangeMutation,
+} from './query-domains/proposedChanges';
+export {
   runsQueries,
   useAddJob,
   useDeleteJob,

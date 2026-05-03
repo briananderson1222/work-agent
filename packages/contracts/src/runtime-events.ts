@@ -6,6 +6,7 @@ export type SessionState =
   | 'idle'
   | 'running'
   | 'awaiting-approval'
+  | 'review_pending'
   | 'completed'
   | 'aborted'
   | 'errored'

@@ -183,6 +183,7 @@ export type NavigationView =
   | { type: 'connections-knowledge' }
   | { type: 'plugins' }
   | { type: 'registry'; tab?: 'agents' | 'skills' | 'integrations' | 'plugins' }
+  | { type: 'review-queue' }
   | { type: 'monitoring' }
   | { type: 'schedule' }
   | { type: 'settings' }

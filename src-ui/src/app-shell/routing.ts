@@ -47,6 +47,9 @@ export function resolveViewFromPath(
   if (path === '/registry' || path.startsWith('/registry/')) {
     return { type: 'registry' };
   }
+  if (path === '/review-queue') {
+    return { type: 'review-queue' };
+  }
   if (path === '/plugins' || path.startsWith('/plugins/')) {
     return { type: 'plugins' };
   }
@@ -183,6 +186,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/playbooks';
     case 'plugins':
       return '/plugins';
+    case 'review-queue':
+      return '/review-queue';
     case 'connections':
       return '/connections';
     case 'connections-providers':

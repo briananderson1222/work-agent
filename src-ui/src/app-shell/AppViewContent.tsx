@@ -14,6 +14,7 @@ import { ProjectPage } from '../views/ProjectPage';
 import { ProjectSettingsView } from '../views/ProjectSettingsView';
 import { ProviderSettingsView } from '../views/ProviderSettingsView';
 import { RegistryView } from '../views/RegistryView';
+import { ReviewQueueView } from '../views/ReviewQueueView';
 import { RuntimeConnectionView } from '../views/RuntimeConnectionView';
 import { ScheduleView } from '../views/ScheduleView';
 import { SettingsView } from '../views/SettingsView';
@@ -66,6 +67,9 @@ export function AppViewContent({
   }
   if (currentView.type === 'registry') {
     return <RegistryView />;
+  }
+  if (currentView.type === 'review-queue') {
+    return <ReviewQueueView />;
   }
   if (currentView.type === 'plugins') {
     return <PluginManagementView />;
