@@ -190,6 +190,7 @@ export type NavigationView =
   | { type: 'profile' }
   | { type: 'notifications' }
   | { type: 'project'; slug: string }
+  | { type: 'project-session-board'; slug: string }
   | { type: 'project-new' }
   | { type: 'project-edit'; slug: string }
   | { type: 'layout'; projectSlug: string; layoutSlug: string };

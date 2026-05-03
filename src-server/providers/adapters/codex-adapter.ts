@@ -290,6 +290,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         sessionId: input.threadId,
         initialState: 'created',
         metadata: {
+          ...input.metadata,
           codexThreadId: codexThread.id,
         },
       });
@@ -303,6 +304,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         model: record.session.model,
         cwd: input.cwd,
         metadata: {
+          ...input.metadata,
           reasoningEffort: mapReasoningEffort(modelOptions),
           fastMode: modelOptions.fastMode ?? false,
           codexThreadId: codexThread.id,

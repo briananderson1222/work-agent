@@ -366,6 +366,7 @@ export {
   useProjectLayoutQuery,
   useProjectLayoutsQuery,
   useProjectQuery,
+  useProjectSessionBoardQuery,
   useProjectsQuery,
   usePromptQuery,
   usePromptsQuery,

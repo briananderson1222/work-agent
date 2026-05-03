@@ -17,6 +17,7 @@ import { RegistryView } from '../views/RegistryView';
 import { ReviewQueueView } from '../views/ReviewQueueView';
 import { RuntimeConnectionView } from '../views/RuntimeConnectionView';
 import { ScheduleView } from '../views/ScheduleView';
+import { SessionBoardView } from '../views/SessionBoardView';
 import { SettingsView } from '../views/SettingsView';
 import { SkillsView } from '../views/SkillsView';
 import { ToolManagementView } from '../views/ToolManagementView';
@@ -136,6 +137,9 @@ export function AppViewContent({
   }
   if (currentView.type === 'project') {
     return <ProjectPage slug={currentView.slug} />;
+  }
+  if (currentView.type === 'project-session-board') {
+    return <SessionBoardView projectSlug={currentView.slug} />;
   }
   if (currentView.type === 'agent-tools') {
     return (

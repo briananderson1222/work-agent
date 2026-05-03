@@ -5,6 +5,11 @@ import type {
 } from './provider.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
 import type { CanonicalRuntimeEvent } from './runtime-events.js';
+import type {
+  SessionLifecycleState,
+  SessionTransitionReason,
+  SessionTransitionSource,
+} from './session-lifecycle.js';
 
 export type OrchestrationCommand =
   | { type: 'startSession'; input: ProviderSessionStartInput }
@@ -37,6 +42,15 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   eventCount: number;
   lastEventAt?: string;
   lastEventMethod?: CanonicalRuntimeEvent['method'];
+  lifecycleState?: SessionLifecycleState;
+  previousLifecycleState?: SessionLifecycleState;
+  transitionReason?: SessionTransitionReason;
+  transitionSource?: SessionTransitionSource;
+  pendingReview?: boolean;
+  blockedReason?: string;
+  projectSlug?: string;
+  projectLayoutSlug?: string;
+  assignedAgentSlug?: string;
 }
 
 export interface OrchestrationSessionDetail {
@@ -65,6 +79,33 @@ export interface AgentRunSummary {
   retryEligible: boolean;
   attempt: number;
   eventCount: number;
+}
+
+export interface SessionBoardItem {
+  sessionId: string;
+  provider: string;
+  runtimeKind: string;
+  agentType: 'managed' | 'connected' | 'acp' | 'unknown';
+  lifecycleState: SessionLifecycleState;
+  previousLifecycleState?: SessionLifecycleState;
+  transitionReason?: SessionTransitionReason;
+  transitionSource?: SessionTransitionSource;
+  pendingReview: boolean;
+  blockedReason?: string;
+  projectSlug: string;
+  projectLayoutSlug?: string;
+  assignedAgentSlug?: string;
+  model?: string;
+  status: ProviderSession['status'];
+  createdAt: string;
+  updatedAt: string;
+  lastEventAt?: string;
+  lastEventMethod?: CanonicalRuntimeEvent['method'];
+  isLoaded: boolean;
+  isPersisted: boolean;
+  eventCount: number;
+  retryEligible: boolean;
+  openHref: string;
 }
 
 export interface TerminalProcessSummary {

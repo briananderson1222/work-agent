@@ -26,6 +26,10 @@ vi.mock('../../telemetry/metrics.js', () => ({
   orchestrationCommandsDispatched: { add: vi.fn() },
   orchestrationEventsPersisted: { add: vi.fn() },
   orchestrationEventPersistDuration: { record: vi.fn() },
+  sessionStateDuration: { record: vi.fn() },
+  sessionTransitions: { add: vi.fn() },
+  uiSessionBoardActions: { add: vi.fn() },
+  uiSessionBoardLoadDuration: { record: vi.fn() },
 }));
 
 interface Deferred<T> {
@@ -418,7 +422,14 @@ describe('OrchestrationService', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(eventStore.listEvents('thread-9')).toEqual([
-      expect.objectContaining({ id: 'evt-77', payload: event }),
+      expect.objectContaining({
+        id: 'evt-77',
+        payload: expect.objectContaining({
+          ...event,
+          sessionState: 'running',
+          previousState: 'running',
+        }),
+      }),
     ]);
     expect(eventStore.readSessions()).toEqual(
       expect.arrayContaining([
@@ -560,8 +571,14 @@ describe('OrchestrationService', () => {
         eventIds[1] === 'evt-claude',
     );
     expect(eventStore.listEvents()).toEqual([
-      expect.objectContaining({ id: 'evt-bedrock', payload: bedrockEvent }),
-      expect.objectContaining({ id: 'evt-claude', payload: claudeEvent }),
+      expect.objectContaining({
+        id: 'evt-bedrock',
+        payload: expect.objectContaining(bedrockEvent),
+      }),
+      expect.objectContaining({
+        id: 'evt-claude',
+        payload: expect.objectContaining(claudeEvent),
+      }),
     ]);
   });
 
@@ -695,6 +712,65 @@ describe('OrchestrationService', () => {
       runId: 'thread-run',
       status: 'waiting_for_approval',
     });
+  });
+
+  test('lists project-scoped session board rows and enforces lifecycle transitions', async () => {
+    eventStore.upsertSession({
+      provider: 'claude',
+      threadId: 'thread-board',
+      status: 'running',
+      model: 'sonnet',
+      createdAt: '2026-05-03T10:00:00.000Z',
+      updatedAt: '2026-05-03T10:00:01.000Z',
+    });
+    eventStore.appendEvent({
+      provider: 'claude',
+      threadId: 'thread-board',
+      eventId: 'evt-configured',
+      createdAt: '2026-05-03T10:00:00.000Z',
+      method: 'session.configured',
+      sessionId: 'thread-board',
+      model: 'sonnet',
+      metadata: { projectSlug: 'alpha', agentSlug: 'reviewer' },
+    } as any);
+    eventStore.appendEvent({
+      provider: 'claude',
+      threadId: 'thread-board',
+      eventId: 'evt-review',
+      createdAt: '2026-05-03T10:00:02.000Z',
+      method: 'request.opened',
+      requestId: 'req-board',
+      requestType: 'approval',
+      title: 'Review change',
+    } as any);
+
+    const rows = await service.listProjectSessionBoard('alpha');
+    expect(rows).toEqual([
+      expect.objectContaining({
+        sessionId: 'thread-board',
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+        projectSlug: 'alpha',
+        assignedAgentSlug: 'reviewer',
+        agentType: 'connected',
+      }),
+    ]);
+
+    const transitioned = await service.transitionSessionLifecycle({
+      threadId: 'thread-board',
+      to: 'blocked',
+      reason: 'blocked_by_user',
+      source: 'user_action',
+      message: 'Needs human review',
+    });
+
+    expect(transitioned).toEqual(
+      expect.objectContaining({
+        lifecycleState: 'blocked',
+        previousLifecycleState: 'review_pending',
+        blockedReason: 'Needs human review',
+      }),
+    );
   });
 
   test('marks persisted sessions closed when resume fails during recovery', async () => {

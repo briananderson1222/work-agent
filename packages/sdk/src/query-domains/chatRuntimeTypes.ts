@@ -69,6 +69,43 @@ export interface OrchestrationProviderSummary {
   }>;
 }
 
+export type SessionBoardLifecycleState =
+  | 'queued'
+  | 'running'
+  | 'needs_input'
+  | 'review_pending'
+  | 'blocked'
+  | 'completed'
+  | 'failed'
+  | 'canceled';
+
+export interface SessionBoardItem {
+  sessionId: string;
+  provider: string;
+  runtimeKind: string;
+  agentType: 'managed' | 'connected' | 'acp' | 'unknown';
+  lifecycleState: SessionBoardLifecycleState;
+  previousLifecycleState?: SessionBoardLifecycleState;
+  transitionReason?: string;
+  transitionSource?: string;
+  pendingReview: boolean;
+  blockedReason?: string;
+  projectSlug: string;
+  projectLayoutSlug?: string;
+  assignedAgentSlug?: string;
+  model?: string;
+  status: 'connecting' | 'ready' | 'running' | 'error' | 'closed';
+  createdAt: string;
+  updatedAt: string;
+  lastEventAt?: string;
+  lastEventMethod?: string;
+  isLoaded: boolean;
+  isPersisted: boolean;
+  eventCount: number;
+  retryEligible: boolean;
+  openHref: string;
+}
+
 export type OrchestrationCommandInput =
   | {
       type: 'startSession';
@@ -78,6 +115,7 @@ export type OrchestrationCommandInput =
         modelId?: string;
         modelOptions?: Record<string, unknown>;
         cwd?: string;
+        metadata?: Record<string, unknown>;
       };
     }
   | {

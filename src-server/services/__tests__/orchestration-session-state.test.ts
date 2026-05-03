@@ -240,6 +240,11 @@ describe('orchestration-session-state', () => {
       eventCount: 2,
       lastEventAt: '2026-04-11T00:00:04.000Z',
       lastEventMethod: 'turn.completed',
+      lifecycleState: 'completed',
+      previousLifecycleState: 'running',
+      transitionReason: 'turn_completed',
+      transitionSource: 'runtime',
+      pendingReview: false,
     });
   });
 

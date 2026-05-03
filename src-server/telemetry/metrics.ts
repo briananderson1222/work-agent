@@ -215,6 +215,38 @@ export const worktreeConflictPreventedTotal = meter.createCounter(
   },
 );
 
+// ── Session lifecycle ──
+export const sessionTransitions = meter.createCounter(
+  'stallion.session.transition.total',
+  {
+    description:
+      'Session lifecycle transition validation and emission outcomes',
+  },
+);
+
+export const sessionStateDuration = meter.createHistogram(
+  'stallion.session.state.duration_ms',
+  {
+    description: 'Time spent in a session lifecycle state',
+    unit: 'ms',
+  },
+);
+
+export const uiSessionBoardActions = meter.createCounter(
+  'stallion.ui.session_board.action.total',
+  {
+    description: 'Session board user action outcomes',
+  },
+);
+
+export const uiSessionBoardLoadDuration = meter.createHistogram(
+  'stallion.ui.session_board.load_ms',
+  {
+    description: 'Session board load duration',
+    unit: 'ms',
+  },
+);
+
 // ── Notifications ──
 export const notificationOps = meter.createCounter(
   'stallion.notification.operations',

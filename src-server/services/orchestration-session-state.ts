@@ -12,6 +12,7 @@ import type { CanonicalRuntimeEvent } from '@stallion-ai/contracts/runtime-event
 import type { ProviderAdapterShape } from '../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../providers/provider-interfaces.js';
 import type { EventStore } from './event-store.js';
+import { projectSessionLifecycle } from './session-lifecycle-service.js';
 
 export function trackOrchestrationSession(options: {
   threadProviders: Map<string, ProviderKind>;
@@ -128,6 +129,7 @@ export function buildOrchestrationSessionSummary(options: {
 
   const events = options.events ?? [];
   const lastEvent = events.at(-1);
+  const lifecycle = projectSessionLifecycle({ session: base, events });
 
   return {
     provider: base.provider,
@@ -142,6 +144,7 @@ export function buildOrchestrationSessionSummary(options: {
     isLoaded: Boolean(options.loaded),
     isPersisted: Boolean(options.persisted),
     eventCount: events.length,
+    ...lifecycle,
     ...(lastEvent
       ? {
           lastEventAt: lastEvent.createdAt,

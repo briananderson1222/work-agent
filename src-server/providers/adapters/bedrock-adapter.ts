@@ -158,6 +158,7 @@ export class BedrockAdapter implements ProviderAdapterShape {
       sessionId: session.threadId,
       initialState: 'created',
       metadata: {
+        ...input.metadata,
         cwd: input.cwd,
       },
     });
@@ -170,7 +171,7 @@ export class BedrockAdapter implements ProviderAdapterShape {
       sessionId: session.threadId,
       model: session.model,
       cwd: input.cwd,
-      metadata: input.modelOptions,
+      metadata: { ...input.metadata, ...input.modelOptions },
     });
 
     return session;

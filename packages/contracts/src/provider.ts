@@ -17,6 +17,7 @@ export interface ProviderSessionStartInput {
   modelOptions?: Record<string, unknown>;
   resumeCursor?: unknown;
   workspaceIsolation?: WorkspaceIsolationConfig;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ProviderSendTurnInput {
