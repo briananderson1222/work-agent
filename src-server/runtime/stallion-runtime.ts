@@ -42,6 +42,7 @@ import type { ProposedChangeService } from '../services/proposed-change-service.
 import type { ProviderService } from '../services/provider-service.js';
 import type { SchedulerService } from '../services/scheduler-service.js';
 import type { SkillService } from '../services/skill-service.js';
+import { TaskGraphService } from '../services/task-graph-service.js';
 import type { TerminalService } from '../services/terminal-service.js';
 import type { TerminalWebSocketServer } from '../services/terminal-ws-server.js';
 import { createLogger } from '../utils/logger.js';
@@ -167,6 +168,7 @@ export class StallionRuntime {
   private connectionService!: ConnectionService;
   private knowledgeService!: KnowledgeService;
   private fileTreeService!: FileTreeService;
+  private taskGraphService: TaskGraphService;
   private terminalService!: TerminalService;
   private terminalWsServer!: TerminalWebSocketServer;
   private voiceService!: VoiceSessionService;
@@ -181,6 +183,7 @@ export class StallionRuntime {
     const projectHomeDir = options.projectHomeDir || resolveHomeDir();
     this.port = options.port || 3141;
     this.eventLogPath = `${projectHomeDir}/monitoring`;
+    this.taskGraphService = new TaskGraphService(projectHomeDir);
 
     this.configLoader = new ConfigLoader({
       projectHomeDir,
@@ -378,6 +381,7 @@ export class StallionRuntime {
     this.appConfig = initialized.appConfig;
     this.framework = initialized.framework;
     this.orchestrationService = initialized.orchestrationService;
+    this.taskGraphService.setOrchestrationService(this.orchestrationService);
     this.modelCatalog = initialized.modelCatalog;
     this.usageAggregator = initialized.usageAggregator;
     this.voltAgent = initialized.voltAgent;
@@ -410,6 +414,7 @@ export class StallionRuntime {
       agentService: this.agentService,
       connectionService: this.connectionService,
       mcpService: this.mcpService,
+      taskGraphService: this.taskGraphService,
       terminalService: this.terminalService,
       orchestrationService: this.orchestrationService,
       layoutService: this.layoutService,

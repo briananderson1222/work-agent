@@ -132,6 +132,25 @@ export const orchestrationQueries = {
   }),
 };
 
+export const taskQueries = {
+  list: (projectId?: string) => ({
+    queryKey: ['tasks', projectId ?? 'all'],
+    staleTime: 10 * 1000,
+  }),
+  task: (taskId: string) => ({
+    queryKey: ['task', taskId],
+    staleTime: 10 * 1000,
+  }),
+  graph: (taskId: string) => ({
+    queryKey: ['task-graph', taskId],
+    staleTime: 10 * 1000,
+  }),
+  sessionRelations: (sessionId: string) => ({
+    queryKey: ['session-relations', sessionId],
+    staleTime: 10 * 1000,
+  }),
+};
+
 export const knowledgeQueries = {
   namespaces: (projectSlug: string) => ({
     queryKey: ['knowledge', 'namespaces', projectSlug],

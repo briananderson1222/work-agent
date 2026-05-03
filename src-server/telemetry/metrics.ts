@@ -247,6 +247,39 @@ export const uiSessionBoardLoadDuration = meter.createHistogram(
   },
 );
 
+// ── Task graph ──
+export const taskDispatchTotal = meter.createCounter(
+  'stallion.task.dispatch.total',
+  {
+    description:
+      'Task dispatch attempts by outcome, runtime kind, and source surface',
+  },
+);
+
+export const taskDispatchStartLatencyMs = meter.createHistogram(
+  'stallion.task.dispatch.start_latency_ms',
+  {
+    description: 'Task dispatch start latency in milliseconds',
+    unit: 'ms',
+  },
+);
+
+export const graphLinkCreatedTotal = meter.createCounter(
+  'stallion.graph.link.created.total',
+  {
+    description:
+      'Relation graph link creation outcomes by relation type and source',
+  },
+);
+
+export const graphQueryTotal = meter.createCounter(
+  'stallion.graph.query.total',
+  {
+    description:
+      'Relation graph query operations by query type and result bucket',
+  },
+);
+
 // ── Notifications ──
 export const notificationOps = meter.createCounter(
   'stallion.notification.operations',

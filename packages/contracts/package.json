@@ -29,6 +29,7 @@
     "./provider": "./src/provider.ts",
     "./orchestration": "./src/orchestration.ts",
     "./scheduler": "./src/scheduler.ts",
+    "./task-graph": "./src/task-graph.ts",
     "./tool": "./src/tool.ts",
     "./ui-block": "./src/ui-block.ts",
     "./workspace-isolation": "./src/workspace-isolation.ts"

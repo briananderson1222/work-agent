@@ -355,6 +355,138 @@
   color: var(--accent-primary);
 }
 
+/* ── Tasks & Relation Graph ─────────────────────────────────────── */
+
+.project-page__tasks {
+  margin-bottom: 2rem;
+}
+
+.project-page__task-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.project-page__task-input {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  outline: none;
+}
+
+.project-page__task-input:focus {
+  border-color: var(--accent-primary);
+}
+
+.project-page__task-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.15fr);
+  gap: 12px;
+}
+
+.project-page__task-list,
+.project-page__task-detail {
+  min-height: 180px;
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.project-page__task-list {
+  overflow: hidden;
+}
+
+.project-page__task-row {
+  width: 100%;
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-primary);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-page__task-row:hover,
+.project-page__task-row--active {
+  background: var(--bg-tertiary);
+}
+
+.project-page__task-row-title {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-page__task-row-meta,
+.project-page__task-detail-meta {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.project-page__task-detail {
+  padding: 14px;
+}
+
+.project-page__task-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.project-page__task-detail-title {
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.project-page__relation-timeline {
+  display: grid;
+  gap: 8px;
+}
+
+.project-page__relation-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.project-page__relation-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+}
+
+.project-page__task-empty {
+  padding: 16px;
+  color: var(--text-muted);
+  font-size: var(--text-base);
+}
+
+@media (max-width: 760px) {
+  .project-page__task-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── Knowledge & Documents ──────────────────────────────────────── */
 
 .project-page__knowledge {
