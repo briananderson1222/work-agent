@@ -38,6 +38,7 @@ import type { MCPService } from '../services/mcp-service.js';
 import type { NotificationService } from '../services/notification-service.js';
 import { OrchestrationService } from '../services/orchestration-service.js';
 import type { ProjectService } from '../services/project-service.js';
+import type { ProposedChangeService } from '../services/proposed-change-service.js';
 import type { ProviderService } from '../services/provider-service.js';
 import type { SchedulerService } from '../services/scheduler-service.js';
 import type { SkillService } from '../services/skill-service.js';
@@ -162,6 +163,7 @@ export class StallionRuntime {
   private storageAdapter!: FileStorageAdapter;
   private projectService!: ProjectService;
   private providerService!: ProviderService;
+  private proposedChangeService!: ProposedChangeService;
   private connectionService!: ConnectionService;
   private knowledgeService!: KnowledgeService;
   private fileTreeService!: FileTreeService;
@@ -230,6 +232,7 @@ export class StallionRuntime {
     this.layoutService = services.layoutService;
     this.projectService = services.projectService;
     this.providerService = services.providerService;
+    this.proposedChangeService = services.proposedChangeService;
     this.knowledgeService = services.knowledgeService;
     this.fileTreeService = services.fileTreeService;
     this.terminalService = services.terminalService;
@@ -402,6 +405,7 @@ export class StallionRuntime {
       fileTreeService: this.fileTreeService,
       storageAdapter: this.storageAdapter,
       providerService: this.providerService,
+      proposedChangeService: this.proposedChangeService,
       projectService: this.projectService,
       agentService: this.agentService,
       connectionService: this.connectionService,

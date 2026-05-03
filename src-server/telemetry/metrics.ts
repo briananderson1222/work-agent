@@ -235,6 +235,31 @@ export const approvalGuardianOps = meter.createCounter(
       'Guardian review requests and decisions for approval-bound tools',
   },
 );
+export const reviewProposals = meter.createCounter(
+  'stallion.review.proposal.total',
+  {
+    description: 'AI-proposed review artifacts created for human review',
+  },
+);
+export const reviewDecisions = meter.createCounter(
+  'stallion.review.decision.total',
+  {
+    description: 'Human or system decisions on proposed changes',
+  },
+);
+export const reviewTimeToDecision = meter.createHistogram(
+  'stallion.review.time_to_decision_ms',
+  {
+    description: 'Elapsed time from proposed change creation to decision',
+    unit: 'ms',
+  },
+);
+export const reviewQueueDepthSamples = meter.createCounter(
+  'stallion.review.queue.depth.sample',
+  {
+    description: 'Sampled pending review queue depth',
+  },
+);
 
 // ── Context Safety ──
 export const contextSafetyScans = meter.createCounter(

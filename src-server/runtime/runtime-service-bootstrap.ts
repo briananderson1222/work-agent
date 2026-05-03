@@ -18,6 +18,7 @@ import { KnowledgeService } from '../services/knowledge-service.js';
 import { LayoutService } from '../services/layout-service.js';
 import { MCPService } from '../services/mcp-service.js';
 import { ProjectService } from '../services/project-service.js';
+import { ProposedChangeService } from '../services/proposed-change-service.js';
 import { ProviderService } from '../services/provider-service.js';
 import { SkillService } from '../services/skill-service.js';
 import { TerminalService } from '../services/terminal-service.js';
@@ -71,6 +72,7 @@ interface RuntimeServiceBootstrapFactories {
   createLayoutService?: (...args: any[]) => any;
   createProjectService?: (...args: any[]) => any;
   createProviderService?: (...args: any[]) => any;
+  createProposedChangeService?: (projectHomeDir: string) => any;
   createKnowledgeService?: (...args: any[]) => any;
   createFileTreeService?: () => any;
   createPtyAdapter?: () => any;
@@ -152,6 +154,10 @@ export function createRuntimeServiceBundle(
     new ProviderService(storageAdapter, () =>
       context.configLoader.loadAppConfig(),
     );
+
+  const proposedChangeService =
+    factories.createProposedChangeService?.(context.projectHomeDir) ??
+    new ProposedChangeService(context.projectHomeDir);
 
   const knowledgeService =
     factories.createKnowledgeService?.(
@@ -277,6 +283,7 @@ export function createRuntimeServiceBundle(
     layoutService,
     projectService,
     providerService,
+    proposedChangeService,
     knowledgeService,
     fileTreeService,
     terminalService,

@@ -17,6 +17,7 @@
     "./layout": "./src/layout.ts",
     "./notification": "./src/notification.ts",
     "./portability": "./src/portability.ts",
+    "./proposed-change": "./src/proposed-change.ts",
     "./plugin": "./src/plugin.ts",
     "./project": "./src/project.ts",
     "./project-reference-integrity": "./src/project-reference-integrity.ts",
