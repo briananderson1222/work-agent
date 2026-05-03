@@ -1,3 +1,8 @@
+import type {
+  WorkspaceIsolationConfig,
+  WorkspaceIsolationMode,
+} from './workspace-isolation.js';
+
 export interface AgentGuardrails {
   maxTokens?: number;
   temperature?: number;
@@ -44,8 +49,10 @@ export interface AgentExecutionConfig {
   runtimeConnectionId: string;
   modelConnectionId?: string | null;
   modelId?: string | null;
+  workspaceIsolationMode?: WorkspaceIsolationMode;
   runtimeOptions?: Record<string, unknown>;
   modelOptions?: Record<string, unknown>;
+  workspaceIsolation?: WorkspaceIsolationConfig;
 }
 
 export interface AgentDelegationPolicy {

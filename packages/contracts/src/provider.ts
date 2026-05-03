@@ -1,3 +1,8 @@
+import type {
+  WorkspaceIsolationConfig,
+  WorkspaceIsolationMetadata,
+} from './workspace-isolation.js';
+
 export const PROVIDER_BEDROCK = 'bedrock';
 export const PROVIDER_CLAUDE = 'claude';
 export const PROVIDER_CODEX = 'codex';
@@ -11,6 +16,7 @@ export interface ProviderSessionStartInput {
   modelId?: string;
   modelOptions?: Record<string, unknown>;
   resumeCursor?: unknown;
+  workspaceIsolation?: WorkspaceIsolationConfig;
 }
 
 export interface ProviderSendTurnInput {
@@ -26,6 +32,8 @@ export interface ProviderSession {
   threadId: string;
   status: 'connecting' | 'ready' | 'running' | 'error' | 'closed';
   model?: string;
+  cwd?: string;
+  workspaceIsolation?: WorkspaceIsolationMetadata;
   resumeCursor?: unknown;
   createdAt: string;
   updatedAt: string;

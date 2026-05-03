@@ -28,7 +28,8 @@
     "./orchestration": "./src/orchestration.ts",
     "./scheduler": "./src/scheduler.ts",
     "./tool": "./src/tool.ts",
-    "./ui-block": "./src/ui-block.ts"
+    "./ui-block": "./src/ui-block.ts",
+    "./workspace-isolation": "./src/workspace-isolation.ts"
   },
   "publishConfig": {
     "access": "public"

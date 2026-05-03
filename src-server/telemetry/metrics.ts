@@ -182,6 +182,39 @@ export const orchestrationEventPersistDuration = meter.createHistogram(
   },
 );
 
+// ── Worktree isolation ──
+export const worktreeProvisionTotal = meter.createCounter(
+  'stallion.worktree.provision.total',
+  {
+    description:
+      'Worktree isolation provisioning attempts by provider and outcome',
+  },
+);
+
+export const worktreeProvisionDuration = meter.createHistogram(
+  'stallion.worktree.provision.duration_ms',
+  {
+    description: 'Worktree isolation provisioning duration in milliseconds',
+    unit: 'ms',
+  },
+);
+
+export const worktreeCleanupTotal = meter.createCounter(
+  'stallion.worktree.cleanup.total',
+  {
+    description:
+      'Worktree isolation cleanup decisions and outcomes by policy and terminal state',
+  },
+);
+
+export const worktreeConflictPreventedTotal = meter.createCounter(
+  'stallion.worktree.conflict_prevented.total',
+  {
+    description:
+      'Potential shared-workspace conflicts prevented before worktree provisioning',
+  },
+);
+
 // ── Notifications ──
 export const notificationOps = meter.createCounter(
   'stallion.notification.operations',
