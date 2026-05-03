@@ -102,7 +102,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       method: 'session.started',
       sessionId: input.threadId,
       initialState: 'created',
-      metadata: { cwd: input.cwd },
+      metadata: { ...input.metadata, cwd: input.cwd },
     });
     this.publish({
       eventId: crypto.randomUUID(),
@@ -113,7 +113,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       sessionId: input.threadId,
       model: input.modelId,
       cwd: input.cwd,
-      metadata: input.modelOptions,
+      metadata: { ...input.metadata, ...input.modelOptions },
     });
 
     return session;

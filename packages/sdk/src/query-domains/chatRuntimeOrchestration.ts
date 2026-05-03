@@ -6,6 +6,7 @@ import type {
   OrchestrationProviderSummary,
   OrchestrationSessionDetail,
   OrchestrationSessionSummary,
+  SessionBoardItem,
   TerminalProcessDetail,
   TerminalProcessSummary,
 } from './chatRuntimeTypes';
@@ -16,6 +17,7 @@ export type {
   OrchestrationProviderSummary,
   OrchestrationSessionDetail,
   OrchestrationSessionSummary,
+  SessionBoardItem,
   TerminalProcessDetail,
   TerminalProcessSummary,
 } from './chatRuntimeTypes';
@@ -90,6 +92,25 @@ export async function fetchLoadedOrchestrationSessions(
   const result = (await response.json()) as {
     success: boolean;
     data?: OrchestrationSessionSummary[];
+    error?: string;
+  };
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || `HTTP ${response.status}`);
+  }
+  return result.data ?? [];
+}
+
+export async function fetchProjectSessionBoard(
+  projectSlug: string,
+  apiBase?: string,
+): Promise<SessionBoardItem[]> {
+  const resolvedApiBase = await resolveApiBase(apiBase);
+  const response = await fetch(
+    `${resolvedApiBase}/api/orchestration/session-board/projects/${encodeURIComponent(projectSlug)}`,
+  );
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: SessionBoardItem[];
     error?: string;
   };
   if (!response.ok || !result.success) {
@@ -174,6 +195,42 @@ export async function cleanupTerminalProcess(input: {
   }
 }
 
+export async function transitionOrchestrationSessionState(input: {
+  threadId: string;
+  state: SessionBoardItem['lifecycleState'];
+  reason?:
+    | 'blocked_by_user'
+    | 'retry_requested'
+    | 'request_resolved'
+    | 'manual_update'
+    | 'system_recovered';
+  message?: string;
+  apiBase?: string;
+}): Promise<OrchestrationSessionSummary> {
+  const resolvedApiBase = await resolveApiBase(input.apiBase);
+  const response = await fetch(
+    `${resolvedApiBase}/api/orchestration/sessions/${encodeURIComponent(input.threadId)}/lifecycle`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        state: input.state,
+        reason: input.reason,
+        message: input.message,
+      }),
+    },
+  );
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: OrchestrationSessionSummary;
+    error?: string;
+  };
+  if (!response.ok || !result.success || !result.data) {
+    throw new Error(result.error || `HTTP ${response.status}`);
+  }
+  return result.data;
+}
+
 export async function resolveOrchestrationRequest(input: {
   threadId: string;
   requestId: string;
@@ -197,6 +254,7 @@ export async function startOrchestrationSession(input: {
   modelId?: string;
   modelOptions?: Record<string, unknown>;
   cwd?: string;
+  metadata?: Record<string, unknown>;
   apiBase?: string;
 }) {
   return dispatchOrchestrationCommand(
@@ -208,6 +266,7 @@ export async function startOrchestrationSession(input: {
         modelId: input.modelId,
         modelOptions: input.modelOptions,
         cwd: input.cwd,
+        metadata: input.metadata,
       },
     },
     input.apiBase,
@@ -275,6 +334,23 @@ export function useLoadedOrchestrationSessionsQuery(
         config?.staleTime ?? orchestrationQueries.loadedSessions().staleTime,
       gcTime: config?.gcTime,
       enabled: config?.enabled,
+    },
+  );
+}
+
+export function useProjectSessionBoardQuery(
+  projectSlug: string,
+  config?: QueryConfig<SessionBoardItem[]>,
+) {
+  return useApiQuery(
+    orchestrationQueries.sessionBoard(projectSlug).queryKey,
+    () => fetchProjectSessionBoard(projectSlug),
+    {
+      staleTime:
+        config?.staleTime ??
+        orchestrationQueries.sessionBoard(projectSlug).staleTime,
+      gcTime: config?.gcTime,
+      enabled: config?.enabled ?? projectSlug.length > 0,
     },
   );
 }

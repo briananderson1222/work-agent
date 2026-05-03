@@ -4,12 +4,19 @@ import type {
   OrchestrationCommand,
   OrchestrationSessionDetail,
   OrchestrationSessionSummary,
+  SessionBoardItem,
 } from '@stallion-ai/contracts/orchestration';
 import type {
   ProviderKind,
   ProviderSession,
 } from '@stallion-ai/contracts/provider';
 import type { CanonicalRuntimeEvent } from '@stallion-ai/contracts/runtime-events';
+import type {
+  SessionLifecycleState,
+  SessionTransitionReason,
+  SessionTransitionSource,
+} from '../../packages/contracts/src/session-lifecycle.js';
+import { validateSessionLifecycleTransition } from '../../packages/contracts/src/session-lifecycle.js';
 import type {
   ProviderAdapterShape,
   ProviderTurnStartResult,
@@ -25,6 +32,10 @@ import {
   adapterTurnDuration,
   chatStartGate,
   orchestrationCommandsDispatched,
+  sessionStateDuration,
+  sessionTransitions,
+  uiSessionBoardActions,
+  uiSessionBoardLoadDuration,
 } from '../telemetry/metrics.js';
 import type { EventBus } from './event-bus.js';
 import type { EventStore, OrchestrationCommandReceipt } from './event-store.js';
@@ -36,6 +47,11 @@ import {
   resolveOrchestrationAdapterForThread,
   trackOrchestrationSession,
 } from './orchestration-session-state.js';
+import {
+  createManualSessionTransitionEvent,
+  normalizeCanonicalRuntimeEventLifecycle,
+  projectSessionLifecycle,
+} from './session-lifecycle-service.js';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -259,6 +275,78 @@ export class OrchestrationService {
     return runs.find((run) => run.runId === runId) ?? null;
   }
 
+  async listProjectSessionBoard(
+    projectSlug: string,
+  ): Promise<SessionBoardItem[]> {
+    this.initialize();
+    const startedAt = performance.now();
+    const sessions = await this.listSessionReadModel();
+    const runsBySessionId = new Map(
+      (await this.listAgentRuns()).map((run) => [run.sessionId, run]),
+    );
+
+    const items = sessions
+      .filter((session) => session.projectSlug === projectSlug)
+      .map((session): SessionBoardItem => {
+        const run = runsBySessionId.get(session.threadId);
+        const lifecycleState = session.lifecycleState ?? 'running';
+        return {
+          sessionId: session.threadId,
+          provider: session.provider,
+          runtimeKind: session.provider,
+          agentType: run?.executionClass ?? 'unknown',
+          lifecycleState,
+          ...(session.previousLifecycleState
+            ? { previousLifecycleState: session.previousLifecycleState }
+            : {}),
+          ...(session.transitionReason
+            ? { transitionReason: session.transitionReason }
+            : {}),
+          ...(session.transitionSource
+            ? { transitionSource: session.transitionSource }
+            : {}),
+          pendingReview:
+            session.pendingReview === true ||
+            lifecycleState === 'review_pending',
+          ...(session.blockedReason
+            ? { blockedReason: session.blockedReason }
+            : {}),
+          projectSlug,
+          ...(session.projectLayoutSlug
+            ? { projectLayoutSlug: session.projectLayoutSlug }
+            : {}),
+          ...(session.assignedAgentSlug
+            ? { assignedAgentSlug: session.assignedAgentSlug }
+            : {}),
+          ...(session.model ? { model: session.model } : {}),
+          status: session.status,
+          createdAt: session.createdAt,
+          updatedAt: session.updatedAt,
+          ...(session.lastEventAt ? { lastEventAt: session.lastEventAt } : {}),
+          ...(session.lastEventMethod
+            ? { lastEventMethod: session.lastEventMethod }
+            : {}),
+          isLoaded: session.isLoaded,
+          isPersisted: session.isPersisted,
+          eventCount: session.eventCount,
+          retryEligible:
+            run?.retryEligible === true ||
+            lifecycleState === 'failed' ||
+            lifecycleState === 'blocked',
+          openHref: `/projects/${projectSlug}?chat=${encodeURIComponent(
+            session.threadId,
+          )}`,
+        };
+      })
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    uiSessionBoardLoadDuration.record(performance.now() - startedAt, {
+      project_scope: projectSlug,
+      result_count_bucket: bucketCount(items.length),
+    });
+    return items;
+  }
+
   async readSession(
     threadId: string,
   ): Promise<OrchestrationSessionDetail | null> {
@@ -400,6 +488,80 @@ export class OrchestrationService {
     }
   }
 
+  async transitionSessionLifecycle(input: {
+    threadId: string;
+    to: SessionLifecycleState;
+    reason?: SessionTransitionReason;
+    source?: SessionTransitionSource;
+    message?: string;
+  }): Promise<OrchestrationSessionSummary> {
+    this.initialize();
+    const detail = await this.readSession(input.threadId);
+    if (!detail) {
+      uiSessionBoardActions.add(1, {
+        action: input.to,
+        outcome: 'not_found',
+        state: 'unknown',
+      });
+      throw new Error(`Session not found: ${input.threadId}`);
+    }
+
+    const from = detail.session.lifecycleState ?? 'running';
+    const validation = validateSessionLifecycleTransition(from, input.to);
+    if (!validation.ok) {
+      sessionTransitions.add(1, {
+        from_state: from,
+        to_state: input.to,
+        runtime_kind: detail.session.provider,
+        source: input.source ?? 'user_action',
+        reason: input.reason ?? 'manual_update',
+        outcome: validation.code,
+      });
+      uiSessionBoardActions.add(1, {
+        action: input.to,
+        outcome: validation.code,
+        state: from,
+      });
+      throw new Error(validation.message ?? validation.code);
+    }
+
+    const event = createManualSessionTransitionEvent({
+      provider: detail.session.provider,
+      threadId: input.threadId,
+      from,
+      to: input.to,
+      reason: input.reason ?? 'manual_update',
+      source: input.source ?? 'user_action',
+      message: input.message,
+    });
+    this.projectAndPublishEvent(event);
+    sessionTransitions.add(1, {
+      from_state: from,
+      to_state: input.to,
+      runtime_kind: detail.session.provider,
+      source: input.source ?? 'user_action',
+      reason: input.reason ?? 'manual_update',
+      outcome: 'success',
+    });
+    this.recordStateDuration({
+      previousState: from,
+      nextEventAt: event.createdAt,
+      events: detail.events,
+      runtimeKind: detail.session.provider,
+    });
+    uiSessionBoardActions.add(1, {
+      action: input.to,
+      outcome: 'success',
+      state: from,
+    });
+
+    const nextDetail = await this.readSession(input.threadId);
+    if (!nextDetail) {
+      throw new Error(`Session not found after transition: ${input.threadId}`);
+    }
+    return nextDetail.session;
+  }
+
   streamEvents(): AsyncIterable<CanonicalRuntimeEvent> {
     this.initialize();
     return this.events;
@@ -410,16 +572,34 @@ export class OrchestrationService {
   ): Promise<void> {
     try {
       for await (const event of adapter.streamEvents()) {
-        this.threadProviders.set(event.threadId, event.provider);
-        projectOrchestrationEventToReadModel({
+        const previousState = this.readCurrentLifecycleState(event.threadId);
+        const normalized = normalizeCanonicalRuntimeEventLifecycle(
           event,
-          threadProviders: this.threadProviders,
-          sessionReadModel: this.sessionReadModel,
-          eventStore: this.options.eventStore,
-        });
-        this.options.eventStore?.appendEvent(event);
-        this.events.push(event);
-        this.options.eventBus.emit('orchestration:event', { event });
+          previousState,
+        );
+        this.projectAndPublishEvent(normalized);
+        if (
+          normalized.previousState &&
+          normalized.sessionState &&
+          normalized.previousState !== normalized.sessionState
+        ) {
+          sessionTransitions.add(1, {
+            from_state: normalized.previousState,
+            to_state: normalized.sessionState,
+            runtime_kind: normalized.provider,
+            source: normalized.transitionSource ?? 'runtime',
+            reason: normalized.transitionReason ?? 'unknown',
+            outcome: 'success',
+          });
+          this.recordStateDuration({
+            previousState: normalized.previousState,
+            nextEventAt: normalized.createdAt,
+            events: this.options.eventStore
+              ?.listEvents(normalized.threadId)
+              .map((persisted) => persisted.payload),
+            runtimeKind: normalized.provider,
+          });
+        }
       }
     } catch (error) {
       this.options.logger.warn('Provider adapter event stream stopped', {
@@ -507,6 +687,51 @@ export class OrchestrationService {
     });
   }
 
+  private projectAndPublishEvent(event: CanonicalRuntimeEvent): void {
+    this.threadProviders.set(event.threadId, event.provider);
+    projectOrchestrationEventToReadModel({
+      event,
+      threadProviders: this.threadProviders,
+      sessionReadModel: this.sessionReadModel,
+      eventStore: this.options.eventStore,
+    });
+    this.options.eventStore?.appendEvent(event);
+    this.events.push(event);
+    this.options.eventBus.emit('orchestration:event', { event });
+  }
+
+  private readCurrentLifecycleState(
+    threadId: string,
+  ): SessionLifecycleState | undefined {
+    const session = this.sessionReadModel.get(threadId);
+    if (!session) return undefined;
+    const events = this.options.eventStore
+      ?.listEvents(threadId)
+      .map((event) => event.payload);
+    return projectSessionLifecycle({ session, events: events ?? [] })
+      .lifecycleState;
+  }
+
+  private recordStateDuration(options: {
+    previousState: SessionLifecycleState;
+    nextEventAt: string;
+    events?: CanonicalRuntimeEvent[];
+    runtimeKind: string;
+  }): void {
+    const previousEvent = [...(options.events ?? [])]
+      .reverse()
+      .find((event) => event.sessionState === options.previousState);
+    if (!previousEvent) return;
+    const duration =
+      new Date(options.nextEventAt).getTime() -
+      new Date(previousEvent.createdAt).getTime();
+    if (!Number.isFinite(duration) || duration < 0) return;
+    sessionStateDuration.record(duration, {
+      state: options.previousState,
+      runtime_kind: options.runtimeKind,
+    });
+  }
+
   private async recoverSessions(): Promise<void> {
     await recoverOrchestrationSessions({
       adapterRegistry: this.options.adapterRegistry,
@@ -516,4 +741,11 @@ export class OrchestrationService {
       logger: this.options.logger,
     });
   }
+}
+
+function bucketCount(count: number): string {
+  if (count === 0) return '0';
+  if (count <= 5) return '1_5';
+  if (count <= 20) return '6_20';
+  return '21_plus';
 }

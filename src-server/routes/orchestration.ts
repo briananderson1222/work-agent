@@ -5,9 +5,10 @@ import type {
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
+import { SESSION_LIFECYCLE_STATES } from '../../packages/contracts/src/session-lifecycle.js';
 import type { OrchestrationService } from '../services/orchestration-service.js';
 import { sseOps } from '../telemetry/metrics.js';
-import { errorMessage, getBody, validate } from './schemas.js';
+import { errorMessage, getBody, param, validate } from './schemas.js';
 
 const providerKindSchema = z.string().min(1);
 
@@ -20,6 +21,7 @@ const startSessionCommandSchema = z.object({
     modelId: z.string().optional(),
     modelOptions: z.record(z.unknown()).optional(),
     resumeCursor: z.unknown().optional(),
+    metadata: z.record(z.unknown()).optional(),
   }),
 });
 
@@ -50,6 +52,20 @@ const respondToRequestCommandSchema = z.object({
 const stopSessionCommandSchema = z.object({
   type: z.literal('stopSession'),
   threadId: z.string().min(1),
+});
+
+const sessionTransitionSchema = z.object({
+  state: z.enum(SESSION_LIFECYCLE_STATES),
+  reason: z
+    .enum([
+      'blocked_by_user',
+      'retry_requested',
+      'request_resolved',
+      'manual_update',
+      'system_recovered',
+    ])
+    .optional(),
+  message: z.string().min(1).optional(),
 });
 
 const orchestrationCommandSchema = z.discriminatedUnion('type', [
@@ -114,6 +130,37 @@ export function createOrchestrationRoutes(
     const data = await orchestrationService.listLoadedSessionReadModel();
     return c.json({ success: true, data });
   });
+
+  app.get('/session-board/projects/:projectSlug', async (c) => {
+    try {
+      const data = await orchestrationService.listProjectSessionBoard(
+        c.req.param('projectSlug'),
+      );
+      return c.json({ success: true, data });
+    } catch (error) {
+      return c.json({ success: false, error: errorMessage(error) }, 400);
+    }
+  });
+
+  app.post(
+    '/sessions/:threadId/lifecycle',
+    validate(sessionTransitionSchema),
+    async (c) => {
+      try {
+        const body = getBody(c);
+        const data = await orchestrationService.transitionSessionLifecycle({
+          threadId: param(c, 'threadId'),
+          to: body.state,
+          reason: body.reason ?? 'manual_update',
+          source: 'user_action',
+          message: body.message,
+        });
+        return c.json({ success: true, data });
+      } catch (error) {
+        return c.json({ success: false, error: errorMessage(error) }, 400);
+      }
+    },
+  );
 
   app.get('/runs', async (c) => {
     const data = await orchestrationService.listAgentRuns();

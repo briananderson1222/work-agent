@@ -20,6 +20,10 @@ describe('app-shell routing', () => {
       projectSlug: 'demo',
       layoutSlug: 'coding',
     });
+    expect(resolveViewFromPath('/projects/demo/session-board')).toEqual({
+      type: 'project-session-board',
+      slug: 'demo',
+    });
   });
 
   test('resolveViewFromPath falls back to last project state', () => {
@@ -74,6 +78,9 @@ describe('app-shell routing', () => {
         layoutSlug: 'coding',
       }),
     ).toBe('/projects/alpha/layouts/coding');
+    expect(
+      getPathForView({ type: 'project-session-board', slug: 'alpha' }),
+    ).toBe('/projects/alpha/session-board');
     expect(getPathForView({ type: 'connections-runtimes' })).toBe(
       '/connections/runtimes',
     );

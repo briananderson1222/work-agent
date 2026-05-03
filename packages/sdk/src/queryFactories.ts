@@ -106,6 +106,10 @@ export const orchestrationQueries = {
     queryKey: ['orchestration-sessions-loaded'],
     staleTime: 10 * 1000,
   }),
+  sessionBoard: (projectSlug: string) => ({
+    queryKey: ['orchestration-session-board', projectSlug],
+    staleTime: 10 * 1000,
+  }),
   session: (threadId: string) => ({
     queryKey: ['orchestration-session', threadId],
     staleTime: 10 * 1000,

@@ -27,6 +27,7 @@ export async function startOrchestrationSession(input: {
   modelId?: string;
   modelOptions?: Record<string, unknown>;
   cwd?: string;
+  metadata?: Record<string, unknown>;
 }) {
   return startOrchestrationSessionRequest({
     apiBase: input.apiBase,
@@ -35,6 +36,7 @@ export async function startOrchestrationSession(input: {
     modelId: input.modelId,
     modelOptions: input.modelOptions,
     cwd: input.cwd,
+    metadata: input.metadata,
   });
 }
 

@@ -147,6 +147,10 @@ export function resolveViewFromPath(
     const slug = path.split('/')[2];
     return { type: 'project-edit', slug };
   }
+  if (path.match(/^\/projects\/[^/]+\/session-board/)) {
+    const slug = path.split('/')[2];
+    return { type: 'project-session-board', slug };
+  }
   if (path.match(/^\/projects\/[^/]+\/layouts\/[^/]+/)) {
     const parts = path.split('/');
     return { type: 'layout', projectSlug: parts[2], layoutSlug: parts[4] };
@@ -226,6 +230,8 @@ export function getPathForView(view: NavigationView): string | null {
       return `/projects/${view.slug}/edit`;
     case 'project':
       return `/projects/${view.slug}`;
+    case 'project-session-board':
+      return `/projects/${view.slug}/session-board`;
     case 'layout':
       return `/projects/${view.projectSlug}/layouts/${view.layoutSlug}`;
     default:

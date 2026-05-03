@@ -128,7 +128,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
       method: 'session.started',
       sessionId: session.threadId,
       initialState: 'created',
-      metadata: { cwd: input.cwd },
+      metadata: { ...input.metadata, cwd: input.cwd },
     });
     this.publish({
       eventId: crypto.randomUUID(),
@@ -139,7 +139,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
       sessionId: session.threadId,
       model: session.model,
       cwd: input.cwd,
-      metadata: input.modelOptions,
+      metadata: { ...input.metadata, ...input.modelOptions },
     });
 
     return session;

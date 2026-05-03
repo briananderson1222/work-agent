@@ -11,6 +11,7 @@ export interface ProviderSessionStartInput {
   modelId?: string;
   modelOptions?: Record<string, unknown>;
   resumeCursor?: unknown;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ProviderSendTurnInput {

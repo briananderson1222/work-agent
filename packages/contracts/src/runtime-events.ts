@@ -1,4 +1,9 @@
 import type { ProviderKind } from './provider.js';
+import type {
+  SessionLifecycleState,
+  SessionTransitionReason,
+  SessionTransitionSource,
+} from './session-lifecycle.js';
 
 export type SessionState =
   | 'created'
@@ -23,6 +28,10 @@ export interface CanonicalRuntimeEventBase {
   turnId?: string;
   itemId?: string;
   requestId?: string;
+  sessionState?: SessionLifecycleState;
+  previousState?: SessionLifecycleState;
+  transitionReason?: SessionTransitionReason;
+  transitionSource?: SessionTransitionSource;
 }
 
 export interface SessionStartedEvent extends CanonicalRuntimeEventBase {
@@ -48,6 +57,10 @@ export interface SessionStateChangedEvent extends CanonicalRuntimeEventBase {
   from: SessionState;
   to: SessionState;
   reason?: string;
+  sessionState?: SessionLifecycleState;
+  previousState?: SessionLifecycleState;
+  transitionReason?: SessionTransitionReason;
+  transitionSource?: SessionTransitionSource;
 }
 
 export interface SessionExitedEvent extends CanonicalRuntimeEventBase {

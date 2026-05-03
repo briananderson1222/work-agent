@@ -156,6 +156,81 @@ describe('Orchestration Routes', () => {
     });
   });
 
+  test('session board route lists project sessions and transition route validates actions', async () => {
+    const service = {
+      listProviders: vi.fn(),
+      listSessions: vi.fn().mockResolvedValue([]),
+      listSessionReadModel: vi.fn(),
+      listLoadedSessionReadModel: vi.fn(),
+      listProjectSessionBoard: vi.fn().mockResolvedValue([
+        {
+          sessionId: 'thread-board',
+          provider: 'codex',
+          runtimeKind: 'codex',
+          agentType: 'connected',
+          lifecycleState: 'review_pending',
+          pendingReview: true,
+          projectSlug: 'alpha',
+          status: 'running',
+          createdAt: '2026-05-03T10:00:00.000Z',
+          updatedAt: '2026-05-03T10:00:01.000Z',
+          isLoaded: true,
+          isPersisted: true,
+          eventCount: 2,
+          retryEligible: false,
+          openHref: '/projects/alpha?chat=thread-board',
+        },
+      ]),
+      transitionSessionLifecycle: vi.fn().mockResolvedValue({
+        provider: 'codex',
+        threadId: 'thread-board',
+        status: 'running',
+        lifecycleState: 'blocked',
+        createdAt: '2026-05-03T10:00:00.000Z',
+        updatedAt: '2026-05-03T10:00:02.000Z',
+        isLoaded: true,
+        isPersisted: true,
+        eventCount: 3,
+      }),
+      dispatch: vi.fn(),
+    };
+    const app = createOrchestrationRoutes(service as any, {
+      eventBus: new EventBus(),
+      logger: { debug: vi.fn() },
+    });
+
+    const listRes = await app.request('/session-board/projects/alpha');
+    expect(await listRes.json()).toEqual({
+      success: true,
+      data: [expect.objectContaining({ sessionId: 'thread-board' })],
+    });
+    expect(service.listProjectSessionBoard).toHaveBeenCalledWith('alpha');
+
+    const transitionRes = await app.request(
+      '/sessions/thread-board/lifecycle',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          state: 'blocked',
+          reason: 'blocked_by_user',
+          message: 'Needs review',
+        }),
+      },
+    );
+    expect(await transitionRes.json()).toEqual({
+      success: true,
+      data: expect.objectContaining({ lifecycleState: 'blocked' }),
+    });
+    expect(service.transitionSessionLifecycle).toHaveBeenCalledWith({
+      threadId: 'thread-board',
+      to: 'blocked',
+      reason: 'blocked_by_user',
+      source: 'user_action',
+      message: 'Needs review',
+    });
+  });
+
   test('GET /runs exposes a read-only agent run ledger surface', async () => {
     const service = {
       listProviders: vi.fn(),

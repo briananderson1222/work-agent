@@ -18,7 +18,7 @@ export function ProjectSidebarRow({
   onNavigate?: () => void;
 }) {
   const [expanded, setExpanded] = useState(isActive);
-  const { setProject, setLayout } = useNavigation();
+  const { navigate, setProject, setLayout } = useNavigation();
   const { data: layouts } = useProjectLayoutsQuery(project.slug);
 
   const handleClick = () => {
@@ -75,6 +75,29 @@ export function ProjectSidebarRow({
         Array.isArray(layouts) &&
         layouts.length > 0 && (
           <div className="sidebar__layouts">
+            <button
+              type="button"
+              className={`sidebar__layout-btn${isActive && window.location.pathname.endsWith('/session-board') ? ' sidebar__layout-btn--active' : ''}`}
+              onClick={() => {
+                navigate(`/projects/${project.slug}/session-board`);
+                onNavigate?.();
+              }}
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="5" />
+                <rect x="3" y="15" width="18" height="5" />
+              </svg>
+              <span>Session Board</span>
+            </button>
             {layouts.map((layout: { slug: string; name: string }) => {
               const isLayoutActive = isActive && activeLayout === layout.slug;
               return (

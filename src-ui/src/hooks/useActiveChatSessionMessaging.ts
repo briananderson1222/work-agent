@@ -136,6 +136,12 @@ export function useSendMessage(
               provider,
               modelId: model,
               modelOptions: currentState?.providerOptions,
+              metadata: {
+                ...(currentState?.projectSlug
+                  ? { projectSlug: currentState.projectSlug }
+                  : {}),
+                agentSlug,
+              },
             });
             updateChat(sessionId, { orchestrationSessionStarted: true });
           }
