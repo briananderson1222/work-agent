@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type {
+  OrchestrationCommandDispatchResult,
+  OrchestrationCommandReceipt,
   OrchestrationSessionDetail,
   OrchestrationSessionSummary,
 } from '../orchestration.js';
@@ -86,5 +88,27 @@ describe('orchestration session contract shapes', () => {
         ],
       }),
     );
+  });
+
+  test('command receipts are protocol metadata separate from command result payloads', () => {
+    const receipt: OrchestrationCommandReceipt = {
+      commandId: 'cmd-1',
+      threadId: 'thread-1',
+      commandType: 'sendTurn',
+      status: 'accepted',
+      createdAt: '2026-04-18T00:00:03.000Z',
+    };
+    const result: OrchestrationCommandDispatchResult<{ turnId: string }> = {
+      receipt,
+      result: { turnId: 'turn-1' },
+    };
+
+    expect(result).toEqual({
+      receipt: expect.objectContaining({
+        commandType: 'sendTurn',
+        status: 'accepted',
+      }),
+      result: { turnId: 'turn-1' },
+    });
   });
 });

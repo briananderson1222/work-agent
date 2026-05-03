@@ -6,7 +6,11 @@ vi.mock('../api', () => ({
 
 import {
   cleanupTerminalProcess,
+  dispatchOrchestrationCommand,
+  dispatchOrchestrationCommandWithReceipt,
   fetchLoadedOrchestrationSessions,
+  fetchOrchestrationCommandReceipt,
+  fetchOrchestrationCommandReceipts,
   fetchOrchestrationSession,
   fetchOrchestrationSessions,
   fetchTerminalProcess,
@@ -61,6 +65,65 @@ describe('chatRuntimeOrchestration', () => {
     });
     expect(fetch).toHaveBeenCalledWith(
       'http://example.test/api/orchestration/sessions/thread-3',
+    );
+  });
+
+  it('dispatches commands with receipt metadata while preserving result-only compatibility', async () => {
+    const payload = {
+      success: true,
+      data: { threadId: 'thread-4', turnId: 'turn-1' },
+      receipt: {
+        commandId: 'cmd-4',
+        threadId: 'thread-4',
+        commandType: 'sendTurn',
+        status: 'accepted',
+        createdAt: '2026-03-28T00:00:00.000Z',
+      },
+    };
+    mockJsonResponse(payload);
+
+    await expect(
+      dispatchOrchestrationCommand({
+        type: 'sendTurn',
+        input: { threadId: 'thread-4', input: 'hello' },
+      }),
+    ).resolves.toEqual({ threadId: 'thread-4', turnId: 'turn-1' });
+
+    mockJsonResponse(payload);
+    await expect(
+      dispatchOrchestrationCommandWithReceipt({
+        type: 'sendTurn',
+        input: { threadId: 'thread-4', input: 'hello' },
+      }),
+    ).resolves.toEqual({
+      result: { threadId: 'thread-4', turnId: 'turn-1' },
+      receipt: payload.receipt,
+    });
+  });
+
+  it('fetches orchestration command receipts by thread and command id', async () => {
+    const receipt = {
+      commandId: 'cmd-5',
+      threadId: 'thread-5',
+      commandType: 'interruptTurn',
+      status: 'accepted',
+      createdAt: '2026-03-28T00:00:00.000Z',
+    };
+    mockJsonResponse({ success: true, data: [receipt] });
+
+    await expect(
+      fetchOrchestrationCommandReceipts({ threadId: 'thread-5' }),
+    ).resolves.toEqual([receipt]);
+    expect(fetch).toHaveBeenCalledWith(
+      'http://example.test/api/orchestration/commands/receipts?threadId=thread-5',
+    );
+
+    mockJsonResponse({ success: true, data: receipt });
+    await expect(fetchOrchestrationCommandReceipt('cmd-5')).resolves.toEqual(
+      receipt,
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      'http://example.test/api/orchestration/commands/receipts/cmd-5',
     );
   });
 

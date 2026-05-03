@@ -1,7 +1,9 @@
 import { type QueryConfig, resolveApiBase, useApiQuery } from '../query-core';
 import { orchestrationQueries } from '../queryFactories';
 import type {
+  OrchestrationCommandDispatchResult,
   OrchestrationCommandInput,
+  OrchestrationCommandReceipt,
   OrchestrationProviderKind,
   OrchestrationProviderSummary,
   OrchestrationSessionDetail,
@@ -11,7 +13,9 @@ import type {
 } from './chatRuntimeTypes';
 
 export type {
+  OrchestrationCommandDispatchResult,
   OrchestrationCommandInput,
+  OrchestrationCommandReceipt,
   OrchestrationProviderKind,
   OrchestrationProviderSummary,
   OrchestrationSessionDetail,
@@ -60,6 +64,78 @@ export async function dispatchOrchestrationCommand<T = unknown>(
     throw new Error(result.error || `HTTP ${response.status}`);
   }
   return result.data as T;
+}
+
+export async function dispatchOrchestrationCommandWithReceipt<T = unknown>(
+  command: OrchestrationCommandInput,
+  apiBase?: string,
+): Promise<OrchestrationCommandDispatchResult<T>> {
+  const resolvedApiBase = await resolveApiBase(apiBase);
+  const response = await fetch(
+    `${resolvedApiBase}/api/orchestration/commands`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(command),
+    },
+  );
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: T;
+    receipt?: OrchestrationCommandReceipt;
+    error?: string;
+  };
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || `HTTP ${response.status}`);
+  }
+  if (!result.receipt) {
+    throw new Error('Orchestration command response missing receipt');
+  }
+  return {
+    receipt: result.receipt,
+    result: result.data as T,
+  };
+}
+
+export async function fetchOrchestrationCommandReceipts(input?: {
+  threadId?: string;
+  apiBase?: string;
+}): Promise<OrchestrationCommandReceipt[]> {
+  const resolvedApiBase = await resolveApiBase(input?.apiBase);
+  const params = new URLSearchParams();
+  if (input?.threadId) params.set('threadId', input.threadId);
+  const query = params.toString();
+  const response = await fetch(
+    `${resolvedApiBase}/api/orchestration/commands/receipts${query ? `?${query}` : ''}`,
+  );
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: OrchestrationCommandReceipt[];
+    error?: string;
+  };
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || `HTTP ${response.status}`);
+  }
+  return result.data ?? [];
+}
+
+export async function fetchOrchestrationCommandReceipt(
+  commandId: string,
+  apiBase?: string,
+): Promise<OrchestrationCommandReceipt> {
+  const resolvedApiBase = await resolveApiBase(apiBase);
+  const response = await fetch(
+    `${resolvedApiBase}/api/orchestration/commands/receipts/${encodeURIComponent(commandId)}`,
+  );
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: OrchestrationCommandReceipt;
+    error?: string;
+  };
+  if (!response.ok || !result.success || !result.data) {
+    throw new Error(result.error || `HTTP ${response.status}`);
+  }
+  return result.data;
 }
 
 export async function fetchOrchestrationSessions(
@@ -177,7 +253,7 @@ export async function cleanupTerminalProcess(input: {
 export async function resolveOrchestrationRequest(input: {
   threadId: string;
   requestId: string;
-  decision: 'accept' | 'acceptForSession' | 'decline';
+  decision: 'accept' | 'acceptForSession' | 'decline' | 'cancel';
   apiBase?: string;
 }): Promise<void> {
   await dispatchOrchestrationCommand(
@@ -291,6 +367,40 @@ export function useOrchestrationSessionQuery(
         config?.staleTime ?? orchestrationQueries.session(threadId).staleTime,
       gcTime: config?.gcTime,
       enabled: config?.enabled ?? threadId.length > 0,
+    },
+  );
+}
+
+export function useOrchestrationCommandReceiptsQuery(
+  threadId?: string,
+  config?: QueryConfig<OrchestrationCommandReceipt[]>,
+) {
+  return useApiQuery(
+    orchestrationQueries.commandReceipts(threadId).queryKey,
+    () => fetchOrchestrationCommandReceipts({ threadId }),
+    {
+      staleTime:
+        config?.staleTime ??
+        orchestrationQueries.commandReceipts(threadId).staleTime,
+      gcTime: config?.gcTime,
+      enabled: config?.enabled,
+    },
+  );
+}
+
+export function useOrchestrationCommandReceiptQuery(
+  commandId: string,
+  config?: QueryConfig<OrchestrationCommandReceipt>,
+) {
+  return useApiQuery(
+    orchestrationQueries.commandReceipt(commandId).queryKey,
+    () => fetchOrchestrationCommandReceipt(commandId),
+    {
+      staleTime:
+        config?.staleTime ??
+        orchestrationQueries.commandReceipt(commandId).staleTime,
+      gcTime: config?.gcTime,
+      enabled: config?.enabled ?? commandId.length > 0,
     },
   );
 }

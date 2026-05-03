@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import type { OrchestrationCommandReceipt } from '@stallion-ai/contracts/orchestration';
 import type { ProviderSession } from '@stallion-ai/contracts/provider';
 import type { CanonicalRuntimeEvent } from '@stallion-ai/contracts/runtime-events';
 import { ORCHESTRATION_EVENT_STORE_MIGRATION } from '../domain/migrations/003-orchestration-events.js';
@@ -23,14 +24,6 @@ const { DatabaseSync } = require('node:sqlite') as {
     close(): void;
   };
 };
-
-export interface OrchestrationCommandReceipt {
-  commandId: string;
-  threadId: string;
-  commandType: string;
-  status: 'accepted' | 'rejected' | 'failed';
-  createdAt: string;
-}
 
 export interface PersistedRuntimeEvent {
   id: string;
@@ -205,6 +198,39 @@ export class EventStore {
       );
   }
 
+  readCommandReceipt(commandId: string): OrchestrationCommandReceipt | null {
+    const row = this.db
+      .prepare(
+        `SELECT command_id, thread_id, command_type, status, created_at
+         FROM orchestration_command_receipts
+         WHERE command_id = ?`,
+      )
+      .get(commandId) as CommandReceiptRow | undefined;
+
+    return row ? mapCommandReceiptRow(row) : null;
+  }
+
+  listCommandReceipts(threadId?: string): OrchestrationCommandReceipt[] {
+    const rows = threadId
+      ? this.db
+          .prepare(
+            `SELECT command_id, thread_id, command_type, status, created_at
+             FROM orchestration_command_receipts
+             WHERE thread_id = ?
+             ORDER BY created_at ASC, command_id ASC`,
+          )
+          .all(threadId)
+      : this.db
+          .prepare(
+            `SELECT command_id, thread_id, command_type, status, created_at
+             FROM orchestration_command_receipts
+             ORDER BY created_at ASC, command_id ASC`,
+          )
+          .all();
+
+    return rows.map((row: any) => mapCommandReceiptRow(row));
+  }
+
   close(): void {
     this.db.close();
   }
@@ -219,4 +245,24 @@ export class EventStore {
       .get(threadId) as { max_sequence: number };
     return row.max_sequence + 1;
   }
+}
+
+interface CommandReceiptRow {
+  command_id: string;
+  thread_id: string;
+  command_type: OrchestrationCommandReceipt['commandType'];
+  status: OrchestrationCommandReceipt['status'];
+  created_at: string;
+}
+
+function mapCommandReceiptRow(
+  row: CommandReceiptRow,
+): OrchestrationCommandReceipt {
+  return {
+    commandId: row.command_id,
+    threadId: row.thread_id,
+    commandType: row.command_type,
+    status: row.status,
+    createdAt: row.created_at,
+  };
 }

@@ -135,4 +135,43 @@ describe('EventStore', () => {
       }),
     ]);
   });
+
+  test('persists and reads command receipts by command and thread', () => {
+    store.appendCommandReceipt({
+      commandId: 'cmd-1',
+      threadId: 'thread-receipts',
+      commandType: 'startSession',
+      status: 'accepted',
+      createdAt: '2026-03-28T00:00:00.000Z',
+    });
+    store.appendCommandReceipt({
+      commandId: 'cmd-2',
+      threadId: 'thread-receipts',
+      commandType: 'sendTurn',
+      status: 'failed',
+      createdAt: '2026-03-28T00:00:01.000Z',
+    });
+    store.appendCommandReceipt({
+      commandId: 'cmd-3',
+      threadId: 'other-thread',
+      commandType: 'interruptTurn',
+      status: 'accepted',
+      createdAt: '2026-03-28T00:00:02.000Z',
+    });
+
+    expect(store.readCommandReceipt('cmd-2')).toEqual({
+      commandId: 'cmd-2',
+      threadId: 'thread-receipts',
+      commandType: 'sendTurn',
+      status: 'failed',
+      createdAt: '2026-03-28T00:00:01.000Z',
+    });
+    expect(store.listCommandReceipts('thread-receipts')).toEqual([
+      expect.objectContaining({ commandId: 'cmd-1' }),
+      expect.objectContaining({ commandId: 'cmd-2' }),
+    ]);
+    expect(
+      store.listCommandReceipts().map((receipt) => receipt.commandId),
+    ).toEqual(['cmd-1', 'cmd-2', 'cmd-3']);
+  });
 });

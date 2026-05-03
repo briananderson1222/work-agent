@@ -6,8 +6,9 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { OrchestrationService } from '../services/orchestration-service.js';
+import { OrchestrationCommandDispatchError } from '../services/orchestration-service.js';
 import { sseOps } from '../telemetry/metrics.js';
-import { errorMessage, getBody, validate } from './schemas.js';
+import { errorMessage, getBody, param, validate } from './schemas.js';
 
 const providerKindSchema = z.string().min(1);
 
@@ -128,6 +129,23 @@ export function createOrchestrationRoutes(
     return c.json({ success: true, data });
   });
 
+  app.get('/commands/receipts', async (c) => {
+    const threadId = c.req.query('threadId');
+    const data = orchestrationService.listCommandReceipts(threadId);
+    return c.json({ success: true, data });
+  });
+
+  app.get('/commands/receipts/:commandId', async (c) => {
+    const data = orchestrationService.readCommandReceipt(param(c, 'commandId'));
+    if (!data) {
+      return c.json(
+        { success: false, error: 'Command receipt not found' },
+        404,
+      );
+    }
+    return c.json({ success: true, data });
+  });
+
   app.get('/sessions/:threadId/events', async (c) => {
     const detail = await orchestrationService.readSession(
       c.req.param('threadId'),
@@ -191,10 +209,23 @@ export function createOrchestrationRoutes(
 
   app.post('/commands', validate(orchestrationCommandSchema), async (c) => {
     try {
-      const result = await orchestrationService.dispatch(getBody(c));
-      return c.json({ success: true, data: result ?? null });
+      const result = await orchestrationService.dispatchWithReceipt(getBody(c));
+      return c.json({
+        success: true,
+        data: result.result ?? null,
+        receipt: result.receipt,
+      });
     } catch (error) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      return c.json(
+        {
+          success: false,
+          error: errorMessage(error),
+          ...(error instanceof OrchestrationCommandDispatchError
+            ? { receipt: error.receipt }
+            : {}),
+        },
+        400,
+      );
     }
   });
 

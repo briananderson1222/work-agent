@@ -7,6 +7,16 @@
 
 ---
 
+## Implementation Evidence
+
+### 2026-05-03: Lane E command receipt seam
+
+- Added canonical command receipt contract types and a receipt-bearing dispatch response while preserving the existing `/api/orchestration/commands` `data` payload for compatibility.
+- Exposed persisted command receipts through read/list routes and SDK helpers so CLI, web, and future rich clients can audit command acceptance/failure without inferring from event history.
+- Covered the seam with focused contract, event-store, orchestration-service, route, and SDK tests.
+
+---
+
 ## Goal
 
 Harden Stallion around one coherent session protocol so chat, connected runtimes, approvals, background processes, CLI clients, the web frontend, and future rich clients all share the same lifecycle model.

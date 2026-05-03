@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type {
   AgentRunSummary,
   OrchestrationCommand,
+  OrchestrationCommandDispatchResult,
+  OrchestrationCommandReceipt,
   OrchestrationSessionDetail,
   OrchestrationSessionSummary,
 } from '@stallion-ai/contracts/orchestration';
@@ -27,7 +29,7 @@ import {
   orchestrationCommandsDispatched,
 } from '../telemetry/metrics.js';
 import type { EventBus } from './event-bus.js';
-import type { EventStore, OrchestrationCommandReceipt } from './event-store.js';
+import type { EventStore } from './event-store.js';
 import {
   buildAgentRunSummary,
   buildOrchestrationSessionSummary,
@@ -97,6 +99,16 @@ export interface OrchestrationProviderSummary {
   provider: ProviderKind;
   prerequisites: Prerequisite[];
   activeSessions: number;
+}
+
+export class OrchestrationCommandDispatchError extends Error {
+  constructor(
+    message: string,
+    readonly receipt: OrchestrationCommandReceipt,
+  ) {
+    super(message);
+    this.name = 'OrchestrationCommandDispatchError';
+  }
 }
 
 interface OrchestrationServiceOptions {
@@ -291,6 +303,20 @@ export class OrchestrationService {
   async dispatch(
     command: OrchestrationCommand,
   ): Promise<ProviderSession | ProviderTurnStartResult | undefined> {
+    const response = await this.dispatchWithReceipt(command);
+    return response.result as
+      | ProviderSession
+      | ProviderTurnStartResult
+      | undefined;
+  }
+
+  async dispatchWithReceipt(
+    command: OrchestrationCommand,
+  ): Promise<
+    OrchestrationCommandDispatchResult<
+      ProviderSession | ProviderTurnStartResult | undefined
+    >
+  > {
     this.initialize();
     const receipt: OrchestrationCommandReceipt = {
       commandId: crypto.randomUUID(),
@@ -324,7 +350,7 @@ export class OrchestrationService {
             this.trackSession(session);
             this.options.eventStore?.upsertSession(session);
             this.persistReceipt(receipt);
-            return session;
+            return { receipt, result: session };
           } catch (error) {
             chatStartGate.add(1, {
               agent_type: chatStartGateAgentType(adapter),
@@ -348,7 +374,7 @@ export class OrchestrationService {
             provider: adapter.provider,
           });
           this.persistReceipt(receipt);
-          return result;
+          return { receipt, result };
         }
         case 'interruptTurn': {
           const adapter = await resolveOrchestrationAdapterForThread({
@@ -359,7 +385,7 @@ export class OrchestrationService {
           });
           await adapter.interruptTurn(command.threadId, command.turnId);
           this.persistReceipt(receipt);
-          return;
+          return { receipt, result: undefined };
         }
         case 'respondToRequest': {
           const adapter = await resolveOrchestrationAdapterForThread({
@@ -374,7 +400,7 @@ export class OrchestrationService {
             command.decision,
           );
           this.persistReceipt(receipt);
-          return;
+          return { receipt, result: undefined };
         }
         case 'stopSession': {
           const adapter = await resolveOrchestrationAdapterForThread({
@@ -391,13 +417,25 @@ export class OrchestrationService {
             adapter.provider,
           );
           this.persistReceipt(receipt);
-          return;
+          return { receipt, result: undefined };
         }
       }
     } catch (error) {
-      this.persistReceipt({ ...receipt, status: 'failed' });
-      throw error;
+      const failedReceipt = { ...receipt, status: 'failed' as const };
+      this.persistReceipt(failedReceipt);
+      throw new OrchestrationCommandDispatchError(
+        error instanceof Error ? error.message : String(error),
+        failedReceipt,
+      );
     }
+  }
+
+  readCommandReceipt(commandId: string): OrchestrationCommandReceipt | null {
+    return this.options.eventStore?.readCommandReceipt(commandId) ?? null;
+  }
+
+  listCommandReceipts(threadId?: string): OrchestrationCommandReceipt[] {
+    return this.options.eventStore?.listCommandReceipts(threadId) ?? [];
   }
 
   streamEvents(): AsyncIterable<CanonicalRuntimeEvent> {

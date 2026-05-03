@@ -110,6 +110,14 @@ export const orchestrationQueries = {
     queryKey: ['orchestration-session', threadId],
     staleTime: 10 * 1000,
   }),
+  commandReceipts: (threadId?: string) => ({
+    queryKey: ['orchestration-command-receipts', threadId ?? 'all'],
+    staleTime: 10 * 1000,
+  }),
+  commandReceipt: (commandId: string) => ({
+    queryKey: ['orchestration-command-receipt', commandId],
+    staleTime: 10 * 1000,
+  }),
   terminalProcesses: () => ({
     queryKey: ['orchestration-terminal-processes'],
     staleTime: 10 * 1000,
