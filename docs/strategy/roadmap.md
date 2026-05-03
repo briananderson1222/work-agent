@@ -85,8 +85,6 @@ When a roadmap item is marked done, its verification lane should still be useful
 
 **Goal:** Anyone can clone the repo, run `./stallion start`, and have a working experience in under 5 minutes without AWS credentials. Core flows are reliable.
 
-**Execution plan:** [../plans/plan-phase1-hardening.md](../plans/plan-phase1-hardening.md)
-
 **Status: Complete**
 
 **Closeout proof:** Phase 1 was closed on 2026-05-01 after reusable gates passed for no-AWS hermetic startup, adapter registration/Ollama chat, doctor/onboarding/new-user transcript, cross-runtime chat and switching, entity-hierarchy proof, and `stallion-control` management action. Final integration gates passed: `npm run verify:static`, `npm run proof:phase1-no-aws-startup`, `npm run verify:e2e:full`, and `npm run veritas:shadow`.
@@ -146,7 +144,7 @@ Make the first-run experience intuitive.
 
 Polish the existing functionality.
 
-**Active initiative:** [Entity Hierarchy & Navigation Restructure](../plans/plan-entity-hierarchy.md)
+**Completed initiative evidence:** [phase1-g5b-entity-hierarchy-proof.md](phase1-g5b-entity-hierarchy-proof.md)
 
 - [x] Audit chat flow end-to-end for all 3 agent types (managed, connected, ACP)
 - [x] Fix any biome/tsc/test failures

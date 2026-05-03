@@ -22,10 +22,6 @@
 | [veritas/proof-family-promotion-workflow.md](veritas/proof-family-promotion-workflow.md) | Promotion/demotion rules for proof families | Before making candidate checks required |
 | [veritas/evidence-retention-policy.md](veritas/evidence-retention-policy.md) | What Veritas artifacts should be committed | Before adding generated evidence |
 
-## Related Plans
-
-- [../plans/plan-phase1-hardening.md](../plans/plan-phase1-hardening.md) — concrete execution sequence for Phase 1 hardening
-
 ## How These Docs Work
 
 These are **living documents**, not frozen specs. They evolve as the project evolves.

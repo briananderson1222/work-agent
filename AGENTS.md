@@ -23,9 +23,7 @@ These workflows are defined in `.claude/commands/` (Claude Code picks them up as
 
 ## Active Work
 
-The **Entity Hierarchy & Navigation Restructure** is the current initiative.
-See `docs/plans/plan-entity-hierarchy.md` for the full plan and
-`docs/design/entity-hierarchy.md` for design decisions.
+The current roadmap phase is Phase 3: Elevate `stallion-control`. Entity hierarchy work is closed as Phase 1/2 proof; keep `docs/design/entity-hierarchy.md` as the design contract for those boundaries.
 
 ### Entity hierarchy
 
