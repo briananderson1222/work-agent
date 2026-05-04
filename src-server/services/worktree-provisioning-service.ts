@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { ProviderKind } from '@stallion-ai/contracts/provider';
@@ -157,17 +157,43 @@ function assertContainedPath(
   }
 }
 
+function canonicalizePath(path: string): string {
+  let existingPath = resolve(path);
+  const missingSegments: string[] = [];
+
+  while (!existsSync(existingPath)) {
+    const parent = dirname(existingPath);
+    if (parent === existingPath) {
+      return resolve(path);
+    }
+    missingSegments.unshift(basename(existingPath));
+    existingPath = parent;
+  }
+
+  return resolve(realpathSync(existingPath), ...missingSegments);
+}
+
 function assertWorktreePathPolicy(input: {
   repoRoot: string;
   worktreeBaseDir: string;
   worktreePath: string;
 }): void {
-  const repoRoot = resolve(input.repoRoot);
-  const worktreeBaseDir = resolve(input.worktreeBaseDir);
-  const worktreePath = resolve(input.worktreePath);
+  const repoRoot = canonicalizePath(input.repoRoot);
+  const worktreeBaseDir = canonicalizePath(input.worktreeBaseDir);
+  const worktreePath = canonicalizePath(input.worktreePath);
+  const pathRelativeToRepo = relative(repoRoot, worktreePath);
 
   if (worktreeBaseDir === repoRoot || worktreePath === repoRoot) {
     throw new Error('Invalid worktree path: cannot use repository root');
+  }
+  if (
+    pathRelativeToRepo &&
+    !pathRelativeToRepo.startsWith('..') &&
+    !pathRelativeToRepo.includes(`..${sep}`)
+  ) {
+    throw new Error(
+      'Invalid worktree path: cannot provision inside repository root',
+    );
   }
 
   assertContainedPath(worktreeBaseDir, worktreePath, 'path');
