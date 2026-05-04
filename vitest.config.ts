@@ -3,12 +3,19 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@stallion-ai/contracts': path.resolve(
-        __dirname,
-        './packages/contracts/src/index.ts',
-      ),
-    },
+    alias: [
+      {
+        find: /^@stallion-ai\/contracts\/(.+)$/,
+        replacement: path.resolve(__dirname, './packages/contracts/src/$1.ts'),
+      },
+      {
+        find: '@stallion-ai/contracts',
+        replacement: path.resolve(
+          __dirname,
+          './packages/contracts/src/index.ts',
+        ),
+      },
+    ],
   },
   test: {
     environment: 'node',

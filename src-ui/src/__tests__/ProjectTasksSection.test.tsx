@@ -103,7 +103,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'New task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
 
     await waitFor(() =>
       expect(createTask).toHaveBeenCalledWith({

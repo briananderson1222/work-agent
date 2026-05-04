@@ -259,6 +259,7 @@ export {
   type TaskStatus,
   type TerminalProcessDetail,
   type TerminalProcessSummary,
+  transitionOrchestrationSessionState,
   unsubscribePushNotifications,
   updateACPConnection,
   updateAgent,

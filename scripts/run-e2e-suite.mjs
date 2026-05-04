@@ -15,6 +15,15 @@ const SUPPORTED_SUITES = [
   'android',
 ];
 
+const SUITE_PORTS = {
+  product: { server: 3242, ui: 5274 },
+  'smoke-live': { server: 3252, ui: 5284 },
+  extended: { server: 3262, ui: 5294 },
+  audit: { server: 3272, ui: 5304 },
+  screenshot: { server: 3282, ui: 5314 },
+  android: { server: 3292, ui: 5324 },
+};
+
 function parseSuite(argv) {
   const suiteArg = argv.find((arg) => arg.startsWith('--suite='));
   const suite = suiteArg?.split('=')[1] ?? 'product';
@@ -74,6 +83,22 @@ async function findFreePortBlock(size) {
   throw new Error(`Failed to allocate ${size} contiguous ports`);
 }
 
+async function findPreferredPortBlock(preferredStart, size) {
+  for (let offset = 0; offset < 100; offset += 1) {
+    const start = preferredStart + offset * 10;
+    const checks = await Promise.all(
+      Array.from({ length: size }, (_, index) =>
+        isPortAvailable(start + index),
+      ),
+    );
+    if (checks.every(Boolean)) {
+      return start;
+    }
+  }
+
+  return findFreePortBlock(size);
+}
+
 async function findFreePortOutside(blockStart, blockSize) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const port = await findFreePort();
@@ -83,6 +108,20 @@ async function findFreePortOutside(blockStart, blockSize) {
   }
 
   throw new Error('Failed to allocate a UI port outside the server port block');
+}
+
+async function findPreferredPortOutside(preferredPort, blockStart, blockSize) {
+  for (let offset = 0; offset < 100; offset += 1) {
+    const port = preferredPort + offset * 10;
+    if (
+      (port < blockStart || port >= blockStart + blockSize) &&
+      (await isPortAvailable(port))
+    ) {
+      return port;
+    }
+  }
+
+  return findFreePortOutside(blockStart, blockSize);
 }
 
 function run(command, args, options = {}) {
@@ -102,6 +141,35 @@ function run(command, args, options = {}) {
       reject(new Error(`${command} ${args.join(' ')} exited with ${code}`));
     });
   });
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForHttpOk(url, label) {
+  const deadline = Date.now() + 30_000;
+  let lastError;
+
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) {
+        return;
+      }
+      lastError = new Error(`${label} returned HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+
+    await sleep(250);
+  }
+
+  throw new Error(
+    `${label} did not become ready at ${url}: ${
+      lastError instanceof Error ? lastError.message : String(lastError)
+    }`,
+  );
 }
 
 async function main() {
@@ -126,8 +194,13 @@ async function main() {
   }
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const instance = `e2e-${suite}-${suffix}`;
-  const serverPort = await findFreePortBlock(3);
-  const uiPort = await findFreePortOutside(serverPort, 3);
+  const preferredPorts = SUITE_PORTS[suite];
+  const serverPort = await findPreferredPortBlock(preferredPorts.server, 3);
+  const uiPort = await findPreferredPortOutside(
+    preferredPorts.ui,
+    serverPort,
+    3,
+  );
 
   try {
     await run('./stallion', [
@@ -140,16 +213,25 @@ async function main() {
       `--ui-port=${uiPort}`,
     ]);
 
-    await run('npx', ['playwright', 'test', '--workers=1', ...specs], {
-      env: {
-        ...process.env,
-        PLAYWRIGHT_BROWSERS_PATH: '0',
-        PW_BASE_URL: `http://localhost:${uiPort}`,
-        PW_API_BASE_URL: `http://localhost:${serverPort}`,
-        STALLION_PORT: String(serverPort),
-        STALLION_E2E_SYSTEM_STATUS_READY: '1',
+    await Promise.all([
+      waitForHttpOk(`http://localhost:${serverPort}/api/system/status`, 'API'),
+      waitForHttpOk(`http://localhost:${uiPort}/`, 'UI'),
+    ]);
+
+    await run(
+      'npx',
+      ['playwright', 'test', '--workers=1', '--reporter=line', ...specs],
+      {
+        env: {
+          ...process.env,
+          PLAYWRIGHT_BROWSERS_PATH: '0',
+          PW_BASE_URL: `http://localhost:${uiPort}`,
+          PW_API_BASE_URL: `http://localhost:${serverPort}`,
+          STALLION_PORT: String(serverPort),
+          STALLION_E2E_SYSTEM_STATUS_READY: '1',
+        },
       },
-    });
+    );
   } finally {
     await run('./stallion', ['stop', `--instance=${instance}`]).catch(
       (error) => {

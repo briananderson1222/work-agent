@@ -114,7 +114,7 @@ export function ProjectTasksSection({
           type="submit"
           disabled={!title.trim() || createTaskMutation.isPending}
         >
-          Add
+          Add task
         </button>
       </form>
 
