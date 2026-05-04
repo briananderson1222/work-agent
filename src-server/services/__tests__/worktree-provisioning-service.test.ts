@@ -95,7 +95,11 @@ describe('WorktreeProvisioningService', () => {
   test('uses an injectable git command runner for provision commands', async () => {
     const repoPath = mkdtempSync(join(tmpdir(), 'stallion-worktree-runner-'));
     tmpRoots.push(repoPath);
-    const worktreeBaseDir = join(repoPath, '..', `${basename(repoPath)}-runner`);
+    const worktreeBaseDir = join(
+      repoPath,
+      '..',
+      `${basename(repoPath)}-runner`,
+    );
     const calls: Array<{ args: string[]; allowCodes?: number[] }> = [];
     const runner: GitCommandRunner = {
       async run(args, options) {
@@ -263,6 +267,23 @@ describe('WorktreeProvisioningService', () => {
         },
       }),
     ).rejects.toThrow(/repository root/);
+  });
+
+  test('blocks provisioning inside the shared repository checkout', async () => {
+    const repoPath = createRepo();
+    const service = new WorktreeProvisioningService();
+
+    await expect(
+      service.provision({
+        repoPath,
+        threadId: 'inside-repo-session',
+        providerKind: 'codex',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir: join(repoPath, '.worktrees') },
+        },
+      }),
+    ).rejects.toThrow(/inside repository root/);
   });
 
   test('blocks provisioning when the branch already exists', async () => {

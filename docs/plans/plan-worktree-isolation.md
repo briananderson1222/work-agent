@@ -81,6 +81,10 @@ Concurrent agent edits in a shared workspace increase conflict risk and reduce c
 3. Integration: failure-mode tests (dirty repo, branch exists, cleanup error).
 4. E2E: two concurrent isolated sessions modify overlapping paths safely.
 
+### Lane D Handoff
+
+Replacement Lane D delivers the contracts, provisioning service, telemetry instruments, and focused temp-repo tests only. Session orchestration wiring, UI badges/detail views, and hosted PR integration remain follow-on work; hosted PR integration is still explicitly out of scope for this plan.
+
 ## Rollout
 
 1. Opt in behind config flag for managed agents.
