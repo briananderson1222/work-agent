@@ -1,14 +1,22 @@
-import { execFile as execFileCb } from 'node:child_process';
+/**
+ * Plugin install/uninstall engine and lifecycle service. Extracted from
+ * routes/plugin-install-shared.ts (and the business logic of the install and
+ * lifecycle routes) so the pipeline is unit-testable without HTTP. The
+ * registry-alias file format (`registry-installs.json`) is shared with the
+ * CLI and UI state and must not change.
+ */
+
 import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { promisify } from 'node:util';
 import type { RegistryItem } from '@stallion-ai/contracts/catalog';
 import type { PluginManifest } from '@stallion-ai/contracts/plugin';
 import { copyPluginIntegrations } from '@stallion-ai/shared/parsers';
@@ -17,30 +25,63 @@ import {
   getAgentRegistryProvider,
   getIntegrationRegistryProvider,
 } from '../providers/registry.js';
-import { ContextSafetyError } from '../services/context-safety.js';
-import { readPluginManifestFile } from '../services/plugin-manifest-loader.js';
-import { revokeAllGrants } from '../services/plugin-permissions.js';
-import { scanPromptDirDetailed } from '../services/prompt-scanner.js';
-import { pluginInstalls, pluginUninstalls } from '../telemetry/metrics.js';
+import {
+  pluginHealthEvaluations,
+  pluginInstalls,
+  pluginUninstalls,
+  pluginUpdates,
+} from '../telemetry/metrics.js';
+import { errorMessage } from '../utils/error-message.js';
 import type { Logger } from '../utils/logger.js';
 import { isPathInside } from '../utils/path-containment.js';
+import { ContextSafetyError } from './context-safety.js';
+import {
+  defaultExec,
+  defaultGitClient,
+  type ExecFn,
+  type GitClient,
+} from './git-client.js';
+import { getPluginHealth, type PluginHealth } from './plugin-health.js';
 import { loadPluginProviders } from './plugin-loader.js';
-import { fetchPluginSource, installPluginDependency } from './plugin-source.js';
-import { errorMessage } from './schemas.js';
-
-const execFile = promisify(execFileCb);
+import {
+  readPluginManifestFile,
+  readPluginManifestFileSync,
+} from './plugin-manifest-loader.js';
+import {
+  checkSdkCompatibility,
+  HOST_SDK_VERSION,
+} from './plugin-manifest-schema.js';
+import {
+  getPermissionTier,
+  getPluginGrants,
+  revokeAllGrants,
+} from './plugin-permissions.js';
+import {
+  type PluginConflict,
+  type PluginGitInfo,
+  PluginSourceService,
+  type ResolvedPluginDependency,
+} from './plugin-source.js';
+import {
+  type BlockedPromptFile,
+  scanPromptDirDetailed,
+} from './prompt-scanner.js';
 
 export interface PluginLifecycleEventBus {
   emit: (event: string, data?: Record<string, unknown>) => void;
 }
 
-export interface PluginInstallSharedDeps {
+export interface PluginInstallServiceDeps {
   agentsDir: string;
   eventBus?: PluginLifecycleEventBus;
   logger: Logger;
   pluginsDir: string;
   projectHomeDir: string;
   buildPlugin: (pluginDir: string, name: string) => Promise<void>;
+  /** Injectable git seam; defaults to the real git CLI. */
+  git?: GitClient;
+  /** Injectable exec seam (which/where lookups); defaults to the real exec. */
+  exec?: ExecFn;
 }
 
 export interface InstalledPluginResult {
@@ -271,10 +312,20 @@ async function readManifestForRemoval(
   }
 }
 
+function createSourceService(
+  deps: PluginInstallServiceDeps,
+): PluginSourceService {
+  return new PluginSourceService({
+    pluginsDir: deps.pluginsDir,
+    logger: deps.logger,
+    git: deps.git,
+  });
+}
+
 export async function installPluginFromSource(
   source: string,
   skip: string[] | undefined,
-  deps: PluginInstallSharedDeps,
+  deps: PluginInstallServiceDeps,
   options?: { registryId?: string },
 ): Promise<InstalledPluginResult> {
   const {
@@ -285,9 +336,11 @@ export async function installPluginFromSource(
     pluginsDir,
     projectHomeDir,
   } = deps;
+  const exec = deps.exec ?? defaultExec;
+  const sourceService = createSourceService(deps);
   const skipSet = new Set<string>(skip || []);
 
-  const result = await fetchPluginSource(source, pluginsDir, logger);
+  const result = await sourceService.fetch(source);
   if ('error' in result) {
     throw new Error(result.error);
   }
@@ -308,12 +361,10 @@ export async function installPluginFromSource(
 
     const dependencyResults: InstalledPluginResult['dependencies'] = [];
     for (const dependency of manifest.dependencies || []) {
-      const dependencyResult = await installPluginDependency(
+      const dependencyResult = await sourceService.installDependency(
         dependency,
-        pluginsDir,
         getAgentRegistryProvider,
         buildPlugin,
-        logger,
       );
       dependencyResults.push({
         id: dependency.id,
@@ -360,7 +411,7 @@ export async function installPluginFromSource(
         });
       }
       if (scanned.prompts.length > 0) {
-        const { PromptService } = await import('../services/prompt-service.js');
+        const { PromptService } = await import('./prompt-service.js');
         new PromptService().registerPluginPrompts(scanned.prompts);
         logger.info(
           `Registered ${scanned.prompts.length} prompts from ${pluginName}`,
@@ -391,11 +442,9 @@ export async function installPluginFromSource(
         if (!definition.command) continue;
 
         try {
-          await execFile(
-            process.platform === 'win32' ? 'where' : 'which',
-            [definition.command],
-            { windowsHide: true },
-          );
+          await exec(process.platform === 'win32' ? 'where' : 'which', [
+            definition.command,
+          ]);
           continue;
         } catch (error) {
           logger.debug('Command not found, will attempt auto-install', {
@@ -471,7 +520,7 @@ export async function installPluginFromSource(
     }
 
     const { autoGranted, pendingConsent } = (
-      await import('../services/plugin-permissions.js')
+      await import('./plugin-permissions.js')
     ).processInstallPermissions(
       projectHomeDir,
       pluginName,
@@ -514,7 +563,7 @@ export async function installPluginFromSource(
 
 export async function uninstallInstalledPlugin(
   name: string,
-  deps: PluginInstallSharedDeps,
+  deps: PluginInstallServiceDeps,
 ): Promise<{ success: true }> {
   const { agentsDir, eventBus, logger, pluginsDir, projectHomeDir } = deps;
   const installedPluginName =
@@ -607,4 +656,453 @@ export async function readRegistryPluginAvailability() {
     ...item,
     installed: installedIds.has(String(item.id)),
   }));
+}
+
+export interface PluginPreviewComponent {
+  type: string;
+  id: string;
+  detail?: string;
+  conflict?: PluginConflict;
+}
+
+export type PluginPreviewResult =
+  | {
+      valid: false;
+      error: string;
+      /** Present when prompt files were blocked by the context-safety scan. */
+      blockedFindings?: BlockedPromptFile[];
+    }
+  | {
+      valid: true;
+      manifest: PluginManifest;
+      components: PluginPreviewComponent[];
+      conflicts: PluginConflict[];
+      dependencies: ResolvedPluginDependency[];
+      git: PluginGitInfo | undefined;
+    };
+
+export interface InstalledPluginListEntry {
+  name: string;
+  displayName?: string;
+  version: string;
+  description?: string;
+  hasBundle: boolean;
+  hasSettings: boolean;
+  layout?: PluginManifest['layout'];
+  agents?: PluginManifest['agents'];
+  providers?: PluginManifest['providers'];
+  links?: PluginManifest['links'];
+  git?: PluginGitInfo;
+  permissions: {
+    declared: string[];
+    granted: string[];
+    missing: Array<{ permission: string; tier: string }>;
+  };
+  health: PluginHealth;
+}
+
+export interface PluginUpdateAvailability {
+  name: string;
+  currentVersion: string;
+  latestVersion: string;
+  source: string;
+}
+
+export type PluginUpdateResult =
+  | { status: 'not-found' }
+  | { status: 'registry-failed'; error: string }
+  | { status: 'updated'; plugin: { name?: string; version?: string } };
+
+/**
+ * Entry point for plugin lifecycle operations. Routes validate input, call
+ * this service, and map results to HTTP responses.
+ */
+export class PluginInstallService {
+  private readonly deps: PluginInstallServiceDeps;
+  private readonly source: PluginSourceService;
+  private readonly git: GitClient;
+
+  constructor(deps: PluginInstallServiceDeps) {
+    this.deps = deps;
+    this.git = deps.git ?? defaultGitClient;
+    this.source = new PluginSourceService({
+      pluginsDir: deps.pluginsDir,
+      logger: deps.logger,
+      git: this.git,
+    });
+  }
+
+  install(
+    source: string,
+    skip: string[] | undefined,
+    options?: { registryId?: string },
+  ): Promise<InstalledPluginResult> {
+    return installPluginFromSource(source, skip, this.deps, options);
+  }
+
+  uninstall(name: string): Promise<{ success: true }> {
+    return uninstallInstalledPlugin(name, this.deps);
+  }
+
+  /** Whether a plugin directory with this exact name exists. */
+  isInstalledDir(name: string): boolean {
+    return existsSync(join(this.deps.pluginsDir, name));
+  }
+
+  async preview(source: string): Promise<PluginPreviewResult> {
+    const { agentsDir, projectHomeDir } = this.deps;
+    const result = await this.source.fetch(source);
+    if ('error' in result) {
+      return { valid: false, error: result.error };
+    }
+
+    const { tempDir } = result;
+    try {
+      const manifest = await readPluginManifestFile(
+        join(tempDir, 'plugin.json'),
+      );
+      const promptScan =
+        manifest.prompts?.source != null
+          ? scanPromptDirDetailed(
+              join(tempDir, manifest.prompts.source),
+              manifest.name,
+            )
+          : null;
+      if (promptScan && promptScan.blockedFiles.length > 0) {
+        return {
+          valid: false,
+          error: `Blocked potentially unsafe context in prompt files for plugin '${manifest.name}'.`,
+          blockedFindings: promptScan.blockedFiles,
+        };
+      }
+      const conflicts = this.source.detectConflicts(manifest, agentsDir);
+      const components: PluginPreviewComponent[] = [];
+
+      for (const agent of manifest.agents || []) {
+        const slug = `${manifest.name}:${agent.slug}`;
+        const conflict = conflicts.find(
+          (entry) => entry.type === 'agent' && entry.id === slug,
+        );
+        components.push({
+          type: 'agent',
+          id: slug,
+          detail: agent.source,
+          conflict,
+        });
+      }
+
+      if (manifest.layout) {
+        const conflict = conflicts.find(
+          (entry) =>
+            entry.type === 'layout' && entry.id === manifest.layout?.slug,
+        );
+        components.push({
+          type: 'layout',
+          id: manifest.layout.slug,
+          detail: manifest.layout.source,
+          conflict,
+        });
+      }
+
+      for (const provider of manifest.providers || []) {
+        components.push({
+          type: 'provider',
+          id: provider.type,
+          detail: provider.module,
+        });
+      }
+
+      for (const toolId of manifest.integrations?.required || []) {
+        const installed = existsSync(
+          join(projectHomeDir, 'integrations', toolId, 'integration.json'),
+        );
+        components.push({
+          type: 'tool',
+          id: toolId,
+          detail: installed ? 'already installed' : 'will install',
+        });
+      }
+
+      const dependencies = await this.source.resolveDependencies(
+        manifest,
+        getAgentRegistryProvider,
+      );
+      const git = await this.source.gitInfo(tempDir);
+
+      return {
+        valid: true,
+        manifest,
+        components,
+        conflicts,
+        dependencies,
+        git,
+      };
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  }
+
+  async listInstalled(): Promise<InstalledPluginListEntry[]> {
+    const { logger, pluginsDir, projectHomeDir } = this.deps;
+    if (!existsSync(pluginsDir)) return [];
+
+    const entries = await readdir(pluginsDir, { withFileTypes: true });
+    const plugins: InstalledPluginListEntry[] = [];
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const manifestPath = join(pluginsDir, entry.name, 'plugin.json');
+      if (!existsSync(manifestPath)) continue;
+
+      try {
+        // Read-only listing: keep incompatible plugins visible so their
+        // health can explain why they are not loading.
+        const manifest = await readPluginManifestFile(manifestPath, {
+          enforceSdkCompatibility: false,
+        });
+        const bundlePath = join(pluginsDir, entry.name, 'dist', 'bundle.js');
+        const pluginDir = join(pluginsDir, entry.name);
+        const git = await this.source.gitInfo(pluginDir);
+        const declared = manifest.permissions || [];
+        const granted = getPluginGrants(projectHomeDir, manifest.name);
+        const missing = declared
+          .filter((permission: string) => !granted.includes(permission))
+          .map((permission: string) => ({
+            permission,
+            tier: getPermissionTier(permission),
+          }));
+        const compatibility = checkSdkCompatibility(manifest.sdkVersion);
+        const health = getPluginHealth(manifest.name, {
+          incompatibleReason: compatibility.compatible
+            ? undefined
+            : `Plugin '${manifest.name}' ${compatibility.reason}. Upgrade Stallion or install a plugin version built for SDK ${HOST_SDK_VERSION}.`,
+        });
+        pluginHealthEvaluations.add(1, {
+          plugin: manifest.name,
+          status: health.status,
+        });
+
+        plugins.push({
+          name: manifest.name,
+          displayName: manifest.displayName,
+          version: manifest.version,
+          description: manifest.description,
+          hasBundle: existsSync(bundlePath),
+          hasSettings:
+            Array.isArray(manifest.settings) && manifest.settings.length > 0,
+          layout: manifest.layout,
+          agents: manifest.agents,
+          providers: manifest.providers,
+          links: manifest.links,
+          git,
+          permissions: { declared, granted, missing },
+          health,
+        });
+      } catch (error: unknown) {
+        logger.error('Failed to read plugin manifest', {
+          plugin: entry.name,
+          error: errorMessage(error),
+        });
+        // Surface the broken install instead of hiding it from the listing.
+        const health: PluginHealth = {
+          status: 'error',
+          errors: [{ stage: 'manifest', message: errorMessage(error) }],
+        };
+        pluginHealthEvaluations.add(1, {
+          plugin: entry.name,
+          status: health.status,
+        });
+        plugins.push({
+          name: entry.name,
+          displayName: entry.name,
+          version: 'unknown',
+          description: undefined,
+          hasBundle: false,
+          hasSettings: false,
+          layout: undefined,
+          agents: undefined,
+          providers: undefined,
+          links: undefined,
+          git: undefined,
+          permissions: { declared: [], granted: [], missing: [] },
+          health,
+        });
+      }
+    }
+
+    return plugins;
+  }
+
+  async checkForUpdates(): Promise<PluginUpdateAvailability[]> {
+    const { logger, pluginsDir } = this.deps;
+    const updates: PluginUpdateAvailability[] = [];
+
+    try {
+      if (existsSync(pluginsDir)) {
+        const entries = readdirSync(pluginsDir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (!entry.isDirectory()) continue;
+          const dir = join(pluginsDir, entry.name);
+          const gitDir = join(dir, '.git');
+          const manifestPath = join(dir, 'plugin.json');
+          if (!existsSync(gitDir) || !existsSync(manifestPath)) continue;
+
+          try {
+            await this.git.run(['fetch', '--quiet'], {
+              cwd: dir,
+              timeout: 10000,
+            });
+            const behind = await this.git.run(
+              ['rev-list', '--count', 'HEAD..@{u}'],
+              { cwd: dir },
+            );
+            if (parseInt(behind.trim(), 10) > 0) {
+              // Read-only: an incompatible plugin should still surface its
+              // available update (the update may restore compatibility).
+              const manifest = readPluginManifestFileSync(manifestPath, {
+                enforceSdkCompatibility: false,
+              });
+              const commitsBehind = behind.trim();
+              updates.push({
+                name: entry.name,
+                currentVersion: manifest.version || 'unknown',
+                latestVersion: `${commitsBehind} commit${commitsBehind === '1' ? '' : 's'} behind`,
+                source: 'git',
+              });
+            }
+          } catch (error) {
+            logger.debug('Failed to check git updates for plugin', {
+              plugin: entry.name,
+              error,
+            });
+          }
+        }
+      }
+
+      try {
+        const registryProvider = getAgentRegistryProvider();
+        const [available, installed] = await Promise.all([
+          registryProvider.listAvailable(),
+          registryProvider.listInstalled(),
+        ]);
+        for (const installedPlugin of installed) {
+          if (updates.some((update) => update.name === installedPlugin.id)) {
+            continue;
+          }
+          const availablePlugin = available.find(
+            (plugin) => plugin.id === installedPlugin.id,
+          );
+          if (
+            availablePlugin?.version &&
+            availablePlugin.version !== installedPlugin.version
+          ) {
+            updates.push({
+              name: installedPlugin.id,
+              currentVersion: installedPlugin.version || 'unknown',
+              latestVersion: availablePlugin.version,
+              source: 'registry',
+            });
+          }
+        }
+      } catch (error) {
+        logger.debug('Failed to check registry for plugin updates', { error });
+      }
+
+      return updates;
+    } catch (error: unknown) {
+      logger.error('Failed to check for updates', {
+        error: errorMessage(error),
+      });
+      return [];
+    }
+  }
+
+  async update(name: string): Promise<PluginUpdateResult> {
+    const { buildPlugin, eventBus, logger, pluginsDir, projectHomeDir } =
+      this.deps;
+    const pluginDir = join(pluginsDir, name);
+
+    if (!existsSync(pluginDir)) {
+      return { status: 'not-found' };
+    }
+
+    const gitDir = join(pluginDir, '.git');
+    if (existsSync(gitDir)) {
+      await this.git.run(['pull', '--ff-only'], {
+        cwd: pluginDir,
+        timeout: 30000,
+      });
+    } else {
+      const registryProvider = getAgentRegistryProvider();
+      const result = await registryProvider.install(name);
+      if (!result.success) {
+        return { status: 'registry-failed', error: result.message };
+      }
+    }
+
+    const manifestPath = join(pluginDir, 'plugin.json');
+    const manifest = await readPluginManifestFile(manifestPath);
+
+    await buildPlugin(pluginDir, name);
+    copyPluginIntegrations(pluginDir, join(projectHomeDir, 'integrations'));
+
+    if (manifest.providers?.length) {
+      await loadPluginProviders(
+        pluginsDir,
+        manifest.name || name,
+        manifest,
+        logger,
+      );
+    }
+
+    eventBus?.emit('plugins:updated', { name, version: manifest.version });
+    pluginUpdates.add(1, { plugin: name });
+
+    return {
+      status: 'updated',
+      plugin: { name: manifest.name, version: manifest.version },
+    };
+  }
+
+  async reloadProviders(): Promise<{ loaded: number }> {
+    const { logger, pluginsDir, projectHomeDir } = this.deps;
+    if (!existsSync(pluginsDir)) {
+      return { loaded: 0 };
+    }
+
+    const { clearPluginProviders } = await import('../providers/registry.js');
+    const { resolvePluginProviders } = await import('../providers/resolver.js');
+    const { ConfigLoader } = await import('../domain/config-loader.js');
+
+    const configLoader = new ConfigLoader({ projectHomeDir });
+    const overrides = await configLoader.loadPluginOverrides();
+
+    clearPluginProviders();
+    const { resolved, conflicts } = resolvePluginProviders(
+      pluginsDir,
+      overrides,
+    );
+
+    for (const conflict of conflicts) {
+      logger.warn('Provider conflict on reload', {
+        type: conflict.type,
+        candidates: conflict.candidates,
+      });
+    }
+
+    let loaded = 0;
+    for (const entry of resolved) {
+      loaded += await loadPluginProviders(
+        pluginsDir,
+        entry.pluginName,
+        {
+          providers: [{ type: entry.type, module: entry.module }],
+          displayName: entry.pluginName,
+        } as PluginManifest,
+        logger,
+      );
+    }
+
+    return { loaded };
+  }
 }

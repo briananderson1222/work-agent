@@ -11,16 +11,16 @@ import {
   getIntegrationRegistryProvider,
   getSkillRegistryProviders,
 } from '../providers/registry.js';
-import type { SkillService } from '../services/skill-service.js';
-import { registryOps } from '../telemetry/metrics.js';
-import type { Logger } from '../utils/logger.js';
 import {
   installPluginFromSource,
   type PluginLifecycleEventBus,
   readRegistryPluginAvailability,
   resolvePluginRegistrySource,
   uninstallInstalledPlugin,
-} from './plugin-install-shared.js';
+} from '../services/plugin-install-service.js';
+import type { SkillService } from '../services/skill-service.js';
+import { registryOps } from '../telemetry/metrics.js';
+import type { Logger } from '../utils/logger.js';
 import {
   getBody,
   param,

@@ -174,9 +174,7 @@ export async function loadPluginProviderEntry(options: {
   }
 }
 
-function isProviderAdapterShape(
-  value: unknown,
-): value is ProviderAdapterShape {
+function isProviderAdapterShape(value: unknown): value is ProviderAdapterShape {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<ProviderAdapterShape>;
   const metadata = candidate.metadata as

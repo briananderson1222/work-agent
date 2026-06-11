@@ -108,10 +108,8 @@ const allowedSharedImportFiles = new Map([
   ['packages/cli/src/dev/http.ts', ['@stallion-ai/shared/mcp']],
   ['packages/cli/src/dev/mcp.ts', ['@stallion-ai/shared/mcp', '@stallion-ai/shared/parsers']],
   ['src-server/routes/plugin-bundles.ts', ['@stallion-ai/shared/build']],
-  ['src-server/routes/plugin-install-routes.ts', ['@stallion-ai/shared/parsers']],
-  ['src-server/routes/plugin-install-shared.ts', ['@stallion-ai/shared/parsers']],
-  ['src-server/routes/plugin-lifecycle-routes.ts', ['@stallion-ai/shared/parsers']],
-  ['src-server/routes/system-update-routes.ts', ['@stallion-ai/shared/git']],
+  ['src-server/services/plugin-install-service.ts', ['@stallion-ai/shared/parsers']],
+  ['src-server/services/system-update-service.ts', ['@stallion-ai/shared/git']],
   ['src-server/monitoring/schema.ts', ['@stallion-ai/shared/monitoring-keys']],
   ['src-server/services/mcp-service.ts', ['@stallion-ai/shared/mcp']],
   ['src-ui/src/components/monitoring/EventEntry.tsx', ['@stallion-ai/shared/monitoring-keys']],
@@ -523,7 +521,6 @@ if (!integrationsView.includes('useIntegrationsQuery')) {
   errors.push('IntegrationsView must use shared SDK integration hooks.');
 }
 for (const requiredImport of [
-  './integrations/RegistryModal',
   './integrations/IntegrationEditorPanel',
   './integrations/DeleteIntegrationModal',
   './integrations/utils',
@@ -531,6 +528,9 @@ for (const requiredImport of [
   if (!integrationsView.includes(requiredImport)) {
     errors.push(`IntegrationsView must delegate extracted UI to ${requiredImport}.`);
   }
+}
+if (integrationsView.includes('./integrations/RegistryModal')) {
+  errors.push('IntegrationsView must not resurrect the retired RegistryModal; Registry is the single install surface.');
 }
 for (const retiredInlineIntegrationsSnippet of [
   'function RegistryModal({',
@@ -1022,8 +1022,8 @@ for (const [relativePath, requiredImport] of [
   ['../src-server/routes/enriched-agents.ts', '@stallion-ai/contracts/agent'],
   ['../src-server/routes/conversations.ts', '@stallion-ai/contracts/config'],
   ['../src-server/routes/invoke.ts', '@stallion-ai/contracts/agent'],
-  ['../src-server/routes/plugin-loader.ts', '../providers/plugin-provider-loading.js'],
-  ['../src-server/routes/plugin-source.ts', '../providers/provider-interfaces.js'],
+  ['../src-server/services/plugin-loader.ts', '../providers/plugin-provider-loading.js'],
+  ['../src-server/services/plugin-source.ts', '../providers/provider-interfaces.js'],
   ['../src-server/domain/file-storage-adapter.ts', '@stallion-ai/contracts/layout'],
   ['../src-server/domain/storage-adapter.ts', '@stallion-ai/contracts/layout'],
   ['../src-server/providers/bedrock.ts', '@stallion-ai/contracts/config'],
@@ -2942,11 +2942,25 @@ for (const requiredHelper of [
   "app.post('/verify-bedrock', async (c) => {",
   "app.get('/core-update', async (c) => {",
   "app.post('/core-update', async (c) => {",
-  'resolveGitInfo(',
-  "spawn('node', ['dist-server/index.js']",
+  'new SystemUpdateService(',
 ]) {
   if (!systemUpdateRoutes.includes(requiredHelper)) {
     errors.push(`src-server/routes/system-update-routes.ts must include ${requiredHelper}.`);
+  }
+}
+
+const systemUpdateService = readFileSync(
+  new URL('../src-server/services/system-update-service.ts', import.meta.url),
+  'utf8',
+);
+for (const requiredHelper of [
+  'export class SystemUpdateService',
+  'getSelfUpdateConflictError(',
+  'resolveGitInfo(',
+  "spawn('node', ['dist-server/index.js']",
+]) {
+  if (!systemUpdateService.includes(requiredHelper)) {
+    errors.push(`src-server/services/system-update-service.ts must include ${requiredHelper}.`);
   }
 }
 
@@ -5046,20 +5060,20 @@ for (const requiredHelper of [
 }
 
 const pluginManagementView = readFileSync(
-  new URL('../src-ui/src/views/PluginManagementView.tsx', import.meta.url),
+  new URL('../src-ui/src/views/plugin-management/InstalledPluginsPanel.tsx', import.meta.url),
   'utf8',
 );
 if (pluginManagementView.includes('fetch(')) {
-  errors.push('PluginManagementView must not issue raw fetch() calls.');
+  errors.push('InstalledPluginsPanel must not issue raw fetch() calls.');
 }
 for (const requiredImport of [
-  './plugin-management/PluginDetailPanel',
-  './plugin-management/PluginEmptyState',
-  './plugin-management/PluginModalStack',
-  './plugin-management/usePluginManagementViewModel',
+  './PluginDetailPanel',
+  './PluginEmptyState',
+  './PluginModalStack',
+  './usePluginManagementViewModel',
 ]) {
   if (!pluginManagementView.includes(requiredImport)) {
-    errors.push(`PluginManagementView must delegate extracted UI to ${requiredImport}.`);
+    errors.push(`InstalledPluginsPanel must delegate extracted UI to ${requiredImport}.`);
   }
 }
 for (const retiredInlinePluginSnippet of [
@@ -5071,7 +5085,7 @@ for (const retiredInlinePluginSnippet of [
 ]) {
   if (pluginManagementView.includes(retiredInlinePluginSnippet)) {
     errors.push(
-      `PluginManagementView must not inline extracted plugin-management UI ${retiredInlinePluginSnippet}.`,
+      `InstalledPluginsPanel must not inline extracted plugin-management UI ${retiredInlinePluginSnippet}.`,
     );
   }
 }
@@ -5082,7 +5096,7 @@ for (const requiredHook of [
   'PluginModalStack',
 ]) {
   if (!pluginManagementView.includes(requiredHook)) {
-    errors.push(`PluginManagementView must use shared SDK helper ${requiredHook}.`);
+    errors.push(`InstalledPluginsPanel must use shared SDK helper ${requiredHook}.`);
   }
 }
 for (const retiredInlinePluginLogic of [
@@ -5100,7 +5114,7 @@ for (const retiredInlinePluginLogic of [
 ]) {
   if (pluginManagementView.includes(retiredInlinePluginLogic)) {
     errors.push(
-      `PluginManagementView must not inline extracted plugin-management logic ${retiredInlinePluginLogic}.`,
+      `InstalledPluginsPanel must not inline extracted plugin-management logic ${retiredInlinePluginLogic}.`,
     );
   }
 }
@@ -5188,16 +5202,16 @@ if (!folderPickerModal.includes('useFileSystemBrowseQuery')) {
   errors.push('FolderPickerModal must use useFileSystemBrowseQuery.');
 }
 
-const pluginRegistryModal = readFileSync(
-  new URL('../src-ui/src/views/plugin-management/PluginRegistryModal.tsx', import.meta.url),
+const registryViewSource = readFileSync(
+  new URL('../src-ui/src/views/RegistryView.tsx', import.meta.url),
   'utf8',
 );
 for (const requiredHook of [
-  'useRegistryPluginsQuery',
+  'useRegistryItemsQuery',
   'usePluginRegistryInstallMutation',
 ]) {
-  if (!pluginRegistryModal.includes(requiredHook)) {
-    errors.push(`PluginRegistryModal must use shared SDK helper ${requiredHook}.`);
+  if (!registryViewSource.includes(requiredHook)) {
+    errors.push(`RegistryView must use shared SDK helper ${requiredHook}.`);
   }
 }
 
@@ -5406,12 +5420,26 @@ const pluginConfigRoutes = readFileSync(
 );
 for (const requiredHelper of [
   'export function registerPluginConfigRoutes',
-  'pluginSettingsUpdates.add',
+  'new PluginConfigService(',
   "app.get('/:name/changelog'",
   "app.put('/:name/overrides'",
 ]) {
   if (!pluginConfigRoutes.includes(requiredHelper)) {
     errors.push(`plugin-config-routes.ts must include ${requiredHelper}.`);
+  }
+}
+
+const pluginConfigService = readFileSync(
+  new URL('../src-server/services/plugin-config-service.ts', import.meta.url),
+  'utf8',
+);
+for (const requiredHelper of [
+  'export class PluginConfigService',
+  'pluginSettingsUpdates.add',
+  'enforceSdkCompatibility: false',
+]) {
+  if (!pluginConfigService.includes(requiredHelper)) {
+    errors.push(`src-server/services/plugin-config-service.ts must include ${requiredHelper}.`);
   }
 }
 
@@ -5440,12 +5468,29 @@ for (const requiredHelper of [
   "app.get('/',",
   "app.post('/preview'",
   "app.post('/install'",
-  "./plugin-install-shared.js",
-  "./plugin-source.js",
+  "../services/plugin-install-service.js",
   "./plugin-bundles.js",
 ]) {
   if (!pluginInstallRoutes.includes(requiredHelper)) {
     errors.push(`plugin-install-routes.ts must include ${requiredHelper}.`);
+  }
+}
+
+const pluginInstallServiceSource = readFileSync(
+  new URL('../src-server/services/plugin-install-service.ts', import.meta.url),
+  'utf8',
+);
+for (const requiredHelper of [
+  'export class PluginInstallService',
+  'export async function installPluginFromSource',
+  'export async function uninstallInstalledPlugin',
+  'isPathInside',
+  'scanPromptDirDetailed',
+  'pluginInstalls.add',
+  'pluginUninstalls.add',
+]) {
+  if (!pluginInstallServiceSource.includes(requiredHelper)) {
+    errors.push(`src-server/services/plugin-install-service.ts must include ${requiredHelper}.`);
   }
 }
 

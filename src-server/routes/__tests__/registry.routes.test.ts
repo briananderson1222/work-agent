@@ -38,7 +38,7 @@ vi.mock('../../providers/registry.js', () => {
   };
 });
 
-vi.mock('../plugin-install-shared.js', () => ({
+vi.mock('../../services/plugin-install-service.js', () => ({
   installPluginFromSource: vi.fn().mockResolvedValue({
     success: true,
     plugin: {
@@ -78,7 +78,7 @@ const {
   readRegistryPluginAvailability,
   resolvePluginRegistrySource,
   uninstallInstalledPlugin,
-} = await import('../plugin-install-shared.js');
+} = await import('../../services/plugin-install-service.js');
 
 function setup() {
   const configLoader = {
