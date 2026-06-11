@@ -159,7 +159,7 @@ export function LayoutRenderer({
             loading={loading}
           />
         )}
-        {layout?.tabs
+        {layout?.tabs?.length
           ? // Only mount the active tab to avoid duplicate data fetching
             layout.tabs.map((tab) => {
               const isActive = tab.id === activeTabId;
