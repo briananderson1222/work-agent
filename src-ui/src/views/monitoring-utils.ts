@@ -1,4 +1,4 @@
-import { K, OP, SPAN } from '@shared/monitoring-keys';
+import { K, OP, SPAN } from '@stallion-ai/shared/monitoring-keys';
 import type { MonitoringEvent } from '../contexts/MonitoringContext';
 
 /** Relative time presets — single source of truth for the 4x duplicated ms calc */

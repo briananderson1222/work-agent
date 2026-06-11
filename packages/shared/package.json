@@ -12,6 +12,7 @@
     "./git": "./src/git.ts",
     "./guidance-assets": "./src/guidance-assets.ts",
     "./mcp": "./src/mcp.ts",
+    "./monitoring-keys": "./src/monitoring-keys.ts",
     "./parsers": "./src/parsers.ts",
     "./portability": "./src/portability.ts",
     "./runtime-events": "./src/runtime-events.ts"

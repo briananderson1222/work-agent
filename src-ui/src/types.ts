@@ -1,12 +1,15 @@
-import type {
-  AgentExecutionConfig,
-  AgentUIConfig,
-  SlashCommand,
-} from '@stallion-ai/contracts/agent';
+import type { SlashCommand } from '@stallion-ai/contracts/agent';
+import type { ChatMessage, FileAttachment } from '@stallion-ai/contracts/chat';
 import type { ProviderKind } from '@stallion-ai/contracts/provider';
-import type { UIBlock } from '@stallion-ai/contracts/ui-block';
 import type { PlanArtifact } from './utils/planArtifacts';
 
+export type {
+  ChatContentPart,
+  ChatMessage,
+  ChatRole,
+  ChatToolCall,
+  FileAttachment,
+} from '@stallion-ai/contracts/chat';
 export type {
   LayoutAction,
   LayoutDefinition,
@@ -20,66 +23,9 @@ export interface AgentCommands {
   [commandName: string]: SlashCommand;
 }
 
-export interface AgentSummary {
-  slug: string;
-  name: string;
-  model?: string;
-  updatedAt: string;
-  description?: string;
-  icon?: string;
-  source?: 'local' | 'acp';
-  ui?: AgentUIConfig;
-  commands?: AgentCommands;
-  toolsConfig?: {
-    mcpServers?: string[];
-    available?: string[];
-    autoApprove?: string[];
-    aliases?: Record<string, string>;
-  };
-  execution?: AgentExecutionConfig;
-  workflowWarnings?: string[];
-  // ACP agent capabilities
-  supportsAttachments?: boolean;
-  modelOptions?: Array<{ id: string; name: string; originalId: string }> | null;
-}
-
-export interface FileAttachment {
-  id: string;
-  name: string;
-  type: string;
-  size: number;
-  data: string; // base64 or URL
-  preview?: string; // For images
-}
-
-export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  model?: string;
-  isEphemeral?: boolean;
-  showContinue?: boolean;
-  timestamp?: number;
-  traceId?: string;
-  contentParts?: Array<{
-    type: 'text' | 'image' | 'file' | 'tool' | 'reasoning' | 'ui-block';
-    content?: string;
-    image?: string;
-    mediaType?: string;
-    url?: string;
-    tool?: any;
-    uiBlock?: UIBlock;
-    toolCallId?: string;
-  }>;
-  attachments?: FileAttachment[];
-  toolCalls?: Array<{
-    toolCallId: string;
-    toolName: string;
-    args: any;
-    result?: any;
-    state?: string;
-    error?: string;
-  }>;
-}
+// Canonical API-response shape lives in @stallion-ai/sdk; re-exported here
+// for existing importers.
+export type { AgentSummary } from '@stallion-ai/sdk';
 
 export type ChatSessionSource = 'manual' | 'prompt' | 'workflow';
 

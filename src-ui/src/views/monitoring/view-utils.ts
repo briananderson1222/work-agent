@@ -1,4 +1,4 @@
-import { K } from '@shared/monitoring-keys';
+import { K } from '@stallion-ai/shared/monitoring-keys';
 import type {
   AgentStats,
   MonitoringEvent,

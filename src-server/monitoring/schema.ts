@@ -21,7 +21,7 @@ export type GenAiOperationName =
 
 // ── Attribute key constants ─────────────────────────────────────────
 // Re-exported from shared — single source of truth for both UI and server.
-export { K, OP, SPAN } from '../../src-shared/monitoring-keys.js';
+export { K, OP, SPAN } from '@stallion-ai/shared/monitoring-keys';
 
 // ── Monitoring event: OTel-shaped, flat attributes ──────────────────
 

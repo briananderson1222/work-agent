@@ -18,7 +18,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src-ui/src'),
-      '@shared': path.resolve(__dirname, './src-shared'),
       '@stallion-ai/sdk': path.resolve(
         __dirname,
         './packages/sdk/src/index.ts',

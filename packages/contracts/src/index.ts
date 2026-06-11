@@ -4,6 +4,7 @@ export * from './agent-capability-profile.js';
 export * from './agent-validation.js';
 export * from './auth.js';
 export * from './catalog.js';
+export * from './chat.js';
 export * from './config.js';
 export * from './guidance-assets.js';
 export * from './knowledge.js';

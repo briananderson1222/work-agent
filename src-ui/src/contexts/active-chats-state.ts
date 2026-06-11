@@ -1,28 +1,19 @@
+import type {
+  ChatContentPart,
+  ChatMessage,
+  ChatRole,
+  FileAttachment,
+} from '@stallion-ai/contracts/chat';
 import type { ProviderKind } from '@stallion-ai/contracts/provider';
-import type { UIBlock } from '@stallion-ai/contracts/ui-block';
-import type { FileAttachment } from '../types';
 import type { PlanArtifact } from '../utils/planArtifacts';
 
-export type ChatRole = 'user' | 'assistant' | 'system';
-
-export type ChatContentPart = {
-  type: 'text' | 'tool' | 'file' | 'ui-block';
-  content?: string;
-  url?: string;
-  mediaType?: string;
-  name?: string;
-  tool?: any;
-  uiBlock?: UIBlock;
-  toolCallId?: string;
-};
-
-export type ChatMessage = {
-  role: ChatRole;
-  content: string;
-  attachments?: any[];
-  contentParts?: ChatContentPart[];
-  traceId?: string;
-};
+// Canonical chat message types live in @stallion-ai/contracts/chat;
+// re-exported here for existing importers.
+export type {
+  ChatContentPart,
+  ChatMessage,
+  ChatRole,
+} from '@stallion-ai/contracts/chat';
 
 export type EphemeralMessage = ChatMessage & {
   action?: { label: string; handler: () => void };

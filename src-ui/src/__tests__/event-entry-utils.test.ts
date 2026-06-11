@@ -1,5 +1,5 @@
+import { K } from '@stallion-ai/shared/monitoring-keys';
 import { describe, expect, it } from 'vitest';
-import { K } from '../../../src-shared/monitoring-keys';
 import {
   buildToolInputDisplay,
   getArtifactSummary,

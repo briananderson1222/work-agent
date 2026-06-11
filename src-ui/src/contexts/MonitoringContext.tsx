@@ -1,8 +1,8 @@
-import { K } from '@shared/monitoring-keys';
 import {
   fetchMonitoringEvents,
   useMonitoringStatsQuery,
 } from '@stallion-ai/sdk';
+import { K } from '@stallion-ai/shared/monitoring-keys';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { log } from '@/utils/logger';
 import { useApiBase } from './ApiBaseContext';

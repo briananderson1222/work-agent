@@ -1,4 +1,4 @@
-import { K } from '../../../../../src-shared/monitoring-keys';
+import { K } from '@stallion-ai/shared/monitoring-keys';
 import type { MonitoringEvent } from '../../../contexts/MonitoringContext';
 
 export function buildEventTimestampTitle(event: MonitoringEvent): string {

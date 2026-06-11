@@ -30,6 +30,12 @@ export interface MCPConnection {
   close: () => Promise<void>;
 }
 
+/** Connection status for an MCP server, keyed by server id. */
+export interface MCPConnectionStatus {
+  connected: boolean;
+  error?: string;
+}
+
 export interface MCPManagerOptions {
   /** Called when a server connects or fails */
   onStatus?: (

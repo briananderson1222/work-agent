@@ -17,8 +17,7 @@
     /* Path aliases (mirrors vite.config.ts resolve.alias) */
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@shared/*": ["../src-shared/*"]
+      "@/*": ["src/*"]
     },
 
     /* Linting */

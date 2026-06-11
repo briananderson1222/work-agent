@@ -47,11 +47,19 @@ export const updateAliasesSchema = z.object({
 });
 
 // Invoke
+
+/**
+ * JSON-Schema-like object for structured output (passed to `jsonSchema()` and
+ * stringified into prompts). `z.record` validates "is an object" while
+ * preserving every key, since `validate()` replaces the body with parse output.
+ */
+const structuredOutputSchema = z.record(z.unknown()).optional();
+
 export const invokeSchema = z.object({
   input: z.string(),
   model: z.string().optional(),
   tools: z.array(z.string()).optional(),
-  schema: z.any().optional(),
+  schema: structuredOutputSchema,
 });
 
 export const invokeStreamSchema = z.object({
@@ -59,14 +67,14 @@ export const invokeStreamSchema = z.object({
   model: z.string().optional(),
   tools: z.array(z.string()).optional(),
   maxSteps: z.number().int().positive().optional(),
-  schema: z.any().optional(),
+  schema: structuredOutputSchema,
 });
 
 export const toolApprovalSchema = z.object({ approved: z.boolean() });
 
 export const globalInvokeSchema = z.object({
   prompt: z.string(),
-  schema: z.any().optional(),
+  schema: structuredOutputSchema,
   tools: z.array(z.string()).optional(),
   maxSteps: z.number().int().positive().optional(),
   model: z.string().optional(),
@@ -76,7 +84,12 @@ export const globalInvokeSchema = z.object({
 
 // Chat
 export const chatSchema = z.object({
-  input: z.any(),
+  // Plain prompt string, an AI-SDK-style message array, or a single message
+  // object. Element/value shapes stay open (z.unknown) on purpose: message
+  // parts carry runtime-specific fields (file urls, media types, tool data)
+  // that must pass through unstripped — `validate()` replaces the body with
+  // the parsed result, so a stricter z.object here would drop those fields.
+  input: z.union([z.string(), z.array(z.unknown()), z.record(z.unknown())]),
   options: z.record(z.any()).optional(),
   projectSlug: z.string().optional(),
 });

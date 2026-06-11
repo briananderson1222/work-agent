@@ -22,6 +22,6 @@
       "@stallion-ai/contracts/*": ["packages/contracts/src/*"]
     }
   },
-  "include": ["src-server/**/*", "src-shared/**/*"],
+  "include": ["src-server/**/*"],
   "exclude": ["node_modules", "dist-server", "**/*.test.ts"]
 }

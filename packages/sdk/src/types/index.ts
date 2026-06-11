@@ -63,16 +63,35 @@ export interface LayoutComponentProps {
 
 export type LayoutComponent = (props: LayoutComponentProps) => ReactElement;
 
+/**
+ * Canonical API-response shape for agent list/summary payloads.
+ * Mirrors what the server serializes (EnrichedAgent / AgentMetadata plus
+ * ACP capability fields). All fields beyond slug/name are optional because
+ * different endpoints enrich to different depths.
+ */
 export interface AgentSummary {
   slug: string;
   name: string;
   prompt?: string;
+  description?: string;
   model?: string;
   region?: string;
+  icon?: string;
+  updatedAt?: string;
   source?: 'local' | 'acp';
   guardrails?: import('@stallion-ai/contracts/agent').AgentGuardrails;
   tools?: import('@stallion-ai/contracts/agent').AgentTools;
   ui?: import('@stallion-ai/contracts/agent').AgentUIConfig;
+  commands?: Record<
+    string,
+    import('@stallion-ai/contracts/agent').SlashCommand
+  >;
+  toolsConfig?: Partial<import('@stallion-ai/contracts/agent').AgentTools>;
+  execution?: import('@stallion-ai/contracts/agent').AgentExecutionConfig;
+  workflowWarnings?: string[];
+  // ACP agent capabilities
+  supportsAttachments?: boolean;
+  modelOptions?: Array<{ id: string; name: string; originalId: string }> | null;
 }
 
 export interface Agent extends AgentSummary {}

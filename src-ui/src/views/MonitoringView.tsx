@@ -1,4 +1,4 @@
-import { K } from '@shared/monitoring-keys';
+import { K } from '@stallion-ai/shared/monitoring-keys';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MetricsPanel } from '../components/monitoring/MetricsPanel';
 import { useModels } from '../contexts/ModelsContext';

@@ -7,6 +7,7 @@ type Tool<_T = any> = any;
 
 import type { AgentSpec } from '@stallion-ai/contracts/agent';
 import type { ToolDef, ToolMetadata } from '@stallion-ai/contracts/tool';
+import type { MCPConnectionStatus } from '@stallion-ai/shared/mcp';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ConfigLoader } from '../domain/config-loader.js';
 import { mcpLifecycle } from '../telemetry/metrics.js';
@@ -16,10 +17,8 @@ interface MCPConfigurationWithClose extends MCPConfiguration {
   close?: () => Promise<void>;
 }
 
-export interface MCPConnectionStatus {
-  connected: boolean;
-  error?: string;
-}
+// Canonical definition lives in @stallion-ai/shared/mcp; re-exported for compat.
+export type { MCPConnectionStatus } from '@stallion-ai/shared/mcp';
 
 export interface IntegrationMetadata {
   type: string;

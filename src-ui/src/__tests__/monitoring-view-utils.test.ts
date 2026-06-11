@@ -1,14 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import { K } from '../../../src-shared/monitoring-keys';
+import { K } from '@stallion-ai/shared/monitoring-keys';
+import { describe, expect, it } from 'vitest';
 import type {
   AgentStats,
   MonitoringEvent,
 } from '../contexts/MonitoringContext';
-
-vi.mock(
-  '@shared/monitoring-keys',
-  async () => import('../../../src-shared/monitoring-keys'),
-);
 
 const {
   filterMonitoringEvents,

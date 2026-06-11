@@ -1,11 +1,10 @@
+import type { ChatInputMessage } from '@stallion-ai/contracts/chat';
 import type { ProviderConnectionConfig } from '@stallion-ai/contracts/tool';
 import type { RuntimeContext } from '../runtime/types.js';
 import { errorMessage } from './schemas.js';
 
-export interface ChatMessage {
-  role: string;
-  parts?: Array<{ type: string; text?: string }>;
-}
+// Canonical definition lives in @stallion-ai/contracts/chat; aliased for compat.
+export type ChatMessage = ChatInputMessage;
 
 interface PrepareChatRequestContext {
   ctx: Pick<
