@@ -1,7 +1,18 @@
 /**
  * Mobile layout regression tests — verifies mobile-first CSS changes at Pixel 7 viewport.
  */
+
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+
+/** Dismiss the first-run setup launcher overlay if it is covering the app. */
+async function dismissSetupLauncher(page: Page) {
+  const dismiss = page.getByRole('button', { name: 'Continue Without Setup' });
+  if (await dismiss.count()) {
+    await dismiss.click();
+    await page.waitForTimeout(300);
+  }
+}
 
 test.describe('Android — Mobile Layout', () => {
   test('safe area CSS variables are defined in stylesheet', async ({
@@ -54,6 +65,7 @@ test.describe('Android — Mobile Layout', () => {
   test('hamburger opens sidebar drawer', async ({ page }) => {
     await page.goto('/');
     await page.waitForTimeout(2000);
+    await dismissSetupLauncher(page);
     const toggle = page.locator('.app-toolbar__sidebar-toggle');
     if ((await toggle.count()) === 0) return;
 
@@ -66,6 +78,7 @@ test.describe('Android — Mobile Layout', () => {
   test('sidebar drawer has navigation items', async ({ page }) => {
     await page.goto('/');
     await page.waitForTimeout(2000);
+    await dismissSetupLauncher(page);
     const toggle = page.locator('.app-toolbar__sidebar-toggle');
     if ((await toggle.count()) === 0) return;
 

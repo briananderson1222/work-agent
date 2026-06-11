@@ -977,6 +977,12 @@
     width: 90vw;
   }
 
+  .workspace-modal {
+    min-width: unset;
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+  }
+
   .chat-dock__header-actions button {
     padding: 6px 8px;
     font-size: var(--text-sm);

@@ -239,14 +239,14 @@ function SetupLauncher({
           <button
             type="button"
             onClick={onOpenAllConnections}
-            style={secondaryButtonStyle}
+            className="onboarding-setup-launcher__secondary"
           >
             View All Connections
           </button>
           <button
             type="button"
             onClick={onDismiss}
-            style={secondaryButtonStyle}
+            className="onboarding-setup-launcher__secondary"
           >
             Continue Without Setup
           </button>
@@ -255,14 +255,3 @@ function SetupLauncher({
     </div>
   );
 }
-
-const secondaryButtonStyle: React.CSSProperties = {
-  border: '1px solid rgba(255,255,255,0.22)',
-  borderRadius: 8,
-  background: 'rgba(255,255,255,0.08)',
-  color: 'inherit',
-  cursor: 'pointer',
-  fontSize: 12,
-  fontWeight: 500,
-  padding: '8px 10px',
-};
