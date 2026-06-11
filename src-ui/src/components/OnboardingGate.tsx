@@ -199,8 +199,8 @@ function SetupLauncher({
                 Open the recommended setup screen
               </div>
               <div className="onboarding-setup-launcher__step-desc">
-                Stallion already checked what is configured and what is
-                detectable on this machine.
+                Stallion already checked what is set up and what it can find on
+                this machine.
               </div>
             </div>
           </div>
@@ -208,10 +208,10 @@ function SetupLauncher({
             <span className="onboarding-setup-launcher__step-index">2</span>
             <div>
               <div className="onboarding-setup-launcher__step-title">
-                Save one chat-capable connection
+                Connect one AI model
               </div>
               <div className="onboarding-setup-launcher__step-desc">
-                One working model path is enough to get through first run.
+                One working model is enough to start chatting.
               </div>
             </div>
           </div>

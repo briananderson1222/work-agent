@@ -64,9 +64,9 @@ export function getHelpPrompts(view?: NavigationView): HeaderHelpPrompt[] {
       break;
     case 'prompts':
       contextual.push({
-        label: 'Create a prompt for me',
+        label: 'Create a playbook for me',
         prompt:
-          'Help me create a useful prompt. Ask me what task I want to automate.',
+          'Help me create a useful playbook. Ask me what task I want to automate.',
       });
       break;
     case 'schedule':

@@ -10,7 +10,10 @@ export function GuidanceTabs({
   const { navigate } = useNavigation();
   const go = onNavigate ?? navigate;
   return (
-    <div className="page__tabs page__tabs--compact" aria-label="Guidance">
+    <div
+      className="page__tabs page__tabs--compact"
+      aria-label="Playbooks and skills"
+    >
       <button
         type="button"
         className={`page__tab${active === 'playbooks' ? ' page__tab--active' : ''}`}

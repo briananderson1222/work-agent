@@ -166,7 +166,7 @@ export function ImportPromptsModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h3>Import Prompts</h3>
+          <h3>Import Playbooks</h3>
         </div>
         <div className="modal-body">
           <input
@@ -193,7 +193,7 @@ export function ImportPromptsModal({
             <>
               <div className="import-modal__preview-header">
                 <strong className="import-modal__preview-title">
-                  {preview.length} prompt{preview.length !== 1 ? 's' : ''} to
+                  {preview.length} playbook{preview.length !== 1 ? 's' : ''} to
                   import
                 </strong>
                 <button
@@ -215,7 +215,7 @@ export function ImportPromptsModal({
                           updatePreview(i, 'name', e.target.value)
                         }
                         className="import-modal__name-input"
-                        placeholder="Prompt name"
+                        placeholder="Playbook name"
                       />
                       <span className="import-modal__file-label">
                         {item.file}

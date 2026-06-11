@@ -87,7 +87,7 @@ export function ReviewQueueView() {
         onSearch={setSearch}
         searchPlaceholder="Search proposed changes..."
         listEmptyTitle="No pending changes"
-        listEmptyDescription="AI proposals that need approval will appear here."
+        listEmptyDescription="When an agent wants to make a change that needs your approval, it shows up here."
         emptyIcon="R"
         emptyTitle="Select a change"
         emptyDescription="Review the before and after snapshots, then approve or reject."

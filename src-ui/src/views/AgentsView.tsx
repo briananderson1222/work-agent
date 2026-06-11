@@ -75,7 +75,7 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
         onAdd={() => handleNew()}
         addLabel="+ New Agent"
         listEmptyTitle="No agents yet"
-        listEmptyDescription="Create an agent to start building and configuring runtime behavior."
+        listEmptyDescription="Create your first agent — a configured AI assistant for a specific job."
         emptyIcon="⬡"
         emptyTitle="No agent selected"
         emptyDescription="Select an agent to edit, or create a new one"

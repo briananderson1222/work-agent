@@ -40,7 +40,7 @@ export function AgentAddModal({
               ? 'Integrations'
               : type === 'skills'
                 ? 'Skills'
-                : 'Prompts'}
+                : 'Playbooks'}
           </h3>
           <button
             type="button"
@@ -54,7 +54,7 @@ export function AgentAddModal({
           <input
             type="text"
             className="editor-input editor-add-modal__search"
-            placeholder={`Search ${type}...`}
+            placeholder={`Search ${type === 'prompts' ? 'playbooks' : type}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus

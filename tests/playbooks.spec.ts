@@ -224,8 +224,10 @@ test.describe('Playbooks (formerly Prompts)', () => {
     expect(res.success).toBe(true);
   });
 
-  test('sidebar shows Guidance nav item', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Guidance' })).toBeVisible({
+  test('sidebar shows Playbooks nav item', async ({ page }) => {
+    await expect(
+      page.locator('.sidebar__nav').getByRole('button', { name: 'Playbooks' }),
+    ).toBeVisible({
       timeout: 5_000,
     });
   });
@@ -236,9 +238,9 @@ test.describe('Playbooks (formerly Prompts)', () => {
     const name = `Quality-${Date.now()}`;
 
     await page.getByRole('button', { name: '+ New Playbook' }).click();
-    await page.getByPlaceholder('Prompt name').fill(name);
+    await page.getByPlaceholder('Playbook name').fill(name);
     await page
-      .getByPlaceholder('Write your prompt here...')
+      .getByPlaceholder('Write the instructions for this playbook...')
       .fill('Draft a plan for {{topic}}');
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByText('Playbook created')).toBeVisible({
@@ -325,9 +327,9 @@ test.describe('Playbooks (formerly Prompts)', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: '+ New Playbook' }).click();
-    await page.getByPlaceholder('Prompt name').fill('Release Plan');
+    await page.getByPlaceholder('Playbook name').fill('Release Plan');
     await page
-      .getByPlaceholder('Write your prompt here...')
+      .getByPlaceholder('Write the instructions for this playbook...')
       .fill('Duplicate content');
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(
@@ -354,7 +356,7 @@ test.describe('Playbooks (formerly Prompts)', () => {
         ].join('\n'),
       ),
     });
-    await expect(page.getByText('1 prompt to import')).toBeVisible();
+    await expect(page.getByText('1 playbook to import')).toBeVisible();
     await page.getByRole('button', { name: 'Import 1' }).click();
     await expect(page.getByText('Imported 1 playbook')).toBeVisible();
     await expect(

@@ -113,7 +113,7 @@ export function KnowledgeConnectionView() {
         <div className="knowledge-view__header">
           <h2 className="knowledge-view__title">Knowledge</h2>
           <p className="knowledge-view__desc">
-            Vector database and embedding configuration
+            Where Stallion stores and searches your documents
           </p>
         </div>
 

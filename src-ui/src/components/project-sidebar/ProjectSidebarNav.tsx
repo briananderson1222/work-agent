@@ -15,7 +15,7 @@ export function ProjectSidebarNav({
 }: ProjectSidebarNavProps) {
   return (
     <div className="sidebar__nav">
-      {PROJECT_SIDEBAR_NAV_ITEMS.map(({ type, label, icon }) => {
+      {PROJECT_SIDEBAR_NAV_ITEMS.map(({ type, label, icon, description }) => {
         const isActive = window.location.pathname.startsWith(`/${type}`);
         return (
           <button
@@ -26,7 +26,7 @@ export function ProjectSidebarNav({
               navigate(`/${type}`);
               if (isMobile) onAfterNavigate?.();
             }}
-            title={collapsed ? label : undefined}
+            title={collapsed ? label : description}
           >
             {icon}
             <span className="sidebar__nav-label">{label}</span>

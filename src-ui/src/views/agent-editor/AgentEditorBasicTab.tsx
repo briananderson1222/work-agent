@@ -103,6 +103,11 @@ export function AgentEditorBasicTab({
                 Connected
               </option>
             </select>
+            <span className="editor-hint">
+              {agentType === 'connected'
+                ? 'Uses an assistant installed on your computer (like Claude Code or Codex), which manages its own behavior.'
+                : 'Stallion runs this agent and you configure everything — model, tools, skills.'}
+            </span>
           </div>
         )}
 

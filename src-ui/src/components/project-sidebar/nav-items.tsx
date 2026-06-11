@@ -4,6 +4,7 @@ export const PROJECT_SIDEBAR_NAV_ITEMS: Array<{
   type: string;
   label: string;
   icon: ReactNode;
+  description?: string;
 }> = [
   {
     type: 'agents',
@@ -26,7 +27,7 @@ export const PROJECT_SIDEBAR_NAV_ITEMS: Array<{
   },
   {
     type: 'playbooks',
-    label: 'Guidance',
+    label: 'Playbooks',
     icon: (
       <svg
         width="15"
@@ -68,6 +69,7 @@ export const PROJECT_SIDEBAR_NAV_ITEMS: Array<{
   {
     type: 'review-queue',
     label: 'Review',
+    description: 'Approve changes agents want to make',
     icon: (
       <svg
         width="15"

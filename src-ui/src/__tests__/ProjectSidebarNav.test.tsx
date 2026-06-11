@@ -23,7 +23,7 @@ describe('ProjectSidebarNav', () => {
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((button) => button.textContent?.trim())).toEqual([
       'Agents',
-      'Guidance',
+      'Playbooks',
       'Registry',
       'Review',
       'Connections',
@@ -39,7 +39,7 @@ describe('ProjectSidebarNav', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agents' }));
     expect(navigate).toHaveBeenCalledWith('/agents');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Guidance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Playbooks' }));
     expect(navigate).toHaveBeenCalledWith('/playbooks');
   });
 });

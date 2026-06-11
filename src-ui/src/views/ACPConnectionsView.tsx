@@ -27,8 +27,8 @@ export function ACPConnectionsView({
         <div className="connections-hub__header">
           <h2 className="connections-hub__title">ACP Connections</h2>
           <p className="connections-hub__desc">
-            Command-backed external agent runtimes and their discovered
-            capabilities.
+            Coding assistants installed on your computer (such as Kiro CLI) and
+            what they can do.
           </p>
         </div>
         <ACPConnectionsSection acpAgents={agents} />

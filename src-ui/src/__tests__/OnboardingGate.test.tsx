@@ -97,7 +97,7 @@ describe('OnboardingGate', () => {
     );
 
     expect(screen.getByTestId('setup-launcher')).toBeTruthy();
-    expect(screen.getByText('No AI connection configured yet')).toBeTruthy();
+    expect(screen.getByText('Connect an AI model to get started')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('Dismiss setup launcher'));
     expect(screen.queryByTestId('setup-launcher')).toBeNull();

@@ -129,7 +129,7 @@ export function PlaybooksEditor({
             value={form.name}
             onChange={(e) => onFieldChange('name', e.target.value)}
             onBlur={() => onFieldBlur('name')}
-            placeholder="Prompt name"
+            placeholder="Playbook name"
           />
           {touched.name && !form.name.trim() && (
             <div className="editor-error">Name is required</div>
@@ -160,7 +160,7 @@ export function PlaybooksEditor({
             value={form.content}
             onChange={(e) => onFieldChange('content', e.target.value)}
             onBlur={() => onFieldBlur('content')}
-            placeholder="Write your prompt here..."
+            placeholder="Write the instructions for this playbook..."
             spellCheck={false}
           />
           {touched.content && !form.content.trim() && (

@@ -55,7 +55,7 @@ test.describe('Onboarding Setup Launcher', () => {
       timeout: 10000,
     });
     await expect(
-      page.getByText('No AI connection configured yet'),
+      page.getByText('Connect an AI model to get started'),
     ).toBeVisible();
   });
 
@@ -105,9 +105,7 @@ test.describe('Onboarding Setup Launcher', () => {
     await expect(
       page.getByText('Open the recommended setup screen'),
     ).toBeVisible();
-    await expect(
-      page.getByText('Save one chat-capable connection'),
-    ).toBeVisible();
+    await expect(page.getByText('Connect one AI model')).toBeVisible();
     await expect(page.getByText('Come back and start chatting')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Review Connections' }),

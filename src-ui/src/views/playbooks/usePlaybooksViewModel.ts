@@ -82,7 +82,7 @@ export function usePlaybooksViewModel() {
       const sessionId = createChatSession(
         agent.slug,
         agent.name,
-        form.name || 'Prompt Test',
+        form.name || 'Playbook Test',
       );
       setDockState(true);
       setActiveChat(null);

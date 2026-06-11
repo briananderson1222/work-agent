@@ -174,7 +174,7 @@ export function RuntimeConnectionView({
       }
       onSearch={setSearch}
       emptyTitle="No runtime connections"
-      emptyDescription="Registered runtimes will appear here."
+      emptyDescription="Stallion lists AI runtimes here automatically when it finds supported assistants (such as Claude Code or Codex) on your computer."
       searchPlaceholder="Search runtime connections..."
     >
       {form ? (

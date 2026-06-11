@@ -42,7 +42,7 @@ export function SlashCommandSelector({
             : cmd.source === 'custom'
               ? 'Custom'
               : cmd.source === 'prompt'
-                ? 'Prompt'
+                ? 'Playbook'
                 : cmd.source === 'builtin'
                   ? 'Platform'
                   : undefined,

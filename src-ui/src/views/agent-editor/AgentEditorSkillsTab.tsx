@@ -129,14 +129,14 @@ export function AgentEditorSkillsTab({
           </div>
           {form.prompts.length === 0 ? (
             <div className="editor__tools-empty">
-              No prompts enabled.{' '}
+              No playbooks enabled.{' '}
               {!locked && availablePrompts.length > 0 && (
                 <button
                   type="button"
                   className="editor__tools-link"
                   onClick={() => onOpenAddModal('prompts')}
                 >
-                  Add prompts
+                  Add playbooks
                 </button>
               )}
             </div>

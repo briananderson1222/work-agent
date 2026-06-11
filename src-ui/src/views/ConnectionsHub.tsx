@@ -102,7 +102,7 @@ export function ConnectionsHub(_props: ConnectionsHubProps) {
         {/* Model Connections */}
         <ConnectionsHubSection
           title="Model Connections"
-          description="Raw LLM and embedding backends"
+          description="The AI models your agents use"
           manageLabel="Manage"
           onManage={() => navigate('/connections/providers')}
         >
@@ -209,7 +209,7 @@ export function ConnectionsHub(_props: ConnectionsHubProps) {
 
         <ConnectionsHubSection
           title="ACP Connections"
-          description="Command-backed external agent runtimes, including Kiro CLI and plugin-provided ACP adapters"
+          description="Coding assistants installed on your computer (such as Kiro CLI)"
           manageLabel="Manage"
           onManage={() => navigate('/connections/acp')}
         >
@@ -281,14 +281,14 @@ export function ConnectionsHub(_props: ConnectionsHubProps) {
                 className="connections-hub__empty-card"
                 onClick={() => navigate('/connections/acp')}
               >
-                + Add an ACP command connection
+                + Connect a coding assistant
               </button>
             )}
         </ConnectionsHubSection>
 
         <ConnectionsHubSection
           title="Tool Servers"
-          description="MCP and external tool integrations"
+          description="Tools your agents can use — calendars, files, APIs (via MCP)"
           manageLabel="Manage"
           onManage={() => navigate('/connections/tools')}
         >
@@ -327,7 +327,7 @@ export function ConnectionsHub(_props: ConnectionsHubProps) {
 
         <ConnectionsHubSection
           title="Knowledge"
-          description="Vector database and embeddings for search"
+          description="Lets agents search your documents"
           manageLabel="Manage"
           onManage={() => navigate('/connections/knowledge')}
           footer={

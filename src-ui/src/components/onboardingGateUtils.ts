@@ -104,7 +104,7 @@ export function buildSetupBannerContent(
           `${detectedProviderLabel} is available`,
         description:
           status.recommendation?.detail ||
-          `Open Connections to review or save a ${detectedProviderLabel} model connection for chat.`,
+          `We found ${detectedProviderLabel} on your machine. Open Connections to finish setting it up for chat.`,
         actionLabel: 'Review Connections',
         badges: [`Detected: ${detectedProviderLabel}`],
         actionTarget: 'providers',
@@ -112,9 +112,9 @@ export function buildSetupBannerContent(
     }
     case 'configured-no-chat':
       return {
-        title: 'No chat-capable connection is enabled',
+        title: 'Connect an AI model to start chatting',
         description:
-          'Connections are configured, but none can run chat yet. Add or enable a chat-capable model connection in Connections.',
+          'You have connections set up, but none of them can chat yet. Add or enable a model connection in Connections.',
         actionLabel: 'Manage Connections',
         badges: configured.map((provider) =>
           provider.enabled
@@ -125,9 +125,9 @@ export function buildSetupBannerContent(
       };
     case 'runtime-only':
       return {
-        title: 'A runtime is available before chat is configured',
+        title: 'We found an AI runtime on your machine',
         description:
-          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+          'No model is connected for chat yet. Review your runtimes or add a model connection to start chatting.',
         actionLabel: 'Review Runtimes',
         badges: [],
         actionTarget: 'runtimes',
@@ -142,9 +142,9 @@ export function buildSetupBannerContent(
       };
     default:
       return {
-        title: 'No AI connection configured yet',
+        title: 'Connect an AI model to get started',
         description:
-          'Start a local model runtime or add a chat-capable model connection in Connections. You can configure Bedrock, OpenAI-compatible endpoints, Claude, Codex, or ACP later.',
+          'Add a model connection in Connections to start chatting. You can connect other AI providers later.',
         actionLabel: 'Manage Connections',
         badges: enabledProviders.map(
           (provider) => `Configured: ${connectionTypeLabel(provider.type)}`,
