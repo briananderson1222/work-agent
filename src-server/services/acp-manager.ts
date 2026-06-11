@@ -39,12 +39,14 @@ export class ACPManager {
     private approvalRegistry: ApprovalRegistry,
     private logger: any,
     private cwd: string,
+    // Required: ACP status/agent changes must reach the EventBus-backed
+    // /events SSE stream; a silently-disconnected bus hid real signals.
+    private eventBus: {
+      emit: (event: string, data?: Record<string, unknown>) => void;
+    },
     private memoryAdapters?: Map<string, FileMemoryAdapter>,
     private createMemoryAdapter?: (slug: string) => FileMemoryAdapter,
     private usageAggregatorRef?: { get: () => any },
-    private eventBus?: {
-      emit: (event: string, data?: Record<string, unknown>) => void;
-    },
     private monitoringEvents?: import('node:events').EventEmitter,
     private persistEvent?: (event: any) => Promise<void>,
     private monitoringEmitter?: MonitoringEmitter,
@@ -161,11 +163,11 @@ export class ACPManager {
           this.approvalRegistry,
           this.logger,
           cwd,
+          this.eventBus,
           conversationId,
           this.memoryAdapters,
           this.createMemoryAdapter,
           this.usageAggregatorRef,
-          this.eventBus,
           this.monitoringEvents,
           this.persistEvent,
           this.monitoringEmitter,

@@ -86,7 +86,7 @@ export interface TokenUsage {
 
 export interface IGenerateResult {
   text?: string;
-  object?: any;
+  object?: unknown;
   usage?: TokenUsage;
   toolCalls?: any[];
   toolResults?: any[];
@@ -174,9 +174,9 @@ export interface IAgentHooks {
 export interface AgentCreationConfig {
   appConfig: AppConfig;
   projectHomeDir: string;
-  usageAggregator?: any;
-  modelCatalog?: any;
-  approvalRegistry?: any;
+  usageAggregator?: UsageAggregator;
+  modelCatalog?: BedrockModelCatalog;
+  approvalRegistry?: ApprovalRegistry;
   listProviderConnections?: () => ProviderConnectionConfig[];
   /** Runtime-provided hooks — adapter wires these into native lifecycle */
   hooks?: IAgentHooks;
@@ -215,27 +215,47 @@ export interface IAgentFramework {
 
 // ── Runtime Context ────────────────────────────────────
 //
-// Shared state passed to extracted route modules so they can
-// access runtime internals without importing StallionRuntime.
+// The single typed dependency surface the runtime hands to route modules and
+// lifecycle helpers. Adding a route group means adding the field it needs
+// here (and providing it in StallionRuntime.buildRuntimeContext) — not
+// threading another positional argument through configureRoutes.
 
-import type { Tool } from '@voltagent/core';
+import type { EventEmitter } from 'node:events';
+import type { Tool, VoltAgent } from '@voltagent/core';
 import type { FileMemoryAdapter } from '../adapters/file/memory-adapter.js';
+import type { UsageAggregator } from '../analytics/usage-aggregator.js';
 import type { ConfigLoader } from '../domain/config-loader.js';
 import type { IStorageAdapter } from '../domain/storage-adapter.js';
+import type { MonitoringEmitter } from '../monitoring/emitter.js';
 import type { BedrockModelCatalog } from '../providers/bedrock-models.js';
 import type { ACPManager } from '../services/acp-bridge.js';
+import type { AgentMetadata, AgentService } from '../services/agent-service.js';
 import type { ApprovalRegistry } from '../services/approval-registry.js';
+import type { ConnectionService } from '../services/connection-service.js';
 import type { EventBus } from '../services/event-bus.js';
 import type { FeedbackService } from '../services/feedback-service.js';
+import type { FileTreeService } from '../services/file-tree-service.js';
 import type { KnowledgeService } from '../services/knowledge-service.js';
+import type { LayoutService } from '../services/layout-service.js';
+import type { MCPService } from '../services/mcp-service.js';
+import type { OrchestrationService } from '../services/orchestration-service.js';
+import type { ProjectService } from '../services/project-service.js';
+import type { ProposedChangeService } from '../services/proposed-change-service.js';
 import type { ProviderService } from '../services/provider-service.js';
+import type { SkillService } from '../services/skill-service.js';
+import type { TaskGraphService } from '../services/task-graph-service.js';
+import type { TerminalService } from '../services/terminal-service.js';
+import type { Logger } from '../utils/logger.js';
+import type { VoiceSessionService } from '../voice/voice-session.js';
 import type { createAgentHooks } from './agent-hooks.js';
 
 export interface RuntimeContext {
-  // Maps
+  // Maps (shared runtime caches owned by StallionRuntime).
+  // Prefer the cache accessor methods below in new code.
   activeAgents: Map<string, any>;
   agentSpecs: Map<string, AgentSpec>;
   agentTools: Map<string, Tool<any>[]>;
+  agentMetadataMap: Map<string, AgentMetadata>;
   memoryAdapters: Map<string, FileMemoryAdapter>;
   mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
   integrationMetadata: Map<
@@ -260,10 +280,19 @@ export interface RuntimeContext {
   agentStatus: Map<string, 'idle' | 'running'>;
   agentHooksMap: Map<string, ReturnType<typeof createAgentHooks>>;
 
+  // Cache accessors — one-directional reads over the shared maps.
+  getAgent(slug: string): any;
+  getAgentSpec(slug: string): AgentSpec | undefined;
+  getAgentTools(slug: string): Tool<any>[] | undefined;
+
+  // Identity / config
+  port: number;
+  appConfig: AppConfig;
+  configLoader: ConfigLoader;
+  eventLogPath: string;
+
   // Services
   approvalRegistry: ApprovalRegistry;
-  configLoader: ConfigLoader;
-  appConfig: AppConfig;
   modelCatalog?: BedrockModelCatalog;
   framework: IAgentFramework;
   acpBridge: ACPManager;
@@ -272,11 +301,25 @@ export interface RuntimeContext {
   feedbackService: FeedbackService;
   storageAdapter: IStorageAdapter;
   eventBus: EventBus;
-  logger: any;
+  logger: Logger;
+  agentService: AgentService;
+  skillService: SkillService;
+  mcpService: MCPService;
+  layoutService: LayoutService;
+  projectService: ProjectService;
+  connectionService: ConnectionService;
+  proposedChangeService: ProposedChangeService;
+  fileTreeService: FileTreeService;
+  taskGraphService: TaskGraphService;
+  terminalService: TerminalService;
+  orchestrationService: OrchestrationService;
+  voiceService: VoiceSessionService;
+  /** Late-bound: created during initialize(), after route wiring is defined */
+  usageAggregator?: UsageAggregator;
 
   // Monitoring / metrics (used by chat and monitoring routes)
-  monitoringEvents: import('node:events').EventEmitter;
-  monitoringEmitter?: import('../monitoring/emitter.js').MonitoringEmitter;
+  monitoringEvents: EventEmitter;
+  monitoringEmitter: MonitoringEmitter;
   agentStats: Map<
     string,
     { conversationCount: number; messageCount: number; lastUpdated: number }
@@ -289,6 +332,11 @@ export interface RuntimeContext {
     messageCount?: number;
     cost?: number;
   }>;
+  queryEventsFromDisk(
+    start: number,
+    end: number,
+    userId: string,
+  ): Promise<any[]>;
 
   // Methods
   createBedrockModel(spec: AgentSpec): Promise<any>;
@@ -296,6 +344,11 @@ export interface RuntimeContext {
   getNormalizedToolName(originalName: string): string;
   getOriginalToolName(normalizedName: string): string;
   reloadAgents(): Promise<void>;
+  reloadSkillsAndAgents(): Promise<void>;
   initialize(): Promise<void>;
   persistEvent(event: any): Promise<void>;
+  checkOllamaAvailability(): Promise<boolean>;
+  getVoltAgent(): VoltAgent | undefined;
+  defaultAutoApprovedTools: string[];
+  createMemoryAdapter(slug: string): FileMemoryAdapter;
 }

@@ -8,6 +8,7 @@ const mockLogger = {
   error: vi.fn(),
   debug: vi.fn(),
 };
+const mockEventBus = { emit: vi.fn() };
 const defaultConfig = {
   id: 'kiro',
   name: 'kiro-cli',
@@ -24,6 +25,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(conn.hasAgent('kiro-dev')).toBe(false);
   });
@@ -34,6 +36,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(conn.getVirtualAgents()).toEqual([]);
   });
@@ -44,6 +47,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(conn.isConnected()).toBe(false);
   });
@@ -54,6 +58,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(conn.getStatus().status).toBe('disconnected');
   });
@@ -64,6 +69,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(conn.prefix).toBe('kiro');
   });
@@ -74,6 +80,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(await conn.start()).toBe(false);
   });
@@ -84,6 +91,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     // Mark as shutting down to skip auto-restart attempt
     (conn as any).shuttingDown = true;
@@ -101,6 +109,7 @@ describe('ACPConnection', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     await expect(conn.shutdown()).resolves.toBeUndefined();
   });
@@ -112,6 +121,7 @@ describe('ACPManager', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(mgr.hasAgent('kiro-dev')).toBe(false);
   });
@@ -121,6 +131,7 @@ describe('ACPManager', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(mgr.getVirtualAgents()).toEqual([]);
   });
@@ -130,6 +141,7 @@ describe('ACPManager', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     expect(mgr.getStatus().connections).toEqual([]);
   });
@@ -139,6 +151,7 @@ describe('ACPManager', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     await expect(mgr.shutdown()).resolves.toBeUndefined();
   });
@@ -148,6 +161,7 @@ describe('ACPManager', () => {
       new ApprovalRegistry(mockLogger),
       mockLogger,
       '/tmp',
+      mockEventBus,
     );
     await expect(mgr.removeConnection('nonexistent')).resolves.toBeUndefined();
   });

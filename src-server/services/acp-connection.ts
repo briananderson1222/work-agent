@@ -96,13 +96,15 @@ export class ACPConnection {
     private approvalRegistry: ApprovalRegistry,
     private logger: any,
     private cwd: string,
+    // Required: connection status transitions must reach the EventBus-backed
+    // /events SSE stream; a silently-disconnected bus hid real signals.
+    private eventBus: {
+      emit: (event: string, data?: Record<string, unknown>) => void;
+    },
     _conversationId?: string,
     private memoryAdapters?: Map<string, FileMemoryAdapter>,
     private createMemoryAdapter?: (slug: string) => FileMemoryAdapter,
     private usageAggregatorRef?: { get: () => any },
-    private eventBus?: {
-      emit: (event: string, data?: Record<string, unknown>) => void;
-    },
     private monitoringEvents?: import('node:events').EventEmitter,
     private persistEvent?: (event: any) => Promise<void>,
     private monitoringEmitter?: MonitoringEmitter,

@@ -1736,7 +1736,7 @@ for (const requiredHelper of [
   'new FileTerminalHistoryStore(',
   'new TerminalService(',
   'new TerminalWebSocketServer(',
-  'terminalWsServer.start(context.port + 1);',
+  'terminalWsServer.start(core.port + 1);',
   'new VoiceSessionService(',
   'new MonitoringEmitter(',
   'new ACPManager(',
@@ -1861,16 +1861,56 @@ const runtimeShutdown = readFileSync(
 for (const requiredHelper of [
   'export async function shutdownRuntimeServices',
   "logger.info('Shutting down Stallion Runtime...')",
-  'await schedulerService.stop();',
+  'await lifecycle.stopAll();',
   'mcpConfigs.clear();',
   'activeAgents.clear();',
-  'await acpBridge.shutdown();',
-  'await voiceService.stop();',
-  'await terminalService.dispose();',
   "logger.info('Shutdown complete')",
 ]) {
   if (!runtimeShutdown.includes(requiredHelper)) {
     errors.push(`runtime-shutdown.ts must include ${requiredHelper}.`);
+  }
+}
+
+// Service stop calls moved out of runtime-shutdown.ts into lifecycle entries:
+// the bootstrap bundle owns the construction-time entries and the runtime owns
+// the route-scoped entries. Pin them at their new locations.
+const serviceLifecycle = readFileSync(
+  new URL('../src-server/runtime/service-lifecycle.ts', import.meta.url),
+  'utf8',
+);
+for (const requiredHelper of [
+  'export interface ServiceLifecycle',
+  'export class LifecycleRegistry',
+  'async startAll()',
+  'async stopAll()',
+]) {
+  if (!serviceLifecycle.includes(requiredHelper)) {
+    errors.push(`service-lifecycle.ts must include ${requiredHelper}.`);
+  }
+}
+for (const requiredHelper of [
+  'terminalService.dispose()',
+  'terminalWsServer.stop()',
+  'voiceService.stop()',
+  'feedbackService.stop()',
+  'acpBridge.shutdown()',
+]) {
+  if (!runtimeServiceBootstrap.includes(requiredHelper)) {
+    errors.push(
+      `runtime-service-bootstrap.ts must register a lifecycle entry calling ${requiredHelper}.`,
+    );
+  }
+}
+for (const requiredHelper of [
+  './service-lifecycle.js',
+  'this.lifecycle.startAll()',
+  'lifecycle: this.lifecycle',
+  'schedulerService.stop()',
+  'notificationService.start()',
+  'notificationService.stop()',
+]) {
+  if (!stallionRuntime.includes(requiredHelper)) {
+    errors.push(`stallion-runtime.ts must include ${requiredHelper}.`);
   }
 }
 
@@ -2013,8 +2053,8 @@ for (const requiredHelper of [
   'export function configureRuntimeRoutes',
   "./runtime-http.js",
   "./runtime-route-support.js",
-  'createRuntimeSystemRouteDeps(context)',
-  'configureRuntimeSupportServices(context)',
+  'createRuntimeSystemRouteDeps(runtime)',
+  'configureRuntimeSupportServices(runtime)',
   'createPluginRoutes(',
   'createConversationRoutes(',
 ]) {
@@ -2025,7 +2065,7 @@ for (const requiredHelper of [
 for (const retiredInlineRuntimeRoutesSnippet of [
   'const schedulerService = new SchedulerService(',
   'const notificationService = new NotificationService(',
-  'context.providerService.listProviderConnections().map(',
+  'runtime.providerService.listProviderConnections().map(',
 ]) {
   if (runtimeRoutes.includes(retiredInlineRuntimeRoutesSnippet)) {
     errors.push(`runtime-routes.ts must not inline extracted runtime support logic ${retiredInlineRuntimeRoutesSnippet}.`);
@@ -2042,7 +2082,7 @@ for (const requiredHelper of [
   'new SchedulerService(',
   'new NotificationService(',
   'getNotificationProviders()',
-  'checkOllamaAvailability: context.checkOllamaAvailability',
+  'checkOllamaAvailability: () => runtime.checkOllamaAvailability()',
 ]) {
   if (!runtimeRouteSupport.includes(requiredHelper)) {
     errors.push(`runtime-route-support.ts must define or include ${requiredHelper}.`);

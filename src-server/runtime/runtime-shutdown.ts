@@ -1,28 +1,26 @@
+import type { Logger } from '../utils/logger.js';
+
+/**
+ * Deterministic runtime shutdown:
+ * 1. Clear pending runtime timers.
+ * 2. Stop lifecycle-managed services in reverse registration order
+ *    (scheduler and notifications first, terminal service last).
+ * 3. Disconnect MCP configurations and clear agent caches.
+ * 4. Dispose the config loader (file watchers) last.
+ */
 export async function shutdownRuntimeServices({
   logger,
   timers,
-  schedulerService,
+  lifecycle,
   mcpConfigs,
   activeAgents,
-  acpBridge,
-  feedbackService,
-  notificationService,
-  voiceService,
-  terminalWsServer,
-  terminalService,
   configLoader,
 }: {
-  logger: any;
+  logger: Logger;
   timers: NodeJS.Timeout[];
-  schedulerService: { stop(): Promise<void> };
+  lifecycle: { stopAll(): Promise<void> };
   mcpConfigs: Map<string, { disconnect(): Promise<void> }>;
-  activeAgents: Map<string, any>;
-  acpBridge: { shutdown(): Promise<void> };
-  feedbackService: { stop(): void };
-  notificationService: { stop(): void };
-  voiceService: { stop(): Promise<void> };
-  terminalWsServer: { stop(): void };
-  terminalService: { dispose(): Promise<void> };
+  activeAgents: Map<string, unknown>;
   configLoader: { dispose(): Promise<void> };
 }): Promise<void> {
   logger.info('Shutting down Stallion Runtime...');
@@ -30,7 +28,7 @@ export async function shutdownRuntimeServices({
   for (const timer of timers) clearTimeout(timer);
   timers.length = 0;
 
-  await schedulerService.stop();
+  await lifecycle.stopAll();
 
   for (const [key, mcpConfig] of mcpConfigs.entries()) {
     try {
@@ -44,12 +42,6 @@ export async function shutdownRuntimeServices({
   mcpConfigs.clear();
   activeAgents.clear();
 
-  await acpBridge.shutdown();
-  feedbackService.stop();
-  notificationService.stop();
-  await voiceService.stop();
-  terminalWsServer.stop();
-  await terminalService.dispose();
   await configLoader.dispose();
 
   logger.info('Shutdown complete');

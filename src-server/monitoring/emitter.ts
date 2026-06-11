@@ -1,3 +1,12 @@
+/**
+ * MonitoringEmitter — the typed high-volume telemetry channel.
+ *
+ * Emits MonitoringEvent spans on the runtime's dedicated monitoring
+ * EventEmitter (consumed by the monitoring SSE route) and persists each event
+ * to the on-disk event log. Deliberately NOT routed through EventBus — see
+ * services/event-bus.ts for the rule on which event mechanism carries which
+ * class of signal.
+ */
 import type { EventEmitter } from 'node:events';
 import type {
   GenAiOperationName,

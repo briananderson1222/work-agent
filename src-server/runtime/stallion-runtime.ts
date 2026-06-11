@@ -35,16 +35,13 @@ import type { FileTreeService } from '../services/file-tree-service.js';
 import type { KnowledgeService } from '../services/knowledge-service.js';
 import type { LayoutService } from '../services/layout-service.js';
 import type { MCPService } from '../services/mcp-service.js';
-import type { NotificationService } from '../services/notification-service.js';
 import { OrchestrationService } from '../services/orchestration-service.js';
 import type { ProjectService } from '../services/project-service.js';
 import type { ProposedChangeService } from '../services/proposed-change-service.js';
 import type { ProviderService } from '../services/provider-service.js';
-import type { SchedulerService } from '../services/scheduler-service.js';
 import type { SkillService } from '../services/skill-service.js';
 import { TaskGraphService } from '../services/task-graph-service.js';
 import type { TerminalService } from '../services/terminal-service.js';
-import type { TerminalWebSocketServer } from '../services/terminal-ws-server.js';
 import { createLogger } from '../utils/logger.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import type { VoiceSessionService } from '../voice/voice-session.js';
@@ -76,6 +73,7 @@ import { shutdownRuntimeServices } from './runtime-shutdown.js';
 import { checkOllamaAvailability } from './runtime-startup.js';
 import { replaceRuntimeTemplateVariables } from './runtime-template-variables.js';
 import { bootstrapRuntimeVoiceAgent } from './runtime-voice-agent.js';
+import { LifecycleRegistry } from './service-lifecycle.js';
 import { StrandsFramework } from './strands-adapter.js';
 import type { RuntimeContext } from './types.js';
 import { VoltAgentFramework } from './voltagent-adapter.js';
@@ -133,8 +131,6 @@ export class StallionRuntime {
     { conversationCount: number; messageCount: number; lastUpdated: number }
   >();
   private agentStatus = new Map<string, 'idle' | 'running'>();
-  private schedulerService!: SchedulerService;
-  private notificationService!: NotificationService;
   private metricsLog: Array<{
     timestamp: number;
     agentSlug: string;
@@ -170,7 +166,6 @@ export class StallionRuntime {
   private fileTreeService!: FileTreeService;
   private taskGraphService: TaskGraphService;
   private terminalService!: TerminalService;
-  private terminalWsServer!: TerminalWebSocketServer;
   private voiceService!: VoiceSessionService;
   private voiceWsAttached = false;
   private acpBridge: ACPManager;
@@ -178,6 +173,7 @@ export class StallionRuntime {
   private timers: NodeJS.Timeout[] = [];
   public readonly eventBus = new EventBus();
   private framework!: VoltAgentFramework | StrandsFramework;
+  private lifecycle = new LifecycleRegistry();
 
   constructor(options: StallionRuntimeOptions = {}) {
     const projectHomeDir = options.projectHomeDir || resolveHomeDir();
@@ -203,30 +199,48 @@ export class StallionRuntime {
       eventBus: this.eventBus,
     });
     const services = createRuntimeServiceBundle({
-      projectHomeDir,
-      port: this.port,
-      logger: this.logger,
-      configLoader: this.configLoader,
-      approvalRegistry: this.approvalRegistry,
-      eventBus: this.eventBus,
-      monitoringEvents: this.monitoringEvents,
-      memoryAdapters: this.memoryAdapters,
-      activeAgents: this.activeAgents,
-      agentMetadataMap: this.agentMetadataMap,
-      agentSpecs: this.agentSpecs,
-      agentTools: this.agentTools,
-      mcpConfigs: this.mcpConfigs,
-      mcpConnectionStatus: this.mcpConnectionStatus,
-      integrationMetadata: this.integrationMetadata,
-      toolNameMapping: this.toolNameMapping,
-      usageAggregatorRef: { get: () => this.usageAggregator },
-      getTerminalShell: () => this.appConfig?.terminalShell,
-      persistEvent: (event: any) => this.eventLog.persist(event),
-      bootstrapVoiceAgent: async () => this.bootstrapVoiceAgent(),
-      resolveVectorDbProvider: () =>
-        resolveRuntimeVectorDbProvider(this.providerService),
-      resolveEmbeddingProvider: () =>
-        resolveRuntimeEmbeddingProvider(this.providerService),
+      core: {
+        projectHomeDir,
+        port: this.port,
+        logger: this.logger,
+        configLoader: this.configLoader,
+        eventBus: this.eventBus,
+      },
+      agentCaches: {
+        activeAgents: this.activeAgents,
+        agentMetadataMap: this.agentMetadataMap,
+        agentSpecs: this.agentSpecs,
+        agentTools: this.agentTools,
+        memoryAdapters: this.memoryAdapters,
+      },
+      mcpCaches: {
+        mcpConfigs: this.mcpConfigs,
+        mcpConnectionStatus: this.mcpConnectionStatus,
+        integrationMetadata: this.integrationMetadata,
+        toolNameMapping: this.toolNameMapping,
+      },
+      terminal: {
+        getTerminalShell: () => this.appConfig?.terminalShell,
+      },
+      knowledge: {
+        resolveVectorDbProvider: () =>
+          resolveRuntimeVectorDbProvider(this.providerService),
+        resolveEmbeddingProvider: () =>
+          resolveRuntimeEmbeddingProvider(this.providerService),
+      },
+      monitoring: {
+        monitoringEvents: this.monitoringEvents,
+        persistEvent: (event) => this.eventLog.persist(event),
+      },
+      acp: {
+        approvalRegistry: this.approvalRegistry,
+        // Late binding: the usage aggregator is created in initialize(),
+        // after services are constructed.
+        usageAggregator: { get: () => this.usageAggregator },
+      },
+      voice: {
+        bootstrapVoiceAgent: async () => this.bootstrapVoiceAgent(),
+      },
     });
     this.storageAdapter = services.storageAdapter;
     this.agentService = services.agentService;
@@ -239,12 +253,12 @@ export class StallionRuntime {
     this.knowledgeService = services.knowledgeService;
     this.fileTreeService = services.fileTreeService;
     this.terminalService = services.terminalService;
-    this.terminalWsServer = services.terminalWsServer;
     this.voiceService = services.voiceService;
     this.monitoringEmitter = services.monitoringEmitter;
     this.acpBridge = services.acpBridge;
     this.connectionService = services.connectionService;
     this.feedbackService = services.feedbackService;
+    this.lifecycle.registerAll(services.lifecycle);
 
     // Log versions for debugging
     this.logger.info('Stallion Runtime initializing', {
@@ -386,6 +400,10 @@ export class StallionRuntime {
     this.usageAggregator = initialized.usageAggregator;
     this.voltAgent = initialized.voltAgent;
     this.voiceWsAttached = initialized.voiceWsAttached;
+
+    // Start lifecycle-managed services (terminal WS server, notification
+    // polling) once the HTTP surface and route-scoped services exist.
+    await this.lifecycle.startAll();
   }
 
   /**
@@ -397,69 +415,36 @@ export class StallionRuntime {
   ): void {
     const { schedulerService, notificationService } = configureRuntimeRoutes({
       app,
-      logger: this.logger,
-      eventBus: this.eventBus,
-      approvalRegistry: this.approvalRegistry,
-      appConfig: this.appConfig,
-      port: this.port,
-      usageAggregator: this.usageAggregator,
-      skillService: this.skillService,
-      configLoader: this.configLoader,
-      feedbackService: this.feedbackService,
-      fileTreeService: this.fileTreeService,
-      storageAdapter: this.storageAdapter,
-      providerService: this.providerService,
-      proposedChangeService: this.proposedChangeService,
-      projectService: this.projectService,
-      agentService: this.agentService,
-      connectionService: this.connectionService,
-      mcpService: this.mcpService,
-      taskGraphService: this.taskGraphService,
-      terminalService: this.terminalService,
-      orchestrationService: this.orchestrationService,
-      layoutService: this.layoutService,
-      modelCatalog: this.modelCatalog,
-      acpBridge: this.acpBridge,
-      knowledgeService: this.knowledgeService,
-      voiceService: this.voiceService,
-      activeAgents: this.activeAgents,
-      agentMetadataMap: this.agentMetadataMap,
-      memoryAdapters: this.memoryAdapters,
-      agentFixedTokens: this.agentFixedTokens,
-      agentTools: this.agentTools,
-      agentStats: this.agentStats,
-      agentStatus: this.agentStatus,
-      metricsLog: this.metricsLog,
-      monitoringEvents: this.monitoringEvents,
-      monitoringEmitter: this.monitoringEmitter,
-      eventLogPath: this.eventLogPath,
-      queryEventsFromDisk: (start: number, end: number, userId: string) =>
-        this.eventLog.queryEvents(start, end, userId),
-      checkOllamaAvailability,
-      buildRuntimeContext: () => this.buildRuntimeContext(),
-      reloadAgents: async () => this.reloadAgents(),
-      reloadSkillsAndAgents: async () => this.reloadSkillsAndAgents(),
-      initialize: async () => this.initialize(),
-      getVoltAgent: () => this.voltAgent,
-      defaultAutoApprovedTools: SC_READ_ONLY_TOOLS,
-      createMemoryAdapter: (_slug: string) =>
-        new FileMemoryAdapter({
-          projectHomeDir: this.configLoader.getProjectHomeDir(),
-          usageAggregator: this.usageAggregator,
-        }),
+      runtime: this.buildRuntimeContext(),
     });
-    this.schedulerService = schedulerService;
-    this.notificationService = notificationService;
+    // Route-scoped services: re-registered (replacing prior entries) whenever
+    // routes are reconfigured, so re-initialization starts the new instances.
+    this.lifecycle.register({
+      name: 'scheduler-service',
+      stop: () => schedulerService.stop(),
+    });
+    this.lifecycle.register({
+      name: 'notification-service',
+      start: () => notificationService.start(),
+      stop: () => notificationService.stop(),
+    });
+    // Route configuration runs from VoltAgent's async server start, which may
+    // land after initialize() has already driven startAll(). Kick it again —
+    // startAll is idempotent per entry — so route-scoped services start in
+    // either ordering.
+    void this.lifecycle.startAll();
   }
 
   /**
-   * Build RuntimeContext for extracted route modules
+   * Build the typed RuntimeContext — the single dependency surface handed to
+   * route modules and lifecycle helpers.
    */
   private buildRuntimeContext(): RuntimeContext {
     return createRuntimeContext({
       activeAgents: this.activeAgents,
       agentSpecs: this.agentSpecs,
       agentTools: this.agentTools,
+      agentMetadataMap: this.agentMetadataMap,
       memoryAdapters: this.memoryAdapters,
       mcpConnectionStatus: this.mcpConnectionStatus,
       integrationMetadata: this.integrationMetadata,
@@ -469,9 +454,14 @@ export class StallionRuntime {
       agentFixedTokens: this.agentFixedTokens,
       agentStatus: this.agentStatus,
       agentHooksMap: this.agentHooksMap,
-      approvalRegistry: this.approvalRegistry,
-      configLoader: this.configLoader,
+      getAgent: (slug: string) => this.activeAgents.get(slug),
+      getAgentSpec: (slug: string) => this.agentSpecs.get(slug),
+      getAgentTools: (slug: string) => this.agentTools.get(slug),
+      port: this.port,
       appConfig: this.appConfig,
+      configLoader: this.configLoader,
+      eventLogPath: this.eventLogPath,
+      approvalRegistry: this.approvalRegistry,
       modelCatalog: this.modelCatalog,
       framework: this.framework,
       acpBridge: this.acpBridge,
@@ -481,10 +471,25 @@ export class StallionRuntime {
       storageAdapter: this.storageAdapter,
       eventBus: this.eventBus,
       logger: this.logger,
+      agentService: this.agentService,
+      skillService: this.skillService,
+      mcpService: this.mcpService,
+      layoutService: this.layoutService,
+      projectService: this.projectService,
+      connectionService: this.connectionService,
+      proposedChangeService: this.proposedChangeService,
+      fileTreeService: this.fileTreeService,
+      taskGraphService: this.taskGraphService,
+      terminalService: this.terminalService,
+      orchestrationService: this.orchestrationService,
+      voiceService: this.voiceService,
+      usageAggregator: this.usageAggregator,
       monitoringEvents: this.monitoringEvents,
       monitoringEmitter: this.monitoringEmitter,
       agentStats: this.agentStats,
       metricsLog: this.metricsLog,
+      queryEventsFromDisk: (start: number, end: number, userId: string) =>
+        this.eventLog.queryEvents(start, end, userId),
       persistEvent: (event: any) => this.eventLog.persist(event),
       createBedrockModel: (spec: AgentSpec) =>
         createRuntimeFrameworkModel(spec, {
@@ -502,7 +507,16 @@ export class StallionRuntime {
       getOriginalToolName: (name: string) =>
         MCPManager.getOriginalToolName(name, this.toolNameMapping),
       reloadAgents: () => this.reloadAgents(),
+      reloadSkillsAndAgents: () => this.reloadSkillsAndAgents(),
       initialize: () => this.initialize(),
+      checkOllamaAvailability: () => checkOllamaAvailability(),
+      getVoltAgent: () => this.voltAgent,
+      defaultAutoApprovedTools: SC_READ_ONLY_TOOLS,
+      createMemoryAdapter: (_slug: string) =>
+        new FileMemoryAdapter({
+          projectHomeDir: this.configLoader.getProjectHomeDir(),
+          usageAggregator: this.usageAggregator,
+        }),
     });
   }
 
@@ -597,15 +611,9 @@ export class StallionRuntime {
     await shutdownRuntimeServices({
       logger: this.logger,
       timers: this.timers,
-      schedulerService: this.schedulerService,
+      lifecycle: this.lifecycle,
       mcpConfigs: this.mcpConfigs,
       activeAgents: this.activeAgents,
-      acpBridge: this.acpBridge,
-      feedbackService: this.feedbackService,
-      notificationService: this.notificationService,
-      voiceService: this.voiceService,
-      terminalWsServer: this.terminalWsServer,
-      terminalService: this.terminalService,
       configLoader: this.configLoader,
     });
   }

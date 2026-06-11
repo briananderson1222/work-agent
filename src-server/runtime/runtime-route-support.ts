@@ -6,14 +6,12 @@ import {
 } from '../services/approval-inbox.js';
 import { NotificationService } from '../services/notification-service.js';
 import { SchedulerService } from '../services/scheduler-service.js';
-import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
+import type { RuntimeContext } from './types.js';
 
-export function createRuntimeSystemRouteDeps(
-  context: ConfigureRuntimeRoutesContext,
-) {
+export function createRuntimeSystemRouteDeps(runtime: RuntimeContext) {
   return {
     getACPStatus: () => {
-      const status = context.acpBridge.getStatus();
+      const status = runtime.acpBridge.getStatus();
       return {
         connected: status.connections.some(
           (connection: any) => connection.status === ACPStatus.AVAILABLE,
@@ -22,31 +20,29 @@ export function createRuntimeSystemRouteDeps(
       };
     },
     listProviderConnections: () =>
-      context.providerService.listProviderConnections().map((connection) => ({
+      runtime.providerService.listProviderConnections().map((connection) => ({
         id: connection.id,
         type: connection.type,
         enabled: connection.enabled,
         capabilities: connection.capabilities,
       })),
-    checkOllamaAvailability: context.checkOllamaAvailability,
-    getAppConfig: () => context.appConfig,
-    eventBus: context.eventBus,
-    appConfig: context.appConfig,
-    port: context.port,
-    skillService: context.skillService,
+    checkOllamaAvailability: () => runtime.checkOllamaAvailability(),
+    getAppConfig: () => runtime.appConfig,
+    eventBus: runtime.eventBus,
+    appConfig: runtime.appConfig,
+    port: runtime.port,
+    skillService: runtime.skillService,
   };
 }
 
-export function configureRuntimeSupportServices(
-  context: ConfigureRuntimeRoutesContext,
-) {
-  const schedulerService = new SchedulerService(context.logger);
+export function configureRuntimeSupportServices(runtime: RuntimeContext) {
+  const schedulerService = new SchedulerService(runtime.logger);
   schedulerService.setChatFn(async (agentSlug, prompt) => {
     const resolvedSlug =
       agentSlug === 'default'
-        ? context.activeAgents.keys().next().value || agentSlug
+        ? runtime.activeAgents.keys().next().value || agentSlug
         : agentSlug;
-    const agent = context.activeAgents.get(resolvedSlug);
+    const agent = runtime.getAgent(resolvedSlug);
     if (!agent) {
       throw new Error(`Agent '${resolvedSlug}' not found`);
     }
@@ -55,25 +51,26 @@ export function configureRuntimeSupportServices(
   });
 
   const notificationService = new NotificationService(
-    context.eventBus,
-    context.configLoader.getProjectHomeDir(),
+    runtime.eventBus,
+    runtime.configLoader.getProjectHomeDir(),
     60_000,
   );
   const approvalInboxProvider = new ApprovalInboxNotificationProvider({
-    approvalRegistry: context.approvalRegistry,
-    orchestrationService: context.orchestrationService,
+    approvalRegistry: runtime.approvalRegistry,
+    orchestrationService: runtime.orchestrationService,
   });
   notificationService.addProvider(approvalInboxProvider);
   for (const { provider } of getNotificationProviders()) {
     notificationService.addProvider(provider);
   }
   wireApprovalInboxNotifications(
-    context.eventBus,
+    runtime.eventBus,
     approvalInboxProvider,
     notificationService,
-    context.logger,
+    runtime.logger,
   );
-  notificationService.start();
+  // notificationService.start() is driven by the runtime's LifecycleRegistry
+  // (see StallionRuntime.configureRoutes), not here.
   schedulerService.setNotificationService(notificationService);
 
   return { schedulerService, notificationService };

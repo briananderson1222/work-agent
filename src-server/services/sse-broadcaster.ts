@@ -2,6 +2,9 @@
  * SSEBroadcaster — fan-out to connected SSE clients.
  * Shared by BuiltinScheduler and SchedulerService (dedicated /scheduler/events endpoint).
  * NotificationService uses EventBus instead (main /events endpoint).
+ *
+ * See services/event-bus.ts for the rule on which event mechanism carries
+ * which class of signal.
  */
 
 export class SSEBroadcaster {

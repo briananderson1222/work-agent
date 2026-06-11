@@ -33,7 +33,7 @@ export async function runACPManagerProbes({
 }: {
   sessions: Map<string, ACPConnectionLike>;
   probes: Map<string, ACPProbeLike>;
-  eventBus?: EventBus;
+  eventBus: EventBus;
   getVirtualAgentCount: () => number;
 }): Promise<void> {
   if (sessions.size > 0) return;
@@ -41,7 +41,7 @@ export async function runACPManagerProbes({
   const before = getVirtualAgentCount();
   await Promise.all(Array.from(probes.values()).map((probe) => probe.probe()));
   if (getVirtualAgentCount() !== before) {
-    eventBus?.emit('agents:changed');
+    eventBus.emit('agents:changed');
   }
 }
 
@@ -74,7 +74,7 @@ export async function addACPManagerConnection({
   configs: Map<string, ACPConnectionConfig>;
   logger: any;
   cwd: string;
-  eventBus?: EventBus;
+  eventBus: EventBus;
   createProbe?: (
     config: ACPConnectionConfig,
     logger: any,
@@ -91,7 +91,7 @@ export async function addACPManagerConnection({
   probes.set(config.id, probe);
   const ok = await probe.probe();
   if (ok) {
-    eventBus?.emit('agents:changed');
+    eventBus.emit('agents:changed');
   }
   return ok;
 }
@@ -124,14 +124,14 @@ export async function reconnectACPManagerConnection({
 }: {
   id: string;
   probes: Map<string, ACPProbeLike>;
-  eventBus?: EventBus;
+  eventBus: EventBus;
 }): Promise<boolean> {
   const probe = probes.get(id);
   if (!probe) return false;
 
   const ok = await probe.probe();
   if (ok) {
-    eventBus?.emit('agents:changed');
+    eventBus.emit('agents:changed');
   }
   return ok;
 }

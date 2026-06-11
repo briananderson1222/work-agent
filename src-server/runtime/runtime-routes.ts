@@ -1,13 +1,6 @@
 import { ACPStatus } from '@stallion-ai/contracts/acp';
-import type { AppConfig } from '@stallion-ai/contracts/config';
-import type { Agent } from '@voltagent/core';
 import type { HonoServerConfig } from '@voltagent/server-hono';
-import type { FileMemoryAdapter } from '../adapters/file/memory-adapter.js';
-import type { ConfigLoader } from '../domain/config-loader.js';
-import type { FileStorageAdapter } from '../domain/file-storage-adapter.js';
-import type { MonitoringEmitter } from '../monitoring/emitter.js';
 import { createOtlpReceiverRoutes } from '../monitoring/otlp-receiver.js';
-import type { BedrockModelCatalog } from '../providers/bedrock-models.js';
 import { createACPRoutes } from '../routes/acp.js';
 import { createAgentToolRoutes } from '../routes/agent-tools.js';
 import { createAgentRoutes } from '../routes/agents.js';
@@ -54,28 +47,10 @@ import { createTemplateRoutes } from '../routes/templates.js';
 import { createToolRoutes } from '../routes/tools.js';
 import { createUICommandRoutes } from '../routes/ui-commands.js';
 import { createVoiceRoutes } from '../routes/voice.js';
-import type { ACPManager } from '../services/acp-bridge.js';
-import type { AgentService } from '../services/agent-service.js';
-import type { ApprovalRegistry } from '../services/approval-registry.js';
-import type { ConnectionService } from '../services/connection-service.js';
-import type { EventBus } from '../services/event-bus.js';
-import type { FeedbackService } from '../services/feedback-service.js';
-import type { FileTreeService } from '../services/file-tree-service.js';
-import type { KnowledgeService } from '../services/knowledge-service.js';
-import type { LayoutService } from '../services/layout-service.js';
-import type { MCPService } from '../services/mcp-service.js';
 import type { NotificationService } from '../services/notification-service.js';
-import type { OrchestrationService } from '../services/orchestration-service.js';
-import type { ProjectService } from '../services/project-service.js';
 import { PromptService } from '../services/prompt-service.js';
-import type { ProposedChangeService } from '../services/proposed-change-service.js';
-import type { ProviderService } from '../services/provider-service.js';
 import { RunService } from '../services/run-service.js';
 import type { SchedulerService } from '../services/scheduler-service.js';
-import type { SkillService } from '../services/skill-service.js';
-import type { TaskGraphService } from '../services/task-graph-service.js';
-import type { TerminalService } from '../services/terminal-service.js';
-import type { Logger } from '../utils/logger.js';
 import { configureRuntimeHttp } from './runtime-http.js';
 import {
   configureRuntimeSupportServices,
@@ -85,63 +60,9 @@ import type { RuntimeContext } from './types.js';
 
 type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
 
-export interface ConfigureRuntimeRoutesContext {
+export interface ConfigureRuntimeRoutesOptions {
   app: HonoApp;
-  logger: Logger;
-  eventBus: EventBus;
-  approvalRegistry: ApprovalRegistry;
-  appConfig: AppConfig;
-  port: number;
-  usageAggregator?: any;
-  skillService: SkillService;
-  configLoader: ConfigLoader;
-  feedbackService: FeedbackService;
-  fileTreeService: FileTreeService;
-  storageAdapter: FileStorageAdapter;
-  providerService: ProviderService;
-  proposedChangeService: ProposedChangeService;
-  projectService: ProjectService;
-  agentService: AgentService;
-  connectionService: ConnectionService;
-  mcpService: MCPService;
-  taskGraphService: TaskGraphService;
-  orchestrationService: OrchestrationService;
-  layoutService: LayoutService;
-  modelCatalog?: BedrockModelCatalog;
-  acpBridge: ACPManager;
-  knowledgeService: KnowledgeService;
-  voiceService: any;
-  terminalService: TerminalService;
-  activeAgents: Map<string, Agent>;
-  agentMetadataMap: Map<string, any>;
-  memoryAdapters: Map<string, any>;
-  agentFixedTokens: Map<
-    string,
-    { systemPromptTokens: number; mcpServerTokens: number }
-  >;
-  agentTools: Map<string, any[]>;
-  agentStats: Map<
-    string,
-    { conversationCount: number; messageCount: number; lastUpdated: number }
-  >;
-  agentStatus: Map<string, string>;
-  metricsLog: any[];
-  monitoringEvents: any;
-  monitoringEmitter: MonitoringEmitter;
-  eventLogPath: string;
-  queryEventsFromDisk: (
-    start: number,
-    end: number,
-    userId: string,
-  ) => Promise<any[]>;
-  checkOllamaAvailability: () => Promise<boolean>;
-  buildRuntimeContext: () => RuntimeContext;
-  reloadAgents: () => Promise<void>;
-  reloadSkillsAndAgents: () => Promise<void>;
-  initialize: () => Promise<void>;
-  getVoltAgent: () => any;
-  defaultAutoApprovedTools: string[];
-  createMemoryAdapter: (slug: string) => FileMemoryAdapter;
+  runtime: RuntimeContext;
 }
 
 interface ConfigureRuntimeRoutesResult {
@@ -149,85 +70,83 @@ interface ConfigureRuntimeRoutesResult {
   notificationService: NotificationService;
 }
 
-export function configureRuntimeRoutes(
-  context: ConfigureRuntimeRoutesContext,
-): ConfigureRuntimeRoutesResult {
+export function configureRuntimeRoutes({
+  app,
+  runtime,
+}: ConfigureRuntimeRoutesOptions): ConfigureRuntimeRoutesResult {
   configureRuntimeHttp({
-    app: context.app,
-    logger: context.logger,
-    eventBus: context.eventBus,
+    app,
+    logger: runtime.logger,
+    eventBus: runtime.eventBus,
   });
 
-  context.app.route('/api/models', modelsRoute);
-  context.app.route(
+  app.route('/api/models', modelsRoute);
+  app.route(
     '/api/system',
-    createSystemRoutes(createRuntimeSystemRouteDeps(context), context.logger),
+    createSystemRoutes(createRuntimeSystemRouteDeps(runtime), runtime.logger),
   );
-  context.app.route(
-    '/api/analytics',
-    createAnalyticsRoutes(context.usageAggregator),
-  );
-  context.app.route('/api/telemetry', createTelemetryRoutes(context.logger));
-  context.app.route(
+  app.route('/api/analytics', createAnalyticsRoutes(runtime.usageAggregator));
+  app.route('/api/telemetry', createTelemetryRoutes(runtime.logger));
+  app.route(
     '/api/proposed-changes',
-    createProposedChangeRoutes(context.proposedChangeService),
+    createProposedChangeRoutes(runtime.proposedChangeService),
   );
-  context.app.route('/api/auth', createAuthRoutes());
-  context.app.route('/api/users', createUserRoutes());
-  context.app.route(
+  app.route('/api/auth', createAuthRoutes());
+  app.route('/api/users', createUserRoutes());
+  app.route(
     '/api/plugins',
     createPluginRoutes(
-      context.configLoader.getProjectHomeDir(),
-      context.logger,
-      context.eventBus,
+      runtime.configLoader.getProjectHomeDir(),
+      runtime.logger,
+      runtime.eventBus,
     ),
   );
-  context.app.route('/api/fs', createFsRoutes());
-  context.app.route(
+  app.route('/api/fs', createFsRoutes());
+  app.route(
     '/api/registry',
     createRegistryRoutes(
-      context.configLoader,
+      runtime.configLoader,
       async () => {
-        const acpConfig = await context.configLoader.loadACPConfig();
-        await context.acpBridge.startAll(acpConfig.connections);
+        const acpConfig = await runtime.configLoader.loadACPConfig();
+        await runtime.acpBridge.startAll(acpConfig.connections);
       },
-      context.reloadSkillsAndAgents,
-      context.skillService,
+      runtime.reloadSkillsAndAgents,
+      runtime.skillService,
       {
-        eventBus: context.eventBus,
-        logger: context.logger,
+        eventBus: runtime.eventBus,
+        logger: runtime.logger,
       },
     ),
   );
 
-  context.app.route(
+  app.route(
     '/agents',
     createAgentRoutes(
-      context.agentService,
-      context.skillService,
-      context.reloadAgents,
-      context.getVoltAgent,
+      runtime.agentService,
+      runtime.skillService,
+      runtime.reloadAgents,
+      runtime.getVoltAgent,
     ),
   );
   const promptService = new PromptService();
-  context.app.route(
+  app.route(
     '/api/skills',
     createSkillRoutes(
-      context.skillService,
-      () => context.configLoader.getProjectHomeDir(),
+      runtime.skillService,
+      () => runtime.configLoader.getProjectHomeDir(),
       { promptService },
     ),
   );
-  context.app.route(
+  app.route(
     '/integrations',
-    createToolRoutes(context.mcpService, context.initialize),
+    createToolRoutes(runtime.mcpService, runtime.initialize),
   );
-  context.app.route(
+  app.route(
     '/events',
     createEventRoutes({
-      eventBus: context.eventBus,
+      eventBus: runtime.eventBus,
       getACPStatus: () => {
-        const status = context.acpBridge.getStatus();
+        const status = runtime.acpBridge.getStatus();
         return {
           connected: status.connections.some(
             (connection: any) => connection.status === ACPStatus.AVAILABLE,
@@ -235,35 +154,33 @@ export function configureRuntimeRoutes(
           connections: status.connections,
         };
       },
-      logger: context.logger,
+      logger: runtime.logger,
     }),
   );
-  context.app.route('/api/ui', createUICommandRoutes(context.eventBus));
-  context.app.route('/api/tasks', createTaskRoutes(context.taskGraphService));
-  context.app.route(
+  app.route('/api/ui', createUICommandRoutes(runtime.eventBus));
+  app.route('/api/tasks', createTaskRoutes(runtime.taskGraphService));
+  app.route(
     '/api/orchestration',
-    createOrchestrationRoutes(context.orchestrationService, {
-      eventBus: context.eventBus,
-      logger: context.logger,
-      terminalService: context.terminalService,
+    createOrchestrationRoutes(runtime.orchestrationService, {
+      eventBus: runtime.eventBus,
+      logger: runtime.logger,
+      terminalService: runtime.terminalService,
     }),
   );
 
-  const runtimeContext = context.buildRuntimeContext();
-
-  context.app.route(
+  app.route(
     '/api/agents',
     createEnrichedAgentRoutes({
-      agentMetadataMap: context.agentMetadataMap,
-      activeAgents: context.activeAgents,
-      loadAgent: (slug) => context.configLoader.loadAgent(slug),
-      defaultModel: context.appConfig.defaultModel,
+      agentMetadataMap: runtime.agentMetadataMap,
+      activeAgents: runtime.activeAgents,
+      loadAgent: (slug) => runtime.configLoader.loadAgent(slug),
+      defaultModel: runtime.appConfig.defaultModel,
       defaultTools: {
         mcpServers: ['stallion-control'],
-        autoApprove: context.defaultAutoApprovedTools,
+        autoApprove: runtime.defaultAutoApprovedTools,
       },
       getRuntimeConnections: async () =>
-        (await context.connectionService.listRuntimeConnections()).map(
+        (await runtime.connectionService.listRuntimeConnections()).map(
           (connection) => ({
             id: connection.id,
             type: connection.type,
@@ -272,41 +189,38 @@ export function configureRuntimeRoutes(
             status: connection.status,
           }),
         ),
-      getVirtualAgents: () => context.acpBridge.getVirtualAgents(),
-      isACPConnected: () => context.acpBridge.isConnected(),
-      reloadAgents: context.reloadAgents,
-      logger: context.logger,
+      getVirtualAgents: () => runtime.acpBridge.getVirtualAgents(),
+      isACPConnected: () => runtime.acpBridge.isConnected(),
+      reloadAgents: runtime.reloadAgents,
+      logger: runtime.logger,
     }),
   );
 
-  context.app.route('/acp', createACPRoutes(runtimeContext));
-  context.app.route('/agents', createAgentToolRoutes(runtimeContext));
-  context.app.route('/', createInvokeRoutes(runtimeContext));
-  context.app.route('/api/agents', createChatRoutes(runtimeContext));
-  context.app.route('/agents', createWorkflowRoutes(context.layoutService));
-  context.app.route(
+  app.route('/acp', createACPRoutes(runtime));
+  app.route('/agents', createAgentToolRoutes(runtime));
+  app.route('/', createInvokeRoutes(runtime));
+  app.route('/api/agents', createChatRoutes(runtime));
+  app.route('/agents', createWorkflowRoutes(runtime.layoutService));
+  app.route(
     '/api/projects',
     createProjectRoutes(
-      context.projectService,
-      context.storageAdapter,
-      context.configLoader.getProjectHomeDir(),
+      runtime.projectService,
+      runtime.storageAdapter,
+      runtime.configLoader.getProjectHomeDir(),
       {
         listAgentSlugs: async () =>
-          (await context.agentService.listAgents()).map((agent) => agent.slug),
+          (await runtime.agentService.listAgents()).map((agent) => agent.slug),
       },
     ),
   );
-  context.app.route(
-    '/api/providers',
-    createProviderRoutes(context.providerService),
-  );
-  context.app.route(
+  app.route('/api/providers', createProviderRoutes(runtime.providerService));
+  app.route(
     '/api/connections',
-    createConnectionRoutes(context.connectionService),
+    createConnectionRoutes(runtime.connectionService),
   );
-  context.app.get('/api/projects/:slug/conversations', async (routeContext) => {
+  app.get('/api/projects/:slug/conversations', async (routeContext) => {
     const limit = Number(routeContext.req.query('limit') || 50);
-    const adapter = context.memoryAdapters.values().next().value;
+    const adapter = runtime.memoryAdapters.values().next().value;
     if (!adapter) {
       return routeContext.json({ success: true, data: [] });
     }
@@ -319,52 +233,50 @@ export function configureRuntimeRoutes(
       data: conversations.slice(0, limit),
     });
   });
-  context.app.route(
+  app.route(
     '/api/projects/:slug/knowledge',
-    createKnowledgeRoutes(context.knowledgeService),
+    createKnowledgeRoutes(runtime.knowledgeService),
   );
-  context.app.route(
+  app.route(
     '/api/knowledge',
     createCrossProjectKnowledgeRoutes(
-      context.knowledgeService,
-      context.storageAdapter,
-      context.providerService,
+      runtime.knowledgeService,
+      runtime.storageAdapter,
+      runtime.providerService,
     ),
   );
-  context.app.route('/api/coding', createCodingRoutes(context.fileTreeService));
-  context.app.route(
-    '/api/templates',
-    createTemplateRoutes(context.storageAdapter),
-  );
-  context.app.route(
+  app.route('/api/coding', createCodingRoutes(runtime.fileTreeService));
+  app.route('/api/templates', createTemplateRoutes(runtime.storageAdapter));
+  app.route(
     '/config',
     createConfigRoutes(
-      context.configLoader,
-      context.logger,
-      context.eventBus,
-      context.reloadAgents,
+      runtime.configLoader,
+      runtime.logger,
+      runtime.eventBus,
+      runtime.reloadAgents,
     ),
   );
-  context.app.route(
+  app.route(
     '/bedrock',
     createBedrockRoutes(
-      () => context.modelCatalog!,
-      context.appConfig,
-      context.logger,
+      () => runtime.modelCatalog!,
+      runtime.appConfig,
+      runtime.logger,
     ),
   );
-  context.app.route('/api/branding', createBrandingRoutes());
-  context.app.route(
+  app.route('/api/branding', createBrandingRoutes());
+  app.route(
     '/monitoring',
     createMonitoringRoutes({
-      activeAgents: context.activeAgents as any,
-      agentStats: context.agentStats,
-      agentStatus: context.agentStatus as any,
-      memoryAdapters: context.memoryAdapters,
-      metricsLog: context.metricsLog,
-      monitoringEvents: context.monitoringEvents,
-      queryEventsFromDisk: context.queryEventsFromDisk,
-      acpBridge: context.acpBridge,
+      activeAgents: runtime.activeAgents as any,
+      agentStats: runtime.agentStats,
+      agentStatus: runtime.agentStatus as any,
+      memoryAdapters: runtime.memoryAdapters,
+      metricsLog: runtime.metricsLog,
+      monitoringEvents: runtime.monitoringEvents,
+      queryEventsFromDisk: (start, end, userId) =>
+        runtime.queryEventsFromDisk(start, end, userId),
+      acpBridge: runtime.acpBridge,
       resolveAgentModel: async (slug, agent) => {
         if (slug !== 'default') {
           return typeof agent.model === 'string'
@@ -372,7 +284,7 @@ export function configureRuntimeRoutes(
             : agent.model?.modelId;
         }
 
-        const configuredProviders = context.providerService
+        const configuredProviders = runtime.providerService
           .listProviderConnections()
           .filter(
             (connection) =>
@@ -380,14 +292,14 @@ export function configureRuntimeRoutes(
           );
 
         if (
-          !context.appConfig.defaultLLMProvider &&
+          !runtime.appConfig.defaultLLMProvider &&
           configuredProviders.length === 0
         ) {
           return 'Not configured';
         }
 
         try {
-          const { model } = await context.providerService.resolveProvider({});
+          const { model } = await runtime.providerService.resolveProvider({});
           return model || 'Not configured';
         } catch {
           return 'Not configured';
@@ -395,71 +307,62 @@ export function configureRuntimeRoutes(
       },
     }),
   );
-  context.app.route(
+  app.route(
     '',
     createOtlpReceiverRoutes((event) =>
-      context.monitoringEmitter.emitRaw(event),
+      runtime.monitoringEmitter.emitRaw(event),
     ),
   );
-  context.app.route(
+  app.route(
     '/agents',
     createConversationRoutes(
-      context.memoryAdapters,
-      context.logger,
-      context.agentFixedTokens,
-      context.agentTools,
-      context.configLoader,
-      context.appConfig,
-      context.modelCatalog,
-      context.createMemoryAdapter,
+      runtime.memoryAdapters,
+      runtime.logger,
+      runtime.agentFixedTokens,
+      runtime.agentTools,
+      runtime.configLoader,
+      runtime.appConfig,
+      runtime.modelCatalog,
+      runtime.createMemoryAdapter,
     ),
   );
-  context.app.route(
+  app.route(
     '/api/conversations',
     createGlobalConversationRoutes(
-      context.memoryAdapters,
-      context.storageAdapter,
-      context.logger,
+      runtime.memoryAdapters,
+      runtime.storageAdapter,
+      runtime.logger,
     ),
   );
 
   const { schedulerService, notificationService } =
-    configureRuntimeSupportServices(context);
-  context.app.route(
+    configureRuntimeSupportServices(runtime);
+  app.route(
     '/scheduler',
-    createSchedulerRoutes(schedulerService, context.logger),
+    createSchedulerRoutes(schedulerService, runtime.logger),
   );
-  context.app.route(
+  app.route(
     '/api/runs',
     createRunRoutes(
-      new RunService(context.orchestrationService, schedulerService),
-      context.logger,
+      new RunService(runtime.orchestrationService, schedulerService),
+      runtime.logger,
     ),
   );
   schedulerService.setNotificationService(notificationService);
-  context.app.route(
-    '/notifications',
-    createNotificationRoutes(notificationService),
-  );
-  context.app.route(
-    '/api/feedback',
-    createFeedbackRoutes(context.feedbackService),
-  );
-  context.app.route(
-    '/api/insights',
-    createInsightsRoutes(context.eventLogPath),
-  );
-  context.app.route('/api/voice', createVoiceRoutes(context.voiceService));
+  app.route('/notifications', createNotificationRoutes(notificationService));
+  app.route('/api/feedback', createFeedbackRoutes(runtime.feedbackService));
+  app.route('/api/insights', createInsightsRoutes(runtime.eventLogPath));
+  app.route('/api/voice', createVoiceRoutes(runtime.voiceService));
 
-  const promptRoutes = createPromptRoutes(promptService, context.logger, {
-    skillService: context.skillService,
-    getProjectHomeDir: () => context.configLoader.getProjectHomeDir(),
+  const promptRoutes = createPromptRoutes(promptService, runtime.logger, {
+    skillService: runtime.skillService,
+    getProjectHomeDir: () => runtime.configLoader.getProjectHomeDir(),
   });
   // Deprecated compat alias: "Prompts" was renamed to "Playbooks". No internal
   // consumers remain (the SDK calls /api/playbooks); /api/prompts is kept only
   // for external consumers that may still target the old path.
-  context.app.route('/api/prompts', promptRoutes);
-  context.app.route('/api/playbooks', promptRoutes);
+  app.route('/api/prompts', promptRoutes);
+  app.route('/api/playbooks', promptRoutes);
 
   return { schedulerService, notificationService };
 }
