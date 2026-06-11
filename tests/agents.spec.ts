@@ -89,7 +89,17 @@ async function seedAgentEditorRoutes(page: Page) {
       config: { executionClass: 'connected' },
       status: 'ready',
       prerequisites: [],
-      runtimeCatalog: { source: 'live' },
+      runtimeCatalog: {
+        source: 'live',
+        models: [
+          {
+            id: 'claude-sonnet-4-20250514',
+            name: 'Claude Sonnet 4',
+            originalId: 'claude-sonnet-4-20250514',
+          },
+        ],
+        fallbackModels: [],
+      },
     },
     {
       id: 'codex-runtime',
@@ -102,7 +112,17 @@ async function seedAgentEditorRoutes(page: Page) {
       config: { executionClass: 'connected' },
       status: 'ready',
       prerequisites: [],
-      runtimeCatalog: { source: 'live' },
+      runtimeCatalog: {
+        source: 'live',
+        models: [
+          {
+            id: 'gpt-5-codex',
+            name: 'GPT-5 Codex',
+            originalId: 'gpt-5-codex',
+          },
+        ],
+        fallbackModels: [],
+      },
     },
   ];
 
@@ -198,7 +218,15 @@ async function seedAgentEditorRoutes(page: Page) {
             name: 'Ollama',
             enabled: true,
             capabilities: ['llm'],
-            config: {},
+            config: {
+              modelOptions: [
+                {
+                  id: 'gpt-managed',
+                  name: 'GPT Managed',
+                  originalId: 'gpt-managed',
+                },
+              ],
+            },
             status: 'ready',
             prerequisites: [],
           },
@@ -590,11 +618,32 @@ test.describe('Agents', () => {
       page.getByRole('button', { name: 'Skills' }),
     ).not.toBeVisible();
     await page.getByRole('button', { name: 'Runtime', exact: true }).click();
-    await page.selectOption('#ae-runtime-connection', 'codex-runtime');
-    await page.getByLabel('Model ID').fill('gpt-5.5');
+
+    // The Model picker is the primary control; the raw connection fields stay
+    // collapsed behind Advanced while the config matches a pickable model.
+    const modelPicker = page.getByRole('combobox', {
+      name: 'Model',
+      exact: true,
+    });
+    await expect(modelPicker).toBeVisible();
+    await expect(
+      page.getByText('Choose which AI model this agent uses.'),
+    ).toBeVisible();
+    await expect(page.getByLabel('Runtime Connection')).not.toBeVisible();
+    await expect(page.getByLabel('Model ID')).not.toBeVisible();
+
+    await modelPicker.selectOption({ label: 'GPT-5 Codex' });
     await page.selectOption('#ae-codex-effort', 'high');
     await page.getByText('Enable fast mode').click();
     await expect(page.getByLabel('Enable fast mode')).toBeChecked();
+
+    // Advanced still exposes the raw runtime/model fields.
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await expect(page.getByLabel('Runtime Connection')).toHaveValue(
+      'codex-runtime',
+    );
+    await page.getByLabel('Model ID').fill('gpt-5.5');
+    await expect(modelPicker).toHaveValue('__custom__');
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page.getByLabel('Model ID')).toHaveValue('gpt-5.5');
 

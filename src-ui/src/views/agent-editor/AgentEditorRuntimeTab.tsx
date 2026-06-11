@@ -6,6 +6,7 @@ import {
   useModelConnectionsQuery,
   useRuntimeConnectionsQuery,
 } from '@stallion-ai/sdk';
+import { useEffect, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import {
   connectionStatusLabel,
@@ -14,6 +15,12 @@ import {
   preferredConnectedRuntime,
   runtimeCatalogSourceLabel,
 } from '../../utils/execution';
+import {
+  buildModelPickerGroups,
+  CUSTOM_MODEL_PICKER_KEY,
+  findModelPickerOption,
+  type ModelPickerOption,
+} from './modelPicker';
 import type { AgentEditorFormProps } from './types';
 
 export function AgentEditorRuntimeTab({
@@ -22,12 +29,17 @@ export function AgentEditorRuntimeTab({
   locked,
   onNavigate,
 }: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked' | 'onNavigate'>) {
-  const { data: runtimeConnections = [] } = useRuntimeConnectionsQuery() as {
-    data?: RuntimeConnectionView[];
-  };
-  const { data: modelConnections = [] } = useModelConnectionsQuery() as {
-    data?: ConnectionConfig[];
-  };
+  const { data: runtimeConnections = [], isLoading: runtimesLoading } =
+    useRuntimeConnectionsQuery() as {
+      data?: RuntimeConnectionView[];
+      isLoading?: boolean;
+    };
+  const { data: modelConnections = [], isLoading: modelsLoading } =
+    useModelConnectionsQuery() as {
+      data?: ConnectionConfig[];
+      isLoading?: boolean;
+    };
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const availableRuntimeConnections = runtimeConnections.filter(
     (connection) =>
@@ -59,6 +71,39 @@ export function AgentEditorRuntimeTab({
       connection.enabled && connection.capabilities.includes('llm'),
   );
 
+  const pickerGroups = buildModelPickerGroups({
+    runtimeConnections: availableRuntimeConnections,
+    modelConnections: readyModelConnections,
+  });
+  const connectionsLoaded = !runtimesLoading && !modelsLoading;
+  const pickedOption = findModelPickerOption(pickerGroups, {
+    runtimeConnectionId: selectedRuntimeId,
+    modelConnectionId: form.execution.modelConnectionId,
+    modelId: form.modelId,
+  });
+  const configIsCustom = connectionsLoaded && !pickedOption;
+
+  useEffect(() => {
+    if (configIsCustom) {
+      setAdvancedOpen(true);
+    }
+  }, [configIsCustom]);
+
+  const applyPickerOption = (option: ModelPickerOption) =>
+    setForm((current) => ({
+      ...current,
+      modelId: option.modelId,
+      execution: {
+        runtimeConnectionId: option.runtimeConnectionId,
+        modelConnectionId:
+          option.kind === 'managed' ? option.modelConnectionId : '',
+        runtimeOptions:
+          option.runtimeConnectionId === current.execution.runtimeConnectionId
+            ? current.execution.runtimeOptions
+            : {},
+      },
+    }));
+
   return (
     <div className="agent-editor__section">
       <div className="agent-editor__section-header">
@@ -78,46 +123,40 @@ export function AgentEditorRuntimeTab({
       </div>
 
       <div className="editor-field">
-        <label className="editor-label" htmlFor="ae-runtime-connection">
-          Runtime Connection
+        <label className="editor-label" htmlFor="ae-model">
+          Model
         </label>
         <select
-          id="ae-runtime-connection"
+          id="ae-model"
           className="editor-input"
-          value={selectedRuntimeId}
+          value={pickedOption?.key ?? CUSTOM_MODEL_PICKER_KEY}
           disabled={locked}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              execution: {
-                runtimeConnectionId: event.target.value,
-                modelConnectionId: isManagedRuntimeConnectionId(
-                  event.target.value,
-                  availableRuntimeConnections,
-                )
-                  ? current.execution.modelConnectionId
-                  : '',
-                runtimeOptions:
-                  event.target.value === current.execution.runtimeConnectionId
-                    ? current.execution.runtimeOptions
-                    : {},
-              },
-            }))
-          }
+          onChange={(event) => {
+            const option = pickerGroups
+              .flatMap((group) => group.options)
+              .find((candidate) => candidate.key === event.target.value);
+            if (option) {
+              applyPickerOption(option);
+            }
+          }}
         >
-          {availableRuntimeConnections.map((connection) => (
-            <option key={connection.id} value={connection.id}>
-              {connection.name}
+          {!pickedOption && (
+            <option value={CUSTOM_MODEL_PICKER_KEY}>
+              Custom configuration (set in Advanced)
             </option>
+          )}
+          {pickerGroups.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.options.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <span className="editor-hint">
-          {selectedRuntime?.description ||
-            (selectedRuntimeId === 'claude-runtime'
-              ? 'Runs via the Claude Agent SDK. Requires ANTHROPIC_API_KEY.'
-              : selectedRuntimeId === 'codex-runtime'
-                ? 'Runs via the Codex CLI. Requires Codex installed and OPENAI_API_KEY.'
-                : 'Runs via Stallion\u2019s built-in managed runtime using the selected model connection (Bedrock, OpenAI-compatible, or Ollama).')}
+          Choose which AI model this agent uses.
         </span>
         {selectedRuntime && (
           <div className="agent-runtime-card__meta">
@@ -141,69 +180,6 @@ export function AgentEditorRuntimeTab({
             )}
           </div>
         )}
-      </div>
-
-      {needsModelConnection && (
-        <div className="editor-field">
-          <label className="editor-label" htmlFor="ae-model-connection">
-            Model Connection
-          </label>
-          <select
-            id="ae-model-connection"
-            className="editor-input"
-            value={form.execution.modelConnectionId}
-            disabled={locked}
-            onChange={(event) =>
-              setForm((current) => ({
-                ...current,
-                execution: {
-                  ...current.execution,
-                  modelConnectionId: event.target.value,
-                },
-              }))
-            }
-          >
-            <option value="">Use app default</option>
-            {readyModelConnections.map((connection) => (
-              <option key={connection.id} value={connection.id}>
-                {connection.name}
-              </option>
-            ))}
-          </select>
-          <span className="editor-hint">
-            Which model connection to use for the managed runtime. Leave blank
-            to use the app default.
-          </span>
-        </div>
-      )}
-
-      <div className="editor-field">
-        <label className="editor-label" htmlFor="ae-model-id">
-          Model ID
-        </label>
-        <input
-          id="ae-model-id"
-          type="text"
-          className="editor-input"
-          name="modelId"
-          value={form.modelId}
-          onChange={(event) =>
-            setForm((current) => ({ ...current, modelId: event.target.value }))
-          }
-          placeholder={
-            selectedRuntimeId === 'claude-runtime'
-              ? 'e.g. claude-opus-4-6'
-              : selectedRuntimeId === 'codex-runtime'
-                ? 'e.g. codex-mini'
-                : isManagedRuntimeConnectionId(selectedRuntimeId)
-                  ? 'e.g. us.anthropic.claude-sonnet-4-20250514-v1:0 or gpt-4.1'
-                  : 'Model ID (leave blank for runtime default)'
-          }
-          disabled={locked}
-        />
-        <span className="editor-hint">
-          Leave blank to use the runtime&apos;s default model.
-        </span>
       </div>
 
       {selectedRuntimeId === 'claude-runtime' && (
@@ -329,6 +305,135 @@ export function AgentEditorRuntimeTab({
             </span>
           </div>
         </>
+      )}
+
+      <button
+        type="button"
+        className="agent-editor__section-toggle"
+        onClick={() => setAdvancedOpen((open) => !open)}
+        aria-expanded={advancedOpen}
+      >
+        <span>Advanced</span>
+        <span
+          className={`agent-editor__chevron${advancedOpen ? ' agent-editor__chevron--open' : ''}`}
+        >
+          ›
+        </span>
+      </button>
+
+      {advancedOpen && (
+        <div className="agent-editor__advanced-content">
+          <div className="editor-field">
+            <label className="editor-label" htmlFor="ae-runtime-connection">
+              Runtime Connection
+            </label>
+            <select
+              id="ae-runtime-connection"
+              className="editor-input"
+              value={selectedRuntimeId}
+              disabled={locked}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  execution: {
+                    runtimeConnectionId: event.target.value,
+                    modelConnectionId: isManagedRuntimeConnectionId(
+                      event.target.value,
+                      availableRuntimeConnections,
+                    )
+                      ? current.execution.modelConnectionId
+                      : '',
+                    runtimeOptions:
+                      event.target.value ===
+                      current.execution.runtimeConnectionId
+                        ? current.execution.runtimeOptions
+                        : {},
+                  },
+                }))
+              }
+            >
+              {availableRuntimeConnections.map((connection) => (
+                <option key={connection.id} value={connection.id}>
+                  {connection.name}
+                </option>
+              ))}
+            </select>
+            <span className="editor-hint">
+              {selectedRuntime?.description ||
+                (selectedRuntimeId === 'claude-runtime'
+                  ? 'Runs via the Claude Agent SDK. Requires ANTHROPIC_API_KEY.'
+                  : selectedRuntimeId === 'codex-runtime'
+                    ? 'Runs via the Codex CLI. Requires Codex installed and OPENAI_API_KEY.'
+                    : 'Runs via Stallion’s built-in managed runtime using the selected model connection (Bedrock, OpenAI-compatible, or Ollama).')}
+            </span>
+          </div>
+
+          {needsModelConnection && (
+            <div className="editor-field">
+              <label className="editor-label" htmlFor="ae-model-connection">
+                Model Connection
+              </label>
+              <select
+                id="ae-model-connection"
+                className="editor-input"
+                value={form.execution.modelConnectionId}
+                disabled={locked}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    execution: {
+                      ...current.execution,
+                      modelConnectionId: event.target.value,
+                    },
+                  }))
+                }
+              >
+                <option value="">Use app default</option>
+                {readyModelConnections.map((connection) => (
+                  <option key={connection.id} value={connection.id}>
+                    {connection.name}
+                  </option>
+                ))}
+              </select>
+              <span className="editor-hint">
+                Which model connection to use for the managed runtime. Leave
+                blank to use the app default.
+              </span>
+            </div>
+          )}
+
+          <div className="editor-field">
+            <label className="editor-label" htmlFor="ae-model-id">
+              Model ID
+            </label>
+            <input
+              id="ae-model-id"
+              type="text"
+              className="editor-input"
+              name="modelId"
+              value={form.modelId}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  modelId: event.target.value,
+                }))
+              }
+              placeholder={
+                selectedRuntimeId === 'claude-runtime'
+                  ? 'e.g. claude-opus-4-6'
+                  : selectedRuntimeId === 'codex-runtime'
+                    ? 'e.g. codex-mini'
+                    : isManagedRuntimeConnectionId(selectedRuntimeId)
+                      ? 'e.g. us.anthropic.claude-sonnet-4-20250514-v1:0 or gpt-4.1'
+                      : 'Model ID (leave blank for runtime default)'
+              }
+              disabled={locked}
+            />
+            <span className="editor-hint">
+              Leave blank to use the runtime&apos;s default model.
+            </span>
+          </div>
+        </div>
       )}
     </div>
   );

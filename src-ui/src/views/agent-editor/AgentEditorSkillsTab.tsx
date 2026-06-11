@@ -32,7 +32,7 @@ export function AgentEditorSkillsTab({
               <button
                 type="button"
                 className="editor-enrich-btn"
-                onClick={() => onNavigate({ type: 'skills' })}
+                onClick={() => onNavigate({ type: 'registry', tab: 'skills' })}
               >
                 + new
               </button>
