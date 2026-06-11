@@ -3,17 +3,17 @@
  */
 
 import type { SystemStatus } from '@stallion-ai/sdk';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let currentStatus: SystemStatus | null = null;
-const navigate = vi.fn();
+let statusIsError = false;
 
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({
     data: currentStatus,
     isLoading: false,
-    isError: false,
+    isError: statusIsError,
   }),
 }));
 
@@ -28,12 +28,6 @@ vi.mock('@stallion-ai/connect', () => ({
   }),
   ConnectionManagerModal: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div>Connection manager</div> : null,
-}));
-
-vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({
-    navigate,
-  }),
 }));
 
 vi.mock('@stallion-ai/sdk', () => ({
@@ -86,89 +80,57 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 describe('OnboardingGate', () => {
   beforeEach(() => {
     currentStatus = createStatus();
-    navigate.mockReset();
+    statusIsError = false;
   });
 
-  test('re-shows the setup banner when status becomes more actionable after dismissal', () => {
+  test('renders the app without a blocking setup launcher when no model is configured', () => {
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+
+    // Model-setup guidance moved into the chat empty state (ChatSetupNotice);
+    // the gate only blocks for server-connect failures.
+    expect(screen.getByText('App')).toBeTruthy();
+    expect(screen.queryByTestId('setup-launcher')).toBeNull();
+    expect(screen.queryByText('Connect an AI model to get started')).toBeNull();
+  });
+
+  test('blocks with a full-screen error when the server was never reachable', () => {
+    currentStatus = null;
+    statusIsError = true;
+
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+
+    expect(screen.getByText("Can't reach server")).toBeTruthy();
+    expect(screen.queryByText('App')).toBeNull();
+  });
+
+  test('keeps the app usable with a reconnect banner after losing a working connection', () => {
+    currentStatus = createStatus({ ready: true });
     const { rerender } = render(
       <OnboardingGate>
         <div>App</div>
       </OnboardingGate>,
     );
 
-    expect(screen.getByTestId('setup-launcher')).toBeTruthy();
-    expect(screen.getByText('Connect an AI model to get started')).toBeTruthy();
+    expect(screen.getByText('App')).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText('Dismiss setup launcher'));
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentStatus = createStatus({
-      providers: {
-        configuredChatReady: false,
-        configured: [],
-        detected: {
-          ollama: true,
-          bedrock: false,
-        },
-      },
-      recommendation: {
-        code: 'detected-provider',
-        type: 'providers',
-        actionLabel: 'Add Ollama connection',
-        title: 'Ollama is available',
-        detail:
-          'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
-        detectedProviderType: 'ollama',
-        detectedProviderLabel: 'Ollama',
-      },
-    });
-
+    currentStatus = null;
+    statusIsError = true;
     rerender(
       <OnboardingGate>
         <div>App</div>
       </OnboardingGate>,
     );
 
-    expect(screen.getByTestId('setup-launcher')).toBeTruthy();
-    expect(screen.getByText('Ollama is available')).toBeTruthy();
-  });
-
-  test('routes setup actions to provider setup instead of the server connection modal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Manage Connections'));
-
-    expect(navigate).toHaveBeenCalledWith('/connections/providers');
-    expect(screen.queryByText('Connection manager')).toBeNull();
-  });
-
-  test('routes runtime-only setup actions to runtime connections', () => {
-    currentStatus = createStatus({
-      recommendation: {
-        code: 'runtime-only',
-        type: 'runtimes',
-        actionLabel: 'Review runtimes',
-        title: 'A runtime is available before chat is configured',
-        detail:
-          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
-      },
-      clis: {
-        codex: true,
-      },
-    });
-
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Review Runtimes'));
-
-    expect(navigate).toHaveBeenCalledWith('/connections/runtimes');
+    expect(screen.getByText('App')).toBeTruthy();
+    expect(screen.getByText('Local server')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
   });
 });

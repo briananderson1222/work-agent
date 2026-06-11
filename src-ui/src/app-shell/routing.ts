@@ -191,11 +191,16 @@ export function resolveViewFromPath(
   if (lastProject) {
     return { type: 'project', slug: lastProject };
   }
-  return { type: 'project-new' };
+  // No persisted project state yet (first run): stay on the home view while
+  // the home effect resolves the seeded chat project. Project creation stays
+  // reachable explicitly via /projects/new, Cmd/Ctrl+N, and the sidebar.
+  return { type: 'home' };
 }
 
 export function getPathForView(view: NavigationView): string | null {
   switch (view.type) {
+    case 'home':
+      return '/';
     case 'agents':
       return '/agents';
     case 'prompts':

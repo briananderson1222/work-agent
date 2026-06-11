@@ -1,3 +1,4 @@
+import { FullScreenLoader } from '@stallion-ai/sdk';
 import { NewProjectModal } from '../components/NewProjectModal';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { ProfilePage } from '../pages/ProfilePage';
@@ -41,6 +42,11 @@ export function AppViewContent({
   onNavigateHome: () => void;
   onSettingsSaved: () => void;
 }) {
+  if (currentView.type === 'home') {
+    // Root route while the home effect resolves the last-viewed or seeded
+    // project chat — never flash the project-creation form here.
+    return <FullScreenLoader label="workspace" />;
+  }
   if (
     currentView.type === 'agents' ||
     currentView.type === 'agent-detail' ||

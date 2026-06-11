@@ -5,13 +5,13 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
-/** Dismiss the first-run setup launcher overlay if it is covering the app. */
+/**
+ * The first-run setup launcher overlay was folded into the chat empty state
+ * (ChatSetupNotice) and no longer covers the app. This guard stays so the
+ * mobile flows fail loudly if a blocking overlay ever returns.
+ */
 async function dismissSetupLauncher(page: Page) {
-  const dismiss = page.getByRole('button', { name: 'Continue Without Setup' });
-  if (await dismiss.count()) {
-    await dismiss.click();
-    await page.waitForTimeout(300);
-  }
+  await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
 }
 
 test.describe('Android — Mobile Layout', () => {

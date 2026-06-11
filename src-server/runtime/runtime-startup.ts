@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { BUILTIN_KNOWLEDGE_NAMESPACES } from '@stallion-ai/contracts/knowledge';
 import { UsageAggregator } from '../analytics/usage-aggregator.js';
-import { startupDefaultSelection } from '../telemetry/metrics.js';
+import {
+  onboardingProjectSeed,
+  startupDefaultSelection,
+} from '../telemetry/metrics.js';
 
 const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
+
+export const SEED_PROJECT_SLUG = 'welcome';
+export const SEED_LAYOUT_SLUG = 'chat';
 
 interface RuntimeStartupLogger {
   info: (message: string, meta?: Record<string, unknown>) => void;
@@ -13,6 +20,8 @@ interface RuntimeStartupStorageAdapter {
   listProjects(): Array<{ slug: string }>;
   listProviderConnections(): any[];
   saveProviderConnection(connection: any): void;
+  saveProject(config: any): void;
+  saveLayout(projectSlug: string, config: any): void;
 }
 
 interface RuntimeStartupConfigLoader {
@@ -188,6 +197,74 @@ export async function seedRuntimeDefaultProviderConnection(
   }
 }
 
+/**
+ * First-boot chat seed: when no projects exist at all, create one project with
+ * a single chat layout bound to the virtual `default` agent so a fresh install
+ * lands in a usable chat instead of a project-creation form.
+ *
+ * Idempotent by construction — it only fires when zero projects exist, so it
+ * can never duplicate itself or overwrite a user project. The `default` agent
+ * is addressable before materialization (the enriched agents route serves a
+ * virtual spec for it), so the layout binding is safe on a clean home.
+ */
+export function seedRuntimeDefaultProject(context: {
+  storageAdapter: Pick<
+    RuntimeStartupStorageAdapter,
+    'listProjects' | 'saveProject' | 'saveLayout'
+  >;
+  logger: RuntimeStartupLogger;
+}): void {
+  const existingProjects = context.storageAdapter.listProjects();
+  if (existingProjects.length > 0) {
+    onboardingProjectSeed.add(1, {
+      outcome: 'skipped',
+      reason: 'projects_exist',
+    });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  try {
+    context.storageAdapter.saveProject({
+      id: randomUUID(),
+      name: 'Get Started',
+      slug: SEED_PROJECT_SLUG,
+      icon: '💬',
+      description:
+        'Chat with the built-in Stallion agent. Add a working directory or more layouts whenever you need them.',
+      knowledgeNamespaces: [...BUILTIN_KNOWLEDGE_NAMESPACES],
+      createdAt: now,
+      updatedAt: now,
+    });
+    context.storageAdapter.saveLayout(SEED_PROJECT_SLUG, {
+      id: randomUUID(),
+      projectSlug: SEED_PROJECT_SLUG,
+      type: 'chat',
+      name: 'Chat',
+      slug: SEED_LAYOUT_SLUG,
+      icon: '💬',
+      description: 'Talk to the Stallion agent.',
+      config: { defaultAgent: 'default' },
+      createdAt: now,
+      updatedAt: now,
+    });
+    context.logger.info('Seeded default chat project for first boot', {
+      project: SEED_PROJECT_SLUG,
+      layout: SEED_LAYOUT_SLUG,
+    });
+    onboardingProjectSeed.add(1, {
+      outcome: 'seeded',
+      reason: 'no_projects',
+    });
+  } catch (error) {
+    context.logger.debug('Failed to seed default chat project', { error });
+    onboardingProjectSeed.add(1, {
+      outcome: 'error',
+      reason: 'seed_failure',
+    });
+  }
+}
+
 export async function prepareRuntimeStartup(
   context: RuntimeStartupContext,
 ): Promise<UsageAggregator> {
@@ -221,6 +298,7 @@ export async function prepareRuntimeStartup(
 
   await context.runStartupMigrations?.(context.projectHomeDir);
   await seedRuntimeDefaultProviderConnection(context);
+  seedRuntimeDefaultProject(context);
 
   return usageAggregator;
 }

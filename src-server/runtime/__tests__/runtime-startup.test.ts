@@ -3,6 +3,9 @@ import {
   getActiveRuntimeProjectSlug,
   initializeRuntimeUsageAggregator,
   prepareRuntimeStartup,
+  SEED_LAYOUT_SLUG,
+  SEED_PROJECT_SLUG,
+  seedRuntimeDefaultProject,
   seedRuntimeDefaultProviderConnection,
   shouldRegisterRuntimeDefaultSkillRegistry,
 } from '../runtime-startup.js';
@@ -194,6 +197,103 @@ describe('seedRuntimeDefaultProviderConnection', () => {
   });
 });
 
+describe('seedRuntimeDefaultProject', () => {
+  function createProjectStorage() {
+    const projects: Array<{ slug: string }> = [];
+    const layouts: Array<{ projectSlug: string; config: any }> = [];
+    return {
+      projects,
+      layouts,
+      adapter: {
+        listProjects: vi.fn(() => projects),
+        saveProject: vi.fn((config: any) => {
+          projects.push(config);
+        }),
+        saveLayout: vi.fn((projectSlug: string, config: any) => {
+          layouts.push({ projectSlug, config });
+        }),
+      },
+    };
+  }
+
+  test('seeds one chat project bound to the default agent when no projects exist', () => {
+    const storage = createProjectStorage();
+    const logger = { info: vi.fn(), debug: vi.fn() };
+
+    seedRuntimeDefaultProject({
+      storageAdapter: storage.adapter,
+      logger,
+    });
+
+    expect(storage.adapter.saveProject).toHaveBeenCalledTimes(1);
+    expect(storage.projects[0]).toEqual(
+      expect.objectContaining({
+        slug: SEED_PROJECT_SLUG,
+        name: 'Get Started',
+      }),
+    );
+    expect(storage.projects[0].workingDirectory).toBeUndefined();
+    expect(storage.adapter.saveLayout).toHaveBeenCalledTimes(1);
+    expect(storage.layouts[0]).toEqual({
+      projectSlug: SEED_PROJECT_SLUG,
+      config: expect.objectContaining({
+        slug: SEED_LAYOUT_SLUG,
+        type: 'chat',
+        projectSlug: SEED_PROJECT_SLUG,
+        config: { defaultAgent: 'default' },
+      }),
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      'Seeded default chat project for first boot',
+      { project: SEED_PROJECT_SLUG, layout: SEED_LAYOUT_SLUG },
+    );
+  });
+
+  test('is idempotent — a second boot does not duplicate the seed', () => {
+    const storage = createProjectStorage();
+    const logger = { info: vi.fn(), debug: vi.fn() };
+
+    seedRuntimeDefaultProject({ storageAdapter: storage.adapter, logger });
+    seedRuntimeDefaultProject({ storageAdapter: storage.adapter, logger });
+
+    expect(storage.adapter.saveProject).toHaveBeenCalledTimes(1);
+    expect(storage.adapter.saveLayout).toHaveBeenCalledTimes(1);
+    expect(storage.projects).toHaveLength(1);
+  });
+
+  test('never seeds when a user project already exists', () => {
+    const storage = createProjectStorage();
+    storage.projects.push({ slug: 'my-existing-project' });
+    const logger = { info: vi.fn(), debug: vi.fn() };
+
+    seedRuntimeDefaultProject({ storageAdapter: storage.adapter, logger });
+
+    expect(storage.adapter.saveProject).not.toHaveBeenCalled();
+    expect(storage.adapter.saveLayout).not.toHaveBeenCalled();
+  });
+
+  test('logs instead of throwing when the seed write fails', () => {
+    const logger = { info: vi.fn(), debug: vi.fn() };
+
+    expect(() =>
+      seedRuntimeDefaultProject({
+        storageAdapter: {
+          listProjects: () => [],
+          saveProject: () => {
+            throw new Error('disk full');
+          },
+          saveLayout: vi.fn(),
+        },
+        logger,
+      }),
+    ).not.toThrow();
+    expect(logger.debug).toHaveBeenCalledWith(
+      'Failed to seed default chat project',
+      { error: expect.any(Error) },
+    );
+  });
+});
+
 describe('prepareRuntimeStartup', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -295,6 +395,44 @@ describe('prepareRuntimeStartup', () => {
     expect(storageAdapter.saveProviderConnection).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'ollama',
+      }),
+    );
+  });
+
+  test('seeds the first-boot chat project when migrations leave zero projects', async () => {
+    const timers: NodeJS.Timeout[] = [];
+    const projects: Array<{ slug: string }> = [];
+    const storageAdapter = {
+      listProjects: vi.fn(() => projects),
+      listProviderConnections: vi.fn(() => [{ id: 'existing' }]),
+      saveProviderConnection: vi.fn(),
+      saveProject: vi.fn((config: any) => {
+        projects.push(config);
+      }),
+      saveLayout: vi.fn(),
+    };
+
+    await prepareRuntimeStartup({
+      projectHomeDir: '/tmp/project',
+      appConfig: {},
+      storageAdapter: storageAdapter as any,
+      configLoader: { loadPluginOverrides: vi.fn(async () => ({})) },
+      skillService: { discoverSkills: vi.fn(async () => {}) },
+      logger: { info: vi.fn(), debug: vi.fn() },
+      timers,
+      checkOllamaAvailability: async () => false,
+      createUsageAggregator: () =>
+        ({ fullRescan: vi.fn(async () => {}) }) as any,
+    });
+
+    expect(storageAdapter.saveProject).toHaveBeenCalledWith(
+      expect.objectContaining({ slug: SEED_PROJECT_SLUG }),
+    );
+    expect(storageAdapter.saveLayout).toHaveBeenCalledWith(
+      SEED_PROJECT_SLUG,
+      expect.objectContaining({
+        slug: SEED_LAYOUT_SLUG,
+        config: { defaultAgent: 'default' },
       }),
     );
   });

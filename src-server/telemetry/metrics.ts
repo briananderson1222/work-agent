@@ -160,6 +160,14 @@ export const startupDefaultSelection = meter.createCounter(
   },
 );
 
+export const onboardingProjectSeed = meter.createCounter(
+  'stallion.onboarding.project_seed',
+  {
+    description:
+      'First-boot default project and chat layout seeding decisions, by outcome and reason',
+  },
+);
+
 export const chatStartGate = meter.createCounter('stallion.chat.start_gate', {
   description:
     'Chat session start gate outcomes by agent/runtime class and reason',

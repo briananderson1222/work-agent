@@ -79,7 +79,8 @@ function App() {
     } else if (lastProject) {
       setCurrentView({ type: 'project', slug: lastProject });
     } else {
-      setCurrentView({ type: 'project-new' });
+      // The home effect resolves '/' to the seeded chat once projects load.
+      setCurrentView({ type: 'home' });
     }
     navigate('/');
   }, [lastProject, lastProjectLayout, navigate]);
@@ -180,17 +181,22 @@ function App() {
       return;
     }
 
+    // First project's first layout — on a fresh install this is the seeded
+    // chat ('welcome'/'chat'). setLayout persists lastProject/lastProjectLayout
+    // so reload restores it.
     if (firstProjectSlug && firstProjectLayouts.length > 0) {
       setLayout(firstProjectSlug, firstProjectLayouts[0].slug);
       return;
     }
 
     if (firstProjectSlug) {
-      navigate(`/projects/${firstProjectSlug}`);
+      navigateToView({ type: 'project', slug: firstProjectSlug });
       return;
     }
 
-    navigate('/projects/new');
+    // No projects at all (seed failed or user deleted everything): fall back
+    // to explicit project creation.
+    navigateToView({ type: 'project-new' });
   }, [
     projects,
     projectsLoading,
@@ -200,7 +206,7 @@ function App() {
     setLayout,
     lastProject,
     lastProjectLayout,
-    navigate,
+    navigateToView,
   ]);
 
   const handleSettingsSaved = () => {

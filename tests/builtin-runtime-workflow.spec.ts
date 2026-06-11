@@ -270,14 +270,13 @@ async function openRuntimeSession(
   await expect(page.locator('.chat-dock__tab-list')).toContainText(runtimeName);
 }
 
+/**
+ * First-run model setup renders inside the chat empty state (ChatSetupNotice)
+ * and never blocks the dock. Guard that the legacy blocking launcher stays
+ * gone before driving dock interactions.
+ */
 async function dismissSetupLauncher(page: import('@playwright/test').Page) {
-  const continueBtn = page.getByRole('button', {
-    name: 'Continue Without Setup',
-  });
-  if (await continueBtn.isVisible().catch(() => false)) {
-    await continueBtn.click({ force: true });
-    await expect(continueBtn).not.toBeVisible({ timeout: 5_000 });
-  }
+  await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
 }
 
 test.describe('Built-in runtime chat workflows', () => {

@@ -1,9 +1,11 @@
 import type { SystemStatus } from '@stallion-ai/sdk';
 import { describe, expect, test } from 'vitest';
 import {
+  buildChatSetupNoticeContent,
   buildSetupBannerContent,
   configuredLlmProviders,
   setupBannerVariant,
+  setupTargetPath,
   shouldShowSetupBanner,
 } from '../components/onboardingGateUtils';
 
@@ -270,5 +272,136 @@ describe('onboardingGateUtils', () => {
       badges: [],
       actionTarget: 'runtimes',
     });
+  });
+
+  test('maps setup action targets to their Connections routes', () => {
+    expect(setupTargetPath('providers')).toBe('/connections/providers');
+    expect(setupTargetPath('runtimes')).toBe('/connections/runtimes');
+    expect(setupTargetPath('connections')).toBe('/connections');
+  });
+});
+
+describe('buildChatSetupNoticeContent', () => {
+  test('rephrases the unconfigured variant around the first chat message', () => {
+    expect(buildChatSetupNoticeContent(createStatus())).toEqual({
+      title: 'Connect an AI model to send your first message',
+      description:
+        'Add a model connection in Connections to start chatting. You can connect other AI providers later.',
+      actionLabel: 'Manage Connections',
+      badges: [],
+      actionTarget: 'providers',
+    });
+  });
+
+  test('keeps the detected-provider content unchanged', () => {
+    const status = createStatus({
+      providers: {
+        configuredChatReady: false,
+        configured: [],
+        detected: {
+          ollama: true,
+          bedrock: false,
+        },
+      },
+      recommendation: {
+        code: 'detected-provider',
+        type: 'providers',
+        actionLabel: 'Add Ollama connection',
+        title: 'Ollama is available',
+        detail:
+          'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
+        detectedProviderType: 'ollama',
+        detectedProviderLabel: 'Ollama',
+      },
+      ready: true,
+    });
+
+    expect(buildChatSetupNoticeContent(status)).toEqual(
+      buildSetupBannerContent(status),
+    );
+  });
+
+  test('keeps the configured-no-chat content unchanged', () => {
+    const status = createStatus({
+      providers: {
+        configuredChatReady: false,
+        configured: [
+          {
+            id: 'bedrock-default',
+            type: 'bedrock',
+            enabled: false,
+            capabilities: ['llm'],
+          },
+        ],
+        detected: {
+          ollama: false,
+          bedrock: true,
+        },
+      },
+      recommendation: {
+        code: 'configured-no-chat',
+        type: 'providers',
+        actionLabel: 'Manage model connections',
+        title: 'No chat-capable connection is enabled',
+        detail:
+          'Model connections are configured, but none can run chat yet. Enable or repair a model connection in Connections.',
+      },
+    });
+
+    expect(buildChatSetupNoticeContent(status)).toEqual(
+      buildSetupBannerContent(status),
+    );
+    expect(buildChatSetupNoticeContent(status)?.title).toBe(
+      'Connect an AI model to start chatting',
+    );
+  });
+
+  test('keeps the runtime-only content unchanged', () => {
+    const status = createStatus({
+      recommendation: {
+        code: 'runtime-only',
+        type: 'runtimes',
+        actionLabel: 'Review runtimes',
+        title: 'A runtime is available before chat is configured',
+        detail:
+          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+      },
+      clis: { codex: true },
+    });
+
+    expect(buildChatSetupNoticeContent(status)).toEqual(
+      buildSetupBannerContent(status),
+    );
+  });
+
+  test('returns null once a chat-ready model is configured', () => {
+    const status = createStatus({
+      providers: {
+        configuredChatReady: true,
+        configured: [
+          {
+            id: 'ollama-local',
+            type: 'ollama',
+            enabled: true,
+            capabilities: ['llm', 'embedding'],
+          },
+        ],
+        detected: {
+          ollama: true,
+          bedrock: false,
+        },
+      },
+      recommendation: {
+        code: 'configured-chat-ready',
+        type: 'providers',
+        actionLabel: 'Review model connections',
+        title: 'A chat-capable model connection is already configured',
+        detail:
+          'Stallion can already route chat through ollama. Review connections if you want to change the default.',
+      },
+      ready: true,
+    });
+
+    expect(buildChatSetupNoticeContent(status)).toBeNull();
   });
 });

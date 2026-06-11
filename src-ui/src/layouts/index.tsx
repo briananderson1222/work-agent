@@ -1,5 +1,6 @@
 import { FullScreenError, LayoutHeader } from '@stallion-ai/sdk';
 import { log } from '@/utils/logger';
+import { ChatSetupNotice } from '../components/ChatSetupNotice';
 import { pluginRegistry } from '../core/PluginRegistry';
 import type {
   AgentQuickPrompt,
@@ -59,6 +60,7 @@ const DefaultLayout: AgentLayoutComponent = ({ layout, onShowChat }) => (
           Open Chat
         </button>
       </div>
+      <ChatSetupNotice />
     </div>
   </div>
 );

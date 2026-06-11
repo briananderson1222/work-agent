@@ -183,9 +183,8 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
             <p className="new-project-modal__eyebrow">Project Setup</p>
             <h3 className="new-project-modal__title">New Project</h3>
             <p className="new-project-modal__subtitle">
-              Start with the workspace folder. The project name follows the
-              selected path until you edit it, and the icon gets a best-effort
-              suggestion from the folder shape.
+              Name your project and start working. Attaching a working directory
+              is optional — add one whenever you want file-aware workflows.
             </p>
           </div>
           <button
@@ -199,67 +198,6 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
         </div>
 
         <form className="new-project-modal__form" onSubmit={handleCreate}>
-          <div className="new-project-modal__hero">
-            <section className="new-project-modal__panel new-project-modal__panel--featured">
-              <h4 className="new-project-modal__panel-title">
-                Working directory first
-              </h4>
-              <p className="new-project-modal__panel-copy">
-                Point Stallion at the folder you actually want to work in. The
-                project metadata can be refined after the path is chosen.
-              </p>
-              <div className="editor-field">
-                <label className="editor-label">
-                  Working Directory
-                  <span className="editor-hint"> optional</span>
-                </label>
-                <PathAutocomplete
-                  apiBase={apiBase}
-                  value={directory}
-                  onChange={setDirectory}
-                  placeholder="/path/to/project"
-                  className="editor-input path-autocomplete__input new-project-modal__working-dir-input"
-                />
-              </div>
-              {normalizedDirectory && (
-                <div className="new-project-modal__working-dir-meta">
-                  <span className="new-project-modal__meta-pill">
-                    leaf <code>{directoryLeaf || 'project'}</code>
-                  </span>
-                  <span className="new-project-modal__meta-pill">
-                    create as <code>{derivedName || 'Untitled'}</code>
-                  </span>
-                </div>
-              )}
-            </section>
-
-            <aside className="new-project-modal__panel">
-              <div className="new-project-modal__preview">
-                <span className="new-project-modal__preview-badge">
-                  Preview
-                </span>
-                <div className="new-project-modal__preview-card">
-                  <span className="new-project-modal__preview-icon">
-                    {icon || '📁'}
-                  </span>
-                  <div>
-                    <p className="new-project-modal__preview-name">
-                      {name || derivedName || 'Untitled Project'}
-                    </p>
-                    <p className="new-project-modal__preview-path">
-                      {normalizedDirectory ||
-                        'No working directory selected yet'}
-                    </p>
-                  </div>
-                </div>
-                <p className="new-project-modal__preview-caption">
-                  Use the suggested metadata as a starting point, then override
-                  either field if the folder name is not the right label.
-                </p>
-              </div>
-            </aside>
-          </div>
-
           <div className="new-project-modal__section-grid">
             <div className="editor-field">
               <label className="editor-label">Name *</label>
@@ -297,25 +235,59 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
             <textarea
               className="editor-textarea"
               value={description}
-              placeholder="A short note about what lives in this workspace."
+              placeholder="A short note about what this project is for."
               rows={3}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          {normalizedDirectory && (
-            <div className="new-project-modal__checkbox">
-              <input
-                id="add-coding-layout"
-                type="checkbox"
-                checked={addCodingLayout}
-                onChange={(e) => setAddCodingLayout(e.target.checked)}
-              />
-              <label htmlFor="add-coding-layout">
-                Add the default coding layout for this directory
+          <section className="new-project-modal__panel">
+            <h4 className="new-project-modal__panel-title">
+              Working directory
+              <span className="editor-hint"> optional</span>
+            </h4>
+            <p className="new-project-modal__panel-copy">
+              Point Stallion at a folder when you want coding workflows or
+              file-aware chat. You can also attach one later from project
+              settings.
+            </p>
+            <div className="editor-field">
+              <label className="editor-label">
+                Working Directory
+                <span className="editor-hint"> optional</span>
               </label>
+              <PathAutocomplete
+                apiBase={apiBase}
+                value={directory}
+                onChange={setDirectory}
+                placeholder="/path/to/project"
+                className="editor-input path-autocomplete__input new-project-modal__working-dir-input"
+              />
             </div>
-          )}
+            {normalizedDirectory && (
+              <div className="new-project-modal__working-dir-meta">
+                <span className="new-project-modal__meta-pill">
+                  leaf <code>{directoryLeaf || 'project'}</code>
+                </span>
+                <span className="new-project-modal__meta-pill">
+                  create as <code>{derivedName || 'Untitled'}</code>
+                </span>
+              </div>
+            )}
+            {normalizedDirectory && (
+              <div className="new-project-modal__checkbox">
+                <input
+                  id="add-coding-layout"
+                  type="checkbox"
+                  checked={addCodingLayout}
+                  onChange={(e) => setAddCodingLayout(e.target.checked)}
+                />
+                <label htmlFor="add-coding-layout">
+                  Add the default coding layout for this directory
+                </label>
+              </div>
+            )}
+          </section>
 
           {templates.length > 0 && (
             <div className="editor-field">

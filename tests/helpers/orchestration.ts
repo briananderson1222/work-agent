@@ -220,15 +220,13 @@ export async function emitMockOrchestrationEvent(
   );
 }
 
+/**
+ * The blocking first-run setup launcher was folded into the chat empty state
+ * (ChatSetupNotice), which never blocks interaction. Kept as a guard so call
+ * sites stay stable and would catch a regression that reintroduces a blocking
+ * launcher overlay.
+ */
 export async function dismissSetupLauncher(page: Page): Promise<void> {
-  const continueButton = page.getByRole('button', {
-    name: 'Continue Without Setup',
-  });
-  await continueButton.click({ timeout: 1000 }).catch(async () => {
-    await page.evaluate(() => {
-      document.querySelector('[data-testid="setup-launcher"]')?.remove();
-    });
-  });
   await page.getByTestId('setup-launcher').waitFor({
     state: 'detached',
     timeout: 3000,

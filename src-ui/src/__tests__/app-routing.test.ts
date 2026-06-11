@@ -78,8 +78,21 @@ describe('app-shell routing', () => {
     });
   });
 
+  test('resolveViewFromPath resolves the root route to home, never the project form', () => {
+    // First run (no persisted project state): stay on home while the home
+    // effect resolves the seeded chat project — do not flash project-new.
+    expect(resolveViewFromPath('/')).toEqual({ type: 'home' });
+    expect(
+      resolveViewFromPath('/', { lastProject: null, lastProjectLayout: null }),
+    ).toEqual({ type: 'home' });
+    // Project creation stays reachable explicitly.
+    expect(resolveViewFromPath('/projects/new')).toEqual({
+      type: 'project-new',
+    });
+  });
+
   test('resolveViewFromPath keeps root restore and playbook compatibility aliases distinct', () => {
-    expect(resolveViewFromPath('/')).toEqual({ type: 'project-new' });
+    expect(resolveViewFromPath('/')).toEqual({ type: 'home' });
     expect(
       resolveViewFromPath('/', {
         lastProject: 'alpha',
@@ -98,6 +111,7 @@ describe('app-shell routing', () => {
   });
 
   test('getPathForView serializes navigable views', () => {
+    expect(getPathForView({ type: 'home' })).toBe('/');
     expect(getPathForView({ type: 'agents' })).toBe('/agents');
     expect(getPathForView({ type: 'agent-tools', slug: 'planner' })).toBe(
       '/agents/planner/tools',

@@ -178,10 +178,13 @@ function seedRoutes(page: import('@playwright/test').Page) {
   ]);
 }
 
+/**
+ * First-run model setup renders inside the chat empty state (ChatSetupNotice)
+ * and never blocks the dock. Guard that the legacy blocking launcher stays
+ * gone before driving dock interactions.
+ */
 async function dismissSetupLauncher(page: import('@playwright/test').Page) {
-  await page.evaluate(() => {
-    document.querySelector('[data-testid="setup-launcher"]')?.remove();
-  });
+  await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
 }
 
 test.describe('Dock Mode Preference', () => {

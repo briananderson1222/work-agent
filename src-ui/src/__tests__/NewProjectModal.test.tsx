@@ -62,6 +62,38 @@ vi.mock('../components/PathAutocomplete', () => ({
 import { NewProjectModal } from '../components/NewProjectModal';
 
 describe('NewProjectModal', () => {
+  test('creates a project from a name alone — no working directory required', async () => {
+    createProjectMock.mockReset();
+    createProjectLayoutMock.mockReset();
+    setProjectMock.mockReset();
+    onCloseMock.mockReset();
+    createProjectMock.mockResolvedValue({ slug: 'weekend-plans' });
+
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+
+    // Working directory is framed as a later, optional step.
+    expect(screen.queryByText('Working directory first')).toBeNull();
+
+    fireEvent.change(screen.getByPlaceholderText('My Project'), {
+      target: { value: 'Weekend Plans' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => {
+      expect(createProjectMock).toHaveBeenCalledWith({
+        name: 'Weekend Plans',
+        slug: 'weekend-plans',
+        icon: undefined,
+        description: undefined,
+        workingDirectory: undefined,
+      });
+    });
+
+    expect(createProjectLayoutMock).not.toHaveBeenCalled();
+    expect(setProjectMock).toHaveBeenCalledWith('weekend-plans');
+    expect(onCloseMock).toHaveBeenCalled();
+  });
+
   test('creates the built-in coding layout with the canonical slug', async () => {
     createProjectMock.mockResolvedValue({ slug: 'my-project' });
     createProjectLayoutMock.mockResolvedValue({});

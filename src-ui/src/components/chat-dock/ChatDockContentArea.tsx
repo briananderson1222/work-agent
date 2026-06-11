@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ChatSession } from '../../types';
 import { ChatDockBody } from '../ChatDockBody';
+import { ChatSetupNotice } from '../ChatSetupNotice';
 import { ConversationHistory } from '../ConversationHistory';
 
 interface SessionListItem {
@@ -96,6 +97,7 @@ export function ChatDockContentArea({
           <div className="empty-state">
             <h3>No active session</h3>
             <p>Click "+ New" to start a chat</p>
+            <ChatSetupNotice />
           </div>
         )}
       </div>

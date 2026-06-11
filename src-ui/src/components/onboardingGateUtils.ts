@@ -153,3 +153,39 @@ export function buildSetupBannerContent(
       };
   }
 }
+
+/** Resolve a setup action target to its Connections route. */
+export function setupTargetPath(
+  target: SetupBannerContent['actionTarget'],
+): string {
+  switch (target) {
+    case 'providers':
+      return '/connections/providers';
+    case 'runtimes':
+      return '/connections/runtimes';
+    default:
+      return '/connections';
+  }
+}
+
+/**
+ * Model-setup content for the chat empty state. Returns null when a
+ * chat-ready model is configured (nothing to show). Reuses the setup-banner
+ * variants; only the unconfigured copy is rephrased around sending the first
+ * message, since the user is already looking at the chat.
+ */
+export function buildChatSetupNoticeContent(
+  status: SystemStatus,
+): SetupBannerContent | null {
+  if (!shouldShowSetupBanner(status)) {
+    return null;
+  }
+  const content = buildSetupBannerContent(status);
+  if (setupBannerVariant(status) === 'unconfigured') {
+    return {
+      ...content,
+      title: 'Connect an AI model to send your first message',
+    };
+  }
+  return content;
+}

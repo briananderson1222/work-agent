@@ -131,6 +131,12 @@ export type NavigationView =
   | { type: 'project-session-board'; slug: string }
   | { type: 'project-new' }
   | { type: 'project-edit'; slug: string }
-  | { type: 'layout'; projectSlug: string; layoutSlug: string };
+  | { type: 'layout'; projectSlug: string; layoutSlug: string }
+  /**
+   * Root route while project data resolves. The home effect in App.tsx picks
+   * the last-viewed (or seeded) project chat via setLayout; project-new is the
+   * explicit fallback only when no projects exist at all.
+   */
+  | { type: 'home' };
 
 export type DockMode = 'bottom' | 'right' | 'bottom-inline';

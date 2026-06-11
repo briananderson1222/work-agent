@@ -73,6 +73,11 @@ export async function runStartupMigrations(
     }
   }
 
+  // Nothing to migrate on a clean home — leave project seeding to the
+  // first-boot chat seed (seedRuntimeDefaultProject) instead of creating an
+  // empty legacy "Default" project that would block it.
+  if (legacyLayoutDefinitions.length === 0) return;
+
   const now = new Date().toISOString();
   const project: ProjectConfig = {
     id: randomUUID(),

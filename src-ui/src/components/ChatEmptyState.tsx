@@ -1,3 +1,5 @@
+import { ChatSetupNotice } from './ChatSetupNotice';
+
 interface ChatEmptyStateProps {
   agentName: string;
 }
@@ -7,6 +9,7 @@ export function ChatEmptyState({ agentName }: ChatEmptyStateProps) {
     <div className="empty-state">
       <h3>Start a conversation</h3>
       <p>Type a message below to chat with {agentName}</p>
+      <ChatSetupNotice />
       <p
         style={{
           fontSize: '0.9em',

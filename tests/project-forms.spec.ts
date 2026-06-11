@@ -126,7 +126,7 @@ test.describe('Project forms', () => {
     await seedProjectFormRoutes(page);
   });
 
-  test('new project prioritizes working directory and derives the name from the path leaf', async ({
+  test('new project derives the name from the optional working directory path leaf', async ({
     page,
   }) => {
     await page.goto('/projects/new');
