@@ -315,6 +315,7 @@ export function AgentEditorRuntimeTab({
       >
         <span>Advanced</span>
         <span
+          aria-hidden="true"
           className={`agent-editor__chevron${advancedOpen ? ' agent-editor__chevron--open' : ''}`}
         >
           ›

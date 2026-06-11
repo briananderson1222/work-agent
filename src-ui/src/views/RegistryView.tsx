@@ -318,25 +318,32 @@ export function RegistryView({
                   const sourceLabel = getRegistrySourceLabel(item);
 
                   return (
+                    // The selectable button is the name/description row only,
+                    // so the card's action button is never inside the select
+                    // target (clicking "select" must never trigger install or
+                    // remove). Clicks elsewhere on the card still select via
+                    // bubbling.
                     <div
                       key={id}
-                      role="button"
-                      tabIndex={0}
                       className={`page__card-loose${isSelected ? ' page__card-loose--selected' : ''}`}
-                      aria-pressed={isSelected}
                       onClick={() => {
                         setMessage(null);
                         setSelectedId(id);
                       }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          setMessage(null);
-                          setSelectedId(id);
-                        }
-                      }}
                     >
-                      <div className="page__card-row">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        className="page__card-row"
+                        aria-pressed={isSelected}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setMessage(null);
+                            setSelectedId(id);
+                          }
+                        }}
+                      >
                         <div className="page__card-text">
                           <div className="page__card-name">
                             {item.displayName || id}

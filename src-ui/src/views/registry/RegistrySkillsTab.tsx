@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useToast } from '../../contexts/ToastContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { GuidanceConversionModal } from '../GuidanceConversionModal';
 import '../page-layout.css';
@@ -64,6 +65,7 @@ export function RegistrySkillsTab({
   registerGuard?: (guard: ((cb: () => void) => void) | null) => void;
 }) {
   const { navigate } = useNavigation();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -141,7 +143,10 @@ export function RegistrySkillsTab({
   }, [filtered, isCreating, selectedId]);
 
   useEffect(() => {
-    if (isCreating) return;
+    // Don't reconcile the selection while the lists are still loading: that
+    // would wipe a deep-linked selection (e.g. /skills/<name>) before the
+    // data it refers to has arrived.
+    if (isCreating || isLoading) return;
     if (filtered.length === 0) {
       setSelectedId(null);
       return;
@@ -149,7 +154,7 @@ export function RegistrySkillsTab({
     if (!selectedItem) {
       setSelectedId(getRegistryItemId(filtered[0]));
     }
-  }, [filtered, isCreating, selectedItem]);
+  }, [filtered, isCreating, isLoading, selectedItem]);
 
   const selectedItemId = selectedItem ? getRegistryItemId(selectedItem) : null;
   const selectedInstalled = selectedItem
@@ -462,21 +467,27 @@ export function RegistrySkillsTab({
                 const sourceLabel = getRegistrySourceLabel(item);
 
                 return (
+                  // The selectable button is the name/description row only, so
+                  // the card's action button is never inside the select
+                  // target (clicking "select" must never trigger the action).
+                  // Clicks elsewhere on the card still select via bubbling.
                   <div
                     key={id}
-                    role="button"
-                    tabIndex={0}
                     className={`page__card-loose${isSelected ? ' page__card-loose--selected' : ''}`}
-                    aria-pressed={isSelected}
                     onClick={() => selectSkill(id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        selectSkill(id);
-                      }
-                    }}
                   >
-                    <div className="page__card-row">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      className="page__card-row"
+                      aria-pressed={isSelected}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          selectSkill(id);
+                        }
+                      }}
+                    >
                       <div className="page__card-text">
                         <div className="page__card-name">
                           {item.displayName || id}
@@ -549,7 +560,9 @@ export function RegistrySkillsTab({
             {
               onSuccess: (playbook: any) => {
                 setShowConvertModal(false);
-                setMessage('Playbook created');
+                // Global toast: this view unmounts immediately on navigation,
+                // so a local page message would never be seen.
+                showToast('Playbook created');
                 navigate(`/playbooks/${encodeURIComponent(playbook.id)}`);
               },
               onError: (error) =>

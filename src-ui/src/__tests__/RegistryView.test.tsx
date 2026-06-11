@@ -146,6 +146,14 @@ vi.mock('../contexts/NavigationContext', () => ({
   }),
 }));
 
+const showToastMock = vi.fn();
+
+vi.mock('../contexts/ToastContext', () => ({
+  useToast: () => ({
+    showToast: showToastMock,
+  }),
+}));
+
 vi.mock('../views/plugin-management/InstalledPluginsPanel', () => ({
   InstalledPluginsPanel: ({
     onBrowseCatalog,
@@ -168,6 +176,7 @@ afterEach(() => {
   }
   mutationCalls.length = 0;
   navigateMock.mockReset();
+  showToastMock.mockReset();
   createLocalSkillMock.mockClear();
   updateLocalSkillMock.mockClear();
   convertSkillMock.mockReset();
@@ -244,7 +253,13 @@ describe('RegistryView', () => {
       );
     }
 
-    const card = screen.getByRole('button', { name: new RegExp(itemLabel) });
+    // The select target is the name/description row; the action button lives
+    // outside it on the surrounding card so select clicks can't trigger it.
+    const cardRow = screen.getByRole('button', {
+      name: new RegExp(itemLabel),
+    });
+    const card = cardRow.closest('.page__card-loose') as HTMLElement;
+    expect(cardRow.querySelector('.page__btn-secondary')).toBeNull();
     const cardInstallButton = card.querySelector(
       '.page__btn-secondary',
     ) as HTMLButtonElement | null;
