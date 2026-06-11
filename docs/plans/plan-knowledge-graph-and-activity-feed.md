@@ -195,6 +195,29 @@ yet); category set is a string union we can extend.
   sync jobs is exactly where whole-file JSON rewrite breaks; the plans README
   already flags hand-rolled fs persistence as debt, not a pattern to extend.
 
+### Owner direction (2026-06): a branded built-in engine + connector seam
+
+Decisions taken with the owner after this plan was first drafted:
+
+- **Brand the built-in engine.** The current "LanceDB" provider is not LanceDB
+  (it is a JSON cosine scan), so we carry a vendor's name without its engine.
+  The built-in becomes Stallion's own knowledge engine — working name
+  **Stable** ("Knowledge — powered by Stable") — implemented as the SQLite
+  graph + FTS5 keyword index + embeddings via the configured embedding
+  provider. Zero-config default; honest about what it is.
+- **Two seams, not one.** Knowledge *sources* (where content comes from) are
+  an additive `IKnowledgeSourceProvider` connector type in the existing
+  provider registry — plugins contribute Notion/Drive/Confluence/GitHub/
+  Slack/Obsidian/etc., each with per-source sync toggles and provenance.
+  **Multiple connectors simultaneously is a first-class requirement**; the
+  per-project namespace model already supports it, and the graph's job is to
+  unify entities across sources.
+- **One brain, swappable, not multiplexed.** The *backend* stays singular per
+  project: the built-in engine is the default; `IVectorDbProvider` remains so
+  vectors can point at an external store for scale. No federated search
+  across multiple backends — many sources, one canonical store keeps
+  retrieval debuggable.
+
 **Extraction via existing agents**: a `KnowledgeExtractionService` runs an
 extraction pass per newly-ingested/changed document (hooked off Phase 1 sync
 events) by invoking a configured managed agent with a structured-output
