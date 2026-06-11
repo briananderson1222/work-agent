@@ -6,6 +6,7 @@ import type { Context, Hono as HonoType } from 'hono';
 import { ConfigLoader } from '../domain/config-loader.js';
 import { readPluginManifestFile } from '../services/plugin-manifest-loader.js';
 import type { Logger } from '../utils/logger.js';
+import { isPathInside } from '../utils/path-containment.js';
 
 export interface PluginServerRequestContext {
   correlationId: string;
@@ -116,7 +117,15 @@ export async function loadPluginPublicServerModule(
   logger: Logger,
 ): Promise<LoadedPluginServerModule | null> {
   if (!manifest.serverModule) return null;
-  const modulePath = join(pluginsDir, pluginName, manifest.serverModule);
+  const pluginDir = join(pluginsDir, pluginName);
+  const modulePath = join(pluginDir, manifest.serverModule);
+  if (!isPathInside(pluginDir, modulePath)) {
+    logger.warn('Plugin serverModule path escapes plugin directory', {
+      plugin: pluginName,
+      serverModule: manifest.serverModule,
+    });
+    return null;
+  }
   if (!existsSync(modulePath)) {
     logger.warn('Plugin serverModule missing', {
       modulePath,

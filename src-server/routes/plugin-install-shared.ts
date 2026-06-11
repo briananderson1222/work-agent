@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve, sep } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { RegistryItem } from '@stallion-ai/contracts/catalog';
 import type { PluginManifest } from '@stallion-ai/contracts/plugin';
@@ -23,6 +23,7 @@ import { revokeAllGrants } from '../services/plugin-permissions.js';
 import { scanPromptDirDetailed } from '../services/prompt-scanner.js';
 import { pluginInstalls, pluginUninstalls } from '../telemetry/metrics.js';
 import type { Logger } from '../utils/logger.js';
+import { isPathInside } from '../utils/path-containment.js';
 import { loadPluginProviders } from './plugin-loader.js';
 import { fetchPluginSource, installPluginDependency } from './plugin-source.js';
 import { errorMessage } from './schemas.js';
@@ -121,12 +122,7 @@ function assertPathInside(
   candidate: string,
   label: string,
 ): void {
-  const rootPath = resolve(root);
-  const candidatePath = resolve(candidate);
-  if (
-    candidatePath !== rootPath &&
-    !candidatePath.startsWith(`${rootPath}${sep}`)
-  ) {
+  if (!isPathInside(root, candidate)) {
     throw new Error(`${label} escapes plugin install root`);
   }
 }

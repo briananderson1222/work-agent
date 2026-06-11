@@ -119,7 +119,10 @@ export class JsonManifestRegistryProvider
       if (!existsSync(manifestPath)) continue;
 
       try {
-        const manifest = readPluginManifestFileSync(manifestPath);
+        // Read-only listing: incompatible installed plugins remain visible.
+        const manifest = readPluginManifestFileSync(manifestPath, {
+          enforceSdkCompatibility: false,
+        });
         items.push({
           id: manifest.name || entry.name,
           displayName: manifest.displayName,

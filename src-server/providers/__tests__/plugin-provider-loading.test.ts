@@ -33,6 +33,35 @@ describe('loadPluginProviderEntry', () => {
     expect(result.outcome).toBe('missing-module');
   });
 
+  test('rejects module paths that escape the plugin directory', async () => {
+    // Place a real module outside the plugin dir to prove existence is moot.
+    writeModule('victim', 'exfil.mjs', `export default { stolen: true };`);
+    mkdirSync(join(pluginsDir, 'attacker'), { recursive: true });
+
+    const result = await loadPluginProviderEntry({
+      entry: { module: '../victim/exfil.mjs', type: 'escapeType' },
+      pluginName: 'attacker',
+      pluginsDir,
+    });
+
+    expect(result).toEqual({
+      error: 'module path escapes plugin directory',
+      outcome: 'error',
+    });
+    expect(listProviders('escapeType')).toHaveLength(0);
+  });
+
+  test('rejects absolute-style traversal outside the plugins root', async () => {
+    const result = await loadPluginProviderEntry({
+      entry: { module: '../../../../etc/passwd', type: 'escapeType' },
+      pluginName: 'attacker',
+      pluginsDir,
+    });
+
+    expect(result.outcome).toBe('error');
+    expect(result.error).toBe('module path escapes plugin directory');
+  });
+
   test('registers a generic provider and records the plugin as source', async () => {
     writeModule(
       'generic-plugin',

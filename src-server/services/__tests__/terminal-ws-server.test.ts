@@ -38,10 +38,11 @@ describe('TerminalWebSocketServer', () => {
   let server: TerminalWebSocketServer;
   let emitEvent: (event: TerminalEvent) => void;
   let port: number;
+  let terminalService: TerminalService;
   const sockets: WebSocket[] = [];
 
   beforeEach(async () => {
-    const terminalService = {
+    terminalService = {
       subscribe: vi.fn((cb: (event: TerminalEvent) => void) => {
         emitEvent = cb;
         return () => {};
@@ -135,6 +136,47 @@ describe('TerminalWebSocketServer', () => {
     emitEvent({ type: 'data', sessionId: 'session-2', data: 'two' });
 
     await Promise.all([gotOne, gotTwo]);
+  });
+
+  test('handler failures return a generic error without internal details', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = await connect(port);
+    sockets.push(client);
+
+    vi.mocked(terminalService.write).mockRejectedValueOnce(
+      new Error('ENOENT: /secret/internal/path exploded'),
+    );
+
+    const errorMsg = waitForMessage(client, (m) => m.type === 'error');
+    client.send(
+      JSON.stringify({ type: 'data', sessionId: 'session-x', data: 'ls' }),
+    );
+
+    const received = await errorMsg;
+    expect(received.message).toBe('Terminal operation failed');
+    expect(JSON.stringify(received)).not.toContain('/secret/internal/path');
+    // Full detail still logged server-side.
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  test('invalid JSON and unknown message types keep their specific errors', async () => {
+    const client = await connect(port);
+    sockets.push(client);
+
+    const invalidJson = waitForMessage(
+      client,
+      (m) => m.type === 'error' && m.message === 'Invalid JSON',
+    );
+    client.send('not json');
+    await invalidJson;
+
+    const unknownType = waitForMessage(
+      client,
+      (m) => m.type === 'error' && m.message === 'Unknown message type: nope',
+    );
+    client.send(JSON.stringify({ type: 'nope' }));
+    await unknownType;
   });
 
   test('client with no open sessions receives no terminal events', async () => {

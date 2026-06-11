@@ -38,7 +38,10 @@ export function registerPluginConfigRoutes(
     }
 
     try {
-      const manifest = readPluginManifestFileSync(manifestPath);
+      // Read-only: incompatible plugins must stay configurable.
+      const manifest = readPluginManifestFileSync(manifestPath, {
+        enforceSdkCompatibility: false,
+      });
       const schema = manifest.settings || [];
 
       const { ConfigLoader } = await import('../domain/config-loader.js');
@@ -136,7 +139,10 @@ export function registerPluginConfigRoutes(
     }
 
     try {
-      const manifest = readPluginManifestFileSync(manifestPath);
+      // Read-only: incompatible plugins must stay visible.
+      const manifest = readPluginManifestFileSync(manifestPath, {
+        enforceSdkCompatibility: false,
+      });
       const { ConfigLoader } = await import('../domain/config-loader.js');
       const configLoader = new ConfigLoader({ projectHomeDir });
       const overrides = await configLoader.loadPluginOverrides();

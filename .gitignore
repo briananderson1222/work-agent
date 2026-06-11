@@ -55,3 +55,7 @@ docs/audits/
 .veritas/eval-drafts/
 .veritas/evals/
 .veritas/checkins/
+.veritas/claims/
+.surface/
+.claude/PRPs/
+.stallion/

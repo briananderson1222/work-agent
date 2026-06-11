@@ -90,10 +90,11 @@ export class TerminalWebSocketServer {
           }
         } catch (err) {
           console.error('[TerminalWebSocketServer] handler error:', err);
+          // Do not leak internal error details to WS clients.
           ws.send(
             JSON.stringify({
               type: 'error',
-              message: (err as Error).message ?? 'Internal error',
+              message: 'Terminal operation failed',
             }),
           );
         }

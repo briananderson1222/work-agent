@@ -72,7 +72,11 @@ export function registerPluginLifecycleRoutes(
               { cwd: dir, encoding: 'utf-8', windowsHide: true },
             );
             if (parseInt(behind.trim(), 10) > 0) {
-              const manifest = readPluginManifestFileSync(manifestPath);
+              // Read-only: an incompatible plugin should still surface its
+              // available update (the update may restore compatibility).
+              const manifest = readPluginManifestFileSync(manifestPath, {
+                enforceSdkCompatibility: false,
+              });
               const commitsBehind = behind.trim();
               updates.push({
                 name: entry.name,

@@ -12,6 +12,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pluginProviderLoads } from '../telemetry/metrics.js';
+import { isPathInside } from '../utils/path-containment.js';
 import type { ProviderAdapterShape } from './adapter-shape.js';
 import type {
   IAgentRegistryProvider,
@@ -72,7 +73,14 @@ export async function loadPluginProviderEntry(options: {
     return result;
   };
 
-  const modulePath = join(pluginsDir, pluginName, entry.module);
+  const pluginDir = join(pluginsDir, pluginName);
+  const modulePath = join(pluginDir, entry.module);
+  if (!isPathInside(pluginDir, modulePath)) {
+    return record({
+      error: 'module path escapes plugin directory',
+      outcome: 'error',
+    });
+  }
   if (!existsSync(modulePath)) {
     return record({ outcome: 'missing-module' });
   }

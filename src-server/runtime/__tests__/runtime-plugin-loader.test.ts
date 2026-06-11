@@ -7,7 +7,10 @@ import {
   getProviderAdapter,
   getProviderAdapters,
 } from '../../providers/registry.js';
-import { loadRuntimePluginProviders } from '../runtime-plugin-loader.js';
+import {
+  loadRuntimePluginPrompts,
+  loadRuntimePluginProviders,
+} from '../runtime-plugin-loader.js';
 
 const ADAPTER_METHODS = `
   startSession: async (input) => ({
@@ -139,6 +142,35 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
     ]);
     expect(getProviderAdapter('custom')?.metadata.displayName).toBe(
       'Replacement Runtime',
+    );
+  });
+
+  test('skips plugin prompts whose source escapes the plugin directory', async () => {
+    const logger = createLogger();
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    const pluginDir = join(pluginsDir, 'prompt-escape');
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'prompt-escape',
+        version: '1.0.0',
+        prompts: { source: '../../outside-prompts' },
+      }),
+    );
+    // The escape target exists and contains a prompt file.
+    const outsideDir = join(projectHomeDir, 'outside-prompts');
+    mkdirSync(outsideDir, { recursive: true });
+    writeFileSync(join(outsideDir, 'leak.md'), '# leaked prompt\nhello');
+
+    await loadRuntimePluginPrompts({
+      logger,
+      projectHomeDir,
+    });
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Skipped plugin prompts: prompts.source escapes plugin directory',
+      { plugin: 'prompt-escape', source: '../../outside-prompts' },
     );
   });
 

@@ -113,6 +113,38 @@ describe('plugin-manifest-loader', () => {
     );
   });
 
+  test('returns incompatible manifests for read-only use when enforcement is disabled', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        name: 'too-new',
+        sdkVersion: '^99.0.0',
+        version: '1.0.0',
+      }),
+    );
+
+    await expect(
+      readPluginManifestFile(manifestPath, { enforceSdkCompatibility: false }),
+    ).resolves.toEqual(
+      expect.objectContaining({ name: 'too-new', sdkVersion: '^99.0.0' }),
+    );
+    expect(
+      readPluginManifestFileSync(manifestPath, {
+        enforceSdkCompatibility: false,
+      }),
+    ).toEqual(expect.objectContaining({ name: 'too-new' }));
+  });
+
+  test('disabling sdk enforcement does not bypass schema validation', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(manifestPath, JSON.stringify({ name: 'still-broken' }));
+
+    await expect(
+      readPluginManifestFile(manifestPath, { enforceSdkCompatibility: false }),
+    ).rejects.toBeInstanceOf(PluginManifestValidationError);
+  });
+
   test('accepts a compatible sdkVersion', async () => {
     const manifestPath = join(dir, 'plugin.json');
     writeFileSync(

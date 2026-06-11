@@ -10,6 +10,7 @@ import type {
   PluginOverrides,
 } from '@stallion-ai/contracts/plugin';
 import { readPluginManifestFileSync } from '../services/plugin-manifest-loader.js';
+import { PluginManifestValidationError } from '../services/plugin-manifest-schema.js';
 import { PROVIDER_TYPE_META } from './provider-interfaces.js';
 
 export interface ResolvedEntry {
@@ -52,7 +53,11 @@ export function resolvePluginProviders(
     try {
       manifest = readPluginManifestFileSync(manifestPath);
     } catch (e) {
-      console.debug('Failed to parse plugin manifest:', manifestPath, e);
+      if (e instanceof PluginManifestValidationError) {
+        console.warn(`[resolver] Skipped plugin '${dir.name}': ${e.message}`);
+      } else {
+        console.debug('Failed to parse plugin manifest:', manifestPath, e);
+      }
       continue;
     }
 

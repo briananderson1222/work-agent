@@ -14,6 +14,14 @@ import {
 export interface ReadPluginManifestOptions {
   /** Receives schema warnings (unknown/legacy fields). Defaults to a deduplicated console.warn. */
   onWarning?: (warning: string) => void;
+  /**
+   * Throw PluginManifestValidationError when the manifest's sdkVersion is
+   * incompatible with this host. Defaults to true (loading paths must stay
+   * blocked). Read-only callers (settings, update checks, registry listing)
+   * set this to false so installed-but-incompatible plugins remain visible
+   * and configurable.
+   */
+  enforceSdkCompatibility?: boolean;
 }
 
 /** Each unique warning is logged once per process to avoid hot-path log spam. */
@@ -81,11 +89,17 @@ function parsePluginManifest(
   const { manifest } = validated;
   const compatibility = checkSdkCompatibility(manifest.sdkVersion);
   if (!compatibility.compatible) {
-    pluginManifestValidationFailures.add(1, { reason: 'sdk_version' });
-    throw new PluginManifestValidationError(
-      `Plugin manifest '${source}' (plugin '${manifest.name}') is incompatible with this Stallion host: ${compatibility.reason}. Upgrade Stallion or install a plugin version built for SDK ${HOST_SDK_VERSION}.`,
-      source,
+    if (options?.enforceSdkCompatibility ?? true) {
+      pluginManifestValidationFailures.add(1, { reason: 'sdk_version' });
+      throw new PluginManifestValidationError(
+        `Plugin manifest '${source}' (plugin '${manifest.name}') is incompatible with this Stallion host: ${compatibility.reason}. Upgrade Stallion or install a plugin version built for SDK ${HOST_SDK_VERSION}.`,
+        source,
+      );
+    }
+    console.debug(
+      `Plugin manifest '${source}' (plugin '${manifest.name}') is incompatible with this Stallion host (${compatibility.reason}); returning manifest for read-only use.`,
     );
+    return manifest;
   }
   if (manifest.sdkVersion) {
     console.debug(

@@ -4,6 +4,7 @@ import { isContextSafetyError } from '../services/context-safety.js';
 import { readPluginManifestFileSync } from '../services/plugin-manifest-loader.js';
 import { PluginManifestValidationError } from '../services/plugin-manifest-schema.js';
 import { scanPromptDirDetailed } from '../services/prompt-scanner.js';
+import { isPathInside } from '../utils/path-containment.js';
 
 interface RuntimeLogger {
   info: (message: string, meta?: Record<string, unknown>) => void;
@@ -36,7 +37,18 @@ export async function loadRuntimePluginPrompts(
       if (!manifest.prompts?.source) {
         continue;
       }
-      const promptsDir = join(pluginsDir, name, manifest.prompts.source);
+      const pluginDir = join(pluginsDir, name);
+      const promptsDir = join(pluginDir, manifest.prompts.source);
+      if (!isPathInside(pluginDir, promptsDir)) {
+        context.logger.warn(
+          'Skipped plugin prompts: prompts.source escapes plugin directory',
+          {
+            plugin: name,
+            source: manifest.prompts.source,
+          },
+        );
+        continue;
+      }
       const scannedPrompts = scanPromptDirDetailed(promptsDir, name);
       if (scannedPrompts.blockedFiles.length > 0) {
         context.logger.warn('Skipped unsafe plugin prompt files', {
