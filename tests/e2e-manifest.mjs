@@ -52,6 +52,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/mcp-ui-layout.spec.ts',
+    bucket: 'product',
+    surface: 'Projects',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Proof that mixed builtin/plugin-compatible and MCP UI layout tabs render and preserve navigation.',
+    exceptions: [],
+  },
+  {
     path: 'tests/agents.spec.ts',
     bucket: 'product',
     surface: 'Agents',

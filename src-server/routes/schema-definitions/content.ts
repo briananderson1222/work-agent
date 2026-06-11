@@ -1,3 +1,4 @@
+import { parseMcpToolRef } from '@stallion-ai/contracts/layout';
 import { z } from 'zod';
 
 export const promptSourceContextSchema = z.object({
@@ -88,12 +89,71 @@ export const projectCreateSchema = z
 
 export const projectUpdateSchema = projectCreateSchema.partial();
 
+const mcpToolRefSchema = z.string().refine((ref) => parseMcpToolRef(ref), {
+  message: 'MCP tool refs must use <serverId>/<toolName>',
+});
+
+const layoutComponentRefSchema = z.union([
+  z.string().min(1),
+  z
+    .object({
+      kind: z.literal('plugin-component'),
+      name: z.string().min(1),
+    })
+    .passthrough(),
+  z
+    .object({
+      kind: z.literal('builtin-component'),
+      name: z.string().min(1),
+    })
+    .passthrough(),
+  z
+    .object({
+      kind: z.literal('mcp-tool-ui'),
+      ref: mcpToolRefSchema,
+      resourceUri: z.string().min(1).optional(),
+      displayMode: z.enum(['inline', 'fullscreen', 'pip']).optional(),
+      fallbackComponent: z.string().min(1).optional(),
+      initialArguments: z.record(z.unknown()).optional(),
+      approvalPolicy: z.enum(['inherit', 'require', 'read-only']).optional(),
+    })
+    .passthrough(),
+]);
+
+const layoutConfigSchema = z.record(z.unknown()).superRefine((config, ctx) => {
+  const tabs = config.tabs;
+  if (tabs === undefined) return;
+  if (!Array.isArray(tabs)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['tabs'],
+      message: 'Layout config tabs must be an array',
+    });
+    return;
+  }
+
+  tabs.forEach((tab, index) => {
+    if (!tab || typeof tab !== 'object' || Array.isArray(tab)) return;
+    if (!Object.hasOwn(tab, 'component')) return;
+    const result = layoutComponentRefSchema.safeParse(
+      (tab as { component?: unknown }).component,
+    );
+    if (!result.success) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['tabs', index, 'component'],
+        message: result.error.issues[0]?.message ?? 'Invalid layout component',
+      });
+    }
+  });
+});
+
 export const projectLayoutCreateSchema = z
   .object({
     slug: z.string().min(1),
     name: z.string().min(1),
     type: z.string().optional(),
-    config: z.record(z.unknown()).optional(),
+    config: layoutConfigSchema.optional(),
   })
   .passthrough();
 
@@ -111,7 +171,7 @@ export const layoutCreateSchema = z
     slug: z.string().min(1),
     name: z.string().min(1),
     type: z.string().optional(),
-    config: z.record(z.unknown()).optional(),
+    config: layoutConfigSchema.optional(),
   })
   .passthrough();
 

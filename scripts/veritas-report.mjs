@@ -37,7 +37,9 @@ export function loadVeritasConfig(configPath = defaultAdapterPath) {
 
 export const loadPilotConfig = loadVeritasConfig;
 
-export function loadRepoStandards(repoStandardsPath = defaultRepoStandardsPath) {
+export function loadRepoStandards(
+  repoStandardsPath = defaultRepoStandardsPath,
+) {
   return loadRepoStandardsCore(repoStandardsPath);
 }
 
@@ -45,7 +47,11 @@ export function normalizeRepoPath(filePath, cwd = rootDir) {
   return normalizeRepoPathCore(filePath, cwd);
 }
 
-export function classifyNodes(files, config = loadPilotConfig(), cwd = rootDir) {
+export function classifyNodes(
+  files,
+  config = loadPilotConfig(),
+  cwd = rootDir,
+) {
   return classifyNodesCore(files, config, cwd);
 }
 
@@ -85,6 +91,9 @@ export function runCli(argv = process.argv.slice(2)) {
   });
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
   await runCli();
 }

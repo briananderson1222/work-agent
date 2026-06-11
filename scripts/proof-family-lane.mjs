@@ -42,7 +42,10 @@ function readJson(path) {
 function writeSidecar(record) {
   mkdirSync(evidenceRoot, { recursive: true });
   const safeRunId = record.runId.replace(/[^a-zA-Z0-9_.-]/g, '-');
-  const path = join(evidenceRoot, `${safeRunId}-${record.evidenceCheckId}.json`);
+  const path = join(
+    evidenceRoot,
+    `${safeRunId}-${record.evidenceCheckId}.json`,
+  );
   writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
   return path;
 }

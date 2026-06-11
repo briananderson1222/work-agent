@@ -3,7 +3,7 @@ export type DockSnapResult =
   | { type: 'height'; height: number };
 
 /** Below this drag height the mobile bottom sheet collapses to the peek bar. */
-export const DOCK_SNAP_COLLAPSE_THRESHOLD = 140;
+const DOCK_SNAP_COLLAPSE_THRESHOLD = 140;
 
 /**
  * Mobile bottom-sheet snap points: peek bar (collapse), half screen, or full

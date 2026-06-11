@@ -392,6 +392,12 @@ export const schedulerHealthy = meter.createObservableGauge(
 export const mcpLifecycle = meter.createCounter('stallion.mcp.lifecycle', {
   description: 'MCP connection lifecycle events',
 });
+export const mcpUiResolveTotal = meter.createCounter(
+  'stallion.mcp_ui.resolve.total',
+  {
+    description: 'MCP UI layout resolver outcomes by server, tool, and status',
+  },
+);
 
 // ── Knowledge ──
 export const knowledgeOps = meter.createCounter(

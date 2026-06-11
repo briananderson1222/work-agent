@@ -143,6 +143,7 @@ export async function loadStrandsTools(options: {
           name: normalized,
           description: tool.toolSpec.description,
           parameters: tool.toolSpec.inputSchema,
+          ...extractStrandsToolUIMetadata(tool.toolSpec),
           execute: async (input: any) => client!.callTool(tool, input),
         } as ITool);
       }
@@ -199,4 +200,43 @@ export async function destroyStrandsAgentTools(
   }
 
   state.agentMcpClients.delete(slug);
+}
+
+function extractStrandsToolUIMetadata(
+  toolSpec: object,
+): Pick<ITool, '_meta' | 'ui' | 'resource'> {
+  const toolSpecRecord = toolSpec as Record<string, unknown>;
+  const _meta = recordField(toolSpecRecord, '_meta');
+  const directUi = recordField(toolSpecRecord, 'ui');
+  const metaUi = recordField(_meta, 'ui');
+  const resource = recordField(toolSpecRecord, 'resource');
+  const resourceUri =
+    stringField(directUi, 'resourceUri') ??
+    stringField(metaUi, 'resourceUri') ??
+    stringField(toolSpecRecord, 'resourceUri') ??
+    stringField(resource, 'uri');
+
+  return {
+    _meta,
+    ui: resourceUri ? { resourceUri } : undefined,
+    resource: resourceUri ? { uri: resourceUri } : undefined,
+  };
+}
+
+function recordField(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): Record<string, unknown> | undefined {
+  const value = record?.[key];
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function stringField(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): string | undefined {
+  const value = record?.[key];
+  return typeof value === 'string' ? value : undefined;
 }

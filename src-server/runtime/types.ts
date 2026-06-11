@@ -41,6 +41,9 @@ export interface ITool {
   id?: string;
   description?: string;
   parameters?: any;
+  _meta?: Record<string, unknown>;
+  ui?: { resourceUri: string };
+  resource?: { uri: string };
   execute(input: any, options?: any): Promise<any>;
 }
 

@@ -23,11 +23,10 @@ export default defineConfig({
     globals: true,
     exclude: [
       'tests/**',
-      'node_modules/**',
-      'packages/**/node_modules/**',
-      'examples/**/node_modules/**',
+      '**/node_modules/**',
       'vendor/**',
       'packages/connect/src/__tests__/qr-round-trip.test.ts',
+      '.claude/**',
       '.omx/**',
       '.stallion-ai/**',
       '.work-agent/**',

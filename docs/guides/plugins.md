@@ -175,6 +175,111 @@ Tab `component` values must match keys in the `components` export from your entr
 
 Agent slugs in `availableAgents` use the format `<plugin-name>:<agent-slug>`.
 
+### Layout component references
+
+Layout tabs accept either the legacy string form or a structured
+`LayoutComponentRef`. String values remain supported and are normalized as
+native plugin components:
+
+```json
+{
+  "id": "main",
+  "label": "Main",
+  "component": "my-plugin-main"
+}
+```
+
+That is equivalent to:
+
+```json
+{
+  "id": "main",
+  "label": "Main",
+  "component": {
+    "kind": "plugin-component",
+    "name": "my-plugin-main"
+  }
+}
+```
+
+Use structured refs when a layout mixes plugin components, built-in Stallion
+components, and MCP tool UIs:
+
+```json
+{
+  "name": "Review Workbench",
+  "slug": "review-workbench",
+  "tabs": [
+    {
+      "id": "overview",
+      "label": "Overview",
+      "component": {
+        "kind": "plugin-component",
+        "name": "review-workbench-overview"
+      }
+    },
+    {
+      "id": "default",
+      "label": "Runs",
+      "component": {
+        "kind": "builtin-component",
+        "name": "default"
+      }
+    },
+    {
+      "id": "control-tools",
+      "label": "Control Tools",
+      "component": {
+        "kind": "mcp-tool-ui",
+        "ref": "stallion-control/list_project_layouts"
+      }
+    }
+  ]
+}
+```
+
+`LayoutComponentRef` currently has these shapes:
+
+```ts
+type LayoutComponentRef =
+  | { kind: 'plugin-component'; name: string }
+  | { kind: 'builtin-component'; name: string }
+  | {
+      kind: 'mcp-tool-ui';
+      ref: string;
+      displayMode?: 'inline' | 'fullscreen' | 'pip';
+      fallbackComponent?: string;
+      initialArguments?: Record<string, unknown>;
+      approvalPolicy?: 'inherit' | 'require' | 'read-only';
+    };
+```
+
+- `plugin-component` names must match keys in the plugin entry point's
+  `components` export.
+- `builtin-component` names resolve through Stallion's explicit built-in layout
+  allowlist. The implemented built-in layout in this milestone is `default`;
+  unknown built-ins render an unsupported state.
+- `mcp-tool-ui` refs use the canonical `<serverId>/<toolName>` format, for
+  example `stallion-control/list_project_layouts`. Each part must be non-empty
+  and cannot contain whitespace or `/`.
+
+MCP UI components are discovered through installed MCP integrations and their
+tool metadata. Do not add a top-level `mcpApps` manifest field to a plugin; if a
+plugin depends on an MCP server or tool, keep using `tools.required` to express
+that installation requirement.
+
+Current MCP UI support is a guarded standalone layout target only. Stallion can
+resolve the MCP server/tool/UI-capability state and show clear invalid,
+missing-server, missing-tool, missing-resource, unsupported, and resolved
+states. Remote/resource URLs are treated as unsupported in this milestone; no
+iframe, postMessage bridge, resource proxy, or tool proxy is enabled. If an MCP
+layout declares `approvalPolicy`, Stallion displays it as a requested policy but
+does not enforce it until a bridge/tool proxy security model exists. This
+milestone also excludes chat tool-result rendering for MCP Apps and a
+`stallion mcp-ui` CLI harness. Telemetry covers server-side MCP UI ref
+resolution outcomes (`stallion.mcp_ui.resolve.total`); client-only render
+mount events are not captured in this milestone.
+
 ## Entry Point (src/index.tsx)
 
 ```tsx

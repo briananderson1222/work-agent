@@ -138,6 +138,118 @@ describe('MCPService', () => {
     expect(result[0].toolName).toBe('doThing');
   });
 
+  test('getAgentTools preserves MCP UI metadata from production tool records', () => {
+    const tools = new Map([
+      [
+        'default',
+        [
+          {
+            name: 'myServer_render',
+            id: 't1',
+            description: 'Renders UI',
+            _meta: { ui: { resourceUri: 'ui://myServer/render.html' } },
+          },
+        ],
+      ],
+    ]);
+    const mapping = new Map([
+      [
+        'myServer_render',
+        {
+          original: 'render',
+          normalized: 'myServer_render',
+          server: 'myServer',
+          tool: 'render',
+        },
+      ],
+    ]);
+    const svc = new MCPService(
+      {} as any,
+      new Map(),
+      new Map(),
+      new Map(),
+      tools,
+      mapping,
+      mockLogger,
+    );
+
+    expect(svc.getAgentTools('default')[0]).toMatchObject({
+      server: 'myServer',
+      serverId: 'myServer',
+      toolName: 'render',
+      _meta: { ui: { resourceUri: 'ui://myServer/render.html' } },
+      ui: { resourceUri: 'ui://myServer/render.html' },
+      resource: { uri: 'ui://myServer/render.html' },
+    });
+  });
+
+  test('getMCPToolCatalog exposes UI-capable tools across agents', () => {
+    const tools = new Map([
+      [
+        'agent-a',
+        [
+          {
+            name: 'serverA_render',
+            ui: { resourceUri: 'ui://serverA/render.html' },
+          },
+        ],
+      ],
+      [
+        'agent-b',
+        [
+          {
+            name: 'serverB_chart',
+            _meta: { ui: { resourceUri: 'ui://serverB/chart.html' } },
+          },
+        ],
+      ],
+    ]);
+    const mapping = new Map([
+      [
+        'serverA_render',
+        {
+          original: 'render',
+          normalized: 'serverA_render',
+          server: 'serverA',
+          tool: 'render',
+        },
+      ],
+      [
+        'serverB_chart',
+        {
+          original: 'chart',
+          normalized: 'serverB_chart',
+          server: 'serverB',
+          tool: 'chart',
+        },
+      ],
+    ]);
+    const svc = new MCPService(
+      {} as any,
+      new Map(),
+      new Map(),
+      new Map(),
+      tools,
+      mapping,
+      mockLogger,
+    );
+
+    expect(svc.getMCPToolCatalog()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          serverId: 'serverA',
+          toolName: 'render',
+          ui: { resourceUri: 'ui://serverA/render.html' },
+        }),
+        expect.objectContaining({
+          serverId: 'serverB',
+          toolName: 'chart',
+          ui: { resourceUri: 'ui://serverB/chart.html' },
+        }),
+      ]),
+    );
+  });
+
   test('addToolToAgent adds to mcpServers list', async () => {
     const loader = createMockConfigLoader();
     const svc = new MCPService(
@@ -213,6 +325,44 @@ describe('MCPService', () => {
       new Map(),
       mockLogger,
     );
+    expect(svc.getConnectionStatus('default', 'mcp-1')).toEqual({
+      connected: true,
+    });
+  });
+
+  test('getConnectionStatus returns bare integration status from production loaders', () => {
+    const status = new Map([['mcp-1', { connected: false, error: 'offline' }]]);
+    const svc = new MCPService(
+      {} as any,
+      new Map(),
+      status as any,
+      new Map(),
+      new Map(),
+      new Map(),
+      mockLogger,
+    );
+
+    expect(svc.getConnectionStatus('default', 'mcp-1')).toEqual({
+      connected: false,
+      error: 'offline',
+    });
+  });
+
+  test('getConnectionStatus prefers scoped status over bare status', () => {
+    const status = new Map([
+      ['mcp-1', { connected: false, error: 'bare offline' }],
+      ['default:mcp-1', { connected: true }],
+    ]);
+    const svc = new MCPService(
+      {} as any,
+      new Map(),
+      status as any,
+      new Map(),
+      new Map(),
+      new Map(),
+      mockLogger,
+    );
+
     expect(svc.getConnectionStatus('default', 'mcp-1')).toEqual({
       connected: true,
     });
