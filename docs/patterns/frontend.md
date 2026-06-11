@@ -200,7 +200,7 @@ Models & Config:
 - `useConfigQuery` — App configuration
 
 Other:
-- `usePromptsQuery` — Saved prompts
+- `usePlaybooksQuery` — Saved playbooks (`usePromptsQuery` remains as a legacy alias)
 - `useUsageQuery` — Token usage stats
 - `useAchievementsQuery` — Usage achievements
 - `useGitStatusQuery(projectSlug)` — Git status

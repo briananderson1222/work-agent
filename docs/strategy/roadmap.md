@@ -134,7 +134,7 @@ Make the first-run experience intuitive.
 
 - [x] First-run setup launcher detects available providers/runtimes and points users to the right configuration screen
 - [x] Default agent path works with detected model connections instead of requiring Bedrock-first setup
-- [x] Quick-start guide accessible from the UI (not just README)
+- [ ] Quick-start guide accessible from the UI (not just README) — *corrected 2026-06-11: the only in-UI help path today requires a working model connection, so a connection-independent quick-start guide has not actually shipped*
 - [x] `./stallion doctor` validates prerequisites/readiness with clear fix instructions
 - [x] Prompt injection defense for context file loading (inspired by Hermes)
 

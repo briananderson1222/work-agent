@@ -68,7 +68,7 @@ All fields:
 |-------|------|----------|-------------|
 | `name` | string | yes | Unique plugin identifier (used as install directory name) |
 | `version` | string | yes | Semver version |
-| `sdkVersion` | string | no | Semver range of `@stallion-ai/sdk` required |
+| `sdkVersion` | string | recommended | Semver range of `@stallion-ai/sdk` the plugin is built against. Enforced going forward: manifests are schema-validated on install/load, and an incompatible `sdkVersion` is rejected against the host SDK version. Omitting it skips the compatibility check but is discouraged. |
 | `displayName` | string | no | Human-readable name shown in UI |
 | `description` | string | no | Short description |
 | `entrypoint` | string | no | Path to UI entry point (layout plugins only) |
@@ -560,7 +560,7 @@ GET /api/plugins/check-updates
 ### What Happens on Install
 
 1. Source is cloned (git) or copied (local path) to a temp directory
-2. `plugin.json` is validated
+2. `plugin.json` is validated (schema validation; the manifest's `sdkVersion` range is checked against the host `@stallion-ai/sdk` version, and incompatible plugins are rejected)
 3. Dependencies are resolved and installed recursively
 4. Plugin is moved to `~/.stallion-ai/plugins/<name>/`
 5. Agents are copied to `~/.stallion-ai/agents/<plugin>:<slug>/`

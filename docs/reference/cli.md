@@ -301,6 +301,52 @@ stallion voice create-session [--data=<json>] [--api-base=<url>]
 stallion voice delete-session <id> [--api-base=<url>]
 ```
 
+### `runs`
+
+Read global run history through the neutral runs API.
+
+```
+stallion runs list [--api-base=<url>]
+stallion runs read <run-id> [--api-base=<url>]
+stallion runs output --data=<json> [--api-base=<url>]
+```
+
+---
+
+## Configuration & Portability
+
+### `config`
+
+Read and write values in `~/.stallion-ai/config/app.json`. Booleans and integers are parsed; `null` unsets a key.
+
+```
+stallion config                  # show all config values
+stallion config get <key>
+stallion config set <key> <value>
+```
+
+```bash
+stallion config get registryUrl
+stallion config set region us-east-1
+stallion config set registryUrl null
+```
+
+### `export`
+
+Export agent guidance and integration config to a supported portability format (`agents-md` or `claude-desktop`).
+
+```
+stallion export --format=<agents-md|claude-desktop> [--output=<path>]
+```
+
+### `import`
+
+Import configuration from a supported source file. `.json` files are parsed as Claude Desktop config (MCP integrations); Markdown files are parsed as `AGENTS.md`-style guidance. Imports write a ledger recording what was applied and any degraded fields.
+
+```
+stallion import <file>
+```
+
 ---
 
 ## Application Lifecycle

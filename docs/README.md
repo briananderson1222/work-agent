@@ -14,6 +14,7 @@ This directory contains the durable documentation for Stallion: product strategy
 
 ## Sections
 
+- **[Architecture](architecture.md)** - system map, runtime layers, plugin model, and data flow
 - **[Guides](guides/)** - task-oriented user, plugin, and contributor docs
 - **[Reference](reference/)** - API, CLI, config, SDK, and contract details
 - **[Strategy](strategy/)** - identity, roadmap, competitive analysis, and execution process

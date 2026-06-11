@@ -311,7 +311,7 @@
 | Knowledge | 14 |
 | Projects | 12 |
 | Notifications | 7 |
-| Prompts | 6 |
+| Playbooks | 6 |
 | Templates | 4 |
 | Voice | 4 |
 | Feedback | 8 |
