@@ -1,0 +1,389 @@
+{
+  "schemaVersion": 1,
+  "producer": "veritas",
+  "claims": [
+    {
+      "id": "work-agent.surface.product.src-server",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "product.src-server",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:product.src-server",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "product.src-server"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.product.src-ui",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "product.src-ui",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:product.src-ui",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "product.src-ui"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.package.cli",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "package.cli",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:package.cli",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "package.cli"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.package.connect",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "package.connect",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:package.connect",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "package.connect"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.package.contracts",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "package.contracts",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:package.contracts",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "package.contracts"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.package.sdk",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "package.sdk",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:package.sdk",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "package.sdk"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.package.shared",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "package.shared",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:package.shared",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "package.shared"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.example.catalog",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "example.catalog",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:example.catalog",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "example.catalog"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.delivery.github",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "delivery.github",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:delivery.github",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "delivery.github"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.tooling.scripts",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "tooling.scripts",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:tooling.scripts",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "tooling.scripts"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.documentation.general",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "documentation.general",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:documentation.general",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "documentation.general"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.governance.veritas",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "governance.veritas",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:governance.veritas",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "governance.veritas"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.governance.strategy",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "governance.strategy",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:governance.strategy",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "governance.strategy"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.governance.plans",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "governance.plans",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:governance.plans",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "governance.plans"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.governance.local-plans",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "governance.local-plans",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:governance.local-plans",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "governance.local-plans"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.verification.tests",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "verification.tests",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:verification.tests",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "verification.tests"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.surface.governance.root-manifests",
+      "surface": "veritas.affected-surface",
+      "claimType": "veritas-affected-surface",
+      "fieldOrBehavior": "governance.root-manifests",
+      "subjectType": "repo-surface",
+      "subjectId": "work-agent:governance.root-manifests",
+      "impactLevel": "medium",
+      "verificationPolicyId": "veritas.surface",
+      "metadata": {
+        "nodeId": "governance.root-manifests"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.governance",
+      "surface": "veritas.governance",
+      "claimType": "veritas-governance-artifact",
+      "fieldOrBehavior": "governance artifact integrity",
+      "subjectType": "repository",
+      "subjectId": "work-agent",
+      "impactLevel": "high",
+      "verificationPolicyId": "veritas.governance-artifact",
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.evidence-check.npm-run-proof-repo-governance",
+      "surface": "veritas.evidence-check",
+      "claimType": "software-evidence-check",
+      "fieldOrBehavior": "npm run proof:repo-governance",
+      "subjectType": "repository",
+      "subjectId": "work-agent",
+      "impactLevel": "high",
+      "verificationPolicyId": "veritas.evidence-check",
+      "metadata": {
+        "command": "npm run proof:repo-governance"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    },
+    {
+      "id": "work-agent.evidence-check.npm-run-veritas-fallow-advisory",
+      "surface": "veritas.evidence-check",
+      "claimType": "software-evidence-check",
+      "fieldOrBehavior": "npm run veritas:fallow:advisory",
+      "subjectType": "repository",
+      "subjectId": "work-agent",
+      "impactLevel": "high",
+      "verificationPolicyId": "veritas.evidence-check",
+      "metadata": {
+        "command": "npm run veritas:fallow:advisory"
+      },
+      "createdAt": "2026-06-11T16:23:04.551Z",
+      "updatedAt": "2026-06-11T16:23:04.551Z"
+    }
+  ],
+  "policies": [
+    {
+      "id": "veritas.surface",
+      "claimType": "veritas-affected-surface",
+      "requiredEvidence": [
+        "policy_rule"
+      ],
+      "requiredMethods": [
+        "auditability"
+      ],
+      "requiresCorroboration": false,
+      "acceptanceCriteria": [
+        "veritas evidence artifact"
+      ],
+      "reviewAuthority": "veritas",
+      "validityRule": {
+        "kind": "commit"
+      },
+      "stalenessTriggers": [
+        "source_ref changes",
+        "affected node changes"
+      ],
+      "conflictRules": [
+        "newer evidence for the same node supersedes older evidence"
+      ],
+      "impactLevel": "medium"
+    },
+    {
+      "id": "veritas.governance-artifact",
+      "claimType": "veritas-governance-artifact",
+      "requiredEvidence": [
+        "attestation",
+        "policy_rule"
+      ],
+      "requiredMethods": [
+        "auditability",
+        "attestation"
+      ],
+      "requiresCorroboration": false,
+      "acceptanceCriteria": [
+        "Protected Standards hash inspection",
+        "authority attestation status"
+      ],
+      "reviewAuthority": "veritas plus authority attestation",
+      "validityRule": {
+        "kind": "manual"
+      },
+      "stalenessTriggers": [
+        "Repo Standards hash changes",
+        "adapter hash changes",
+        "team profile hash changes",
+        "attestation expiry"
+      ],
+      "conflictRules": [
+        "hash drift disputes Protected Standards currency"
+      ],
+      "impactLevel": "high"
+    },
+    {
+      "id": "veritas.evidence-check",
+      "claimType": "software-evidence-check",
+      "requiredEvidence": [
+        "test_output"
+      ],
+      "requiredMethods": [
+        "validation"
+      ],
+      "requiresCorroboration": false,
+      "acceptanceCriteria": [
+        "selected evidenceCheck command"
+      ],
+      "reviewAuthority": "veritas",
+      "validityRule": {
+        "kind": "commit"
+      },
+      "stalenessTriggers": [
+        "source_ref changes",
+        "evidenceCheck command changes",
+        "baseline evidenceCheck fails"
+      ],
+      "conflictRules": [
+        "failed evidenceCheck rejects a previously verified evidenceCheck claim"
+      ],
+      "impactLevel": "high"
+    }
+  ]
+}

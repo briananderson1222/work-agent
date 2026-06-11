@@ -1,10 +1,11 @@
 {
   "version": 1,
   "name": "work-agent-veritas-default",
-  "description": "Veritas policy pack for brownfield adoption in work-agent. Product-specific structural checks remain proof lanes until they prove reusable.",
+  "description": "Veritas Repo Standards for brownfield adoption in work-agent. Product-specific structural checks remain evidence checks until they prove reusable.",
   "rules": [
     {
       "id": "required-work-agent-governance-artifacts",
+      "kind": "required-artifacts",
       "classification": "hard-invariant",
       "stage": "block",
       "message": "Required work-agent governance, CI, and Veritas artifacts must exist.",
@@ -23,8 +24,9 @@
           ".veritas/GOVERNANCE.md",
           ".veritas/README.md",
           ".veritas/repo.adapter.json",
-          ".veritas/policy-packs/default.policy-pack.json",
+          ".veritas/repo-standards/default.repo-standards.json",
           ".veritas/team/default.team-profile.json",
+          "veritas.claims.json",
           "docs/reference/contracts.md",
           "SECURITY.md",
           "AGENTS.md",
@@ -34,17 +36,20 @@
     },
     {
       "id": "baseline-proof-lane",
+      "kind": "required-pattern",
       "classification": "hard-invariant",
       "stage": "block",
       "message": "The primary PR workflow must execute the baseline proof lane and the connected-agents suite.",
       "owner": "repo-core",
       "rollback_switch": null,
       "match": {
-        "workflow": ".github/workflows/ci.yml"
+        "files": [".github/workflows/ci.yml"],
+        "pattern": "^(?=[\\s\\S]*npm run ci:fast)(?=[\\s\\S]*npm run test:connected-agents)"
       }
     },
     {
       "id": "ai-instruction-files-synced",
+      "kind": "governance-block",
       "classification": "hard-invariant",
       "stage": "warn",
       "message": "Agent instruction files should include the Veritas brownfield governance block.",
@@ -56,17 +61,20 @@
     },
     {
       "id": "forbid-shared-root-imports",
+      "kind": "forbidden-pattern",
       "classification": "promotable-policy",
       "stage": "block",
       "message": "New code should not import from the @stallion-ai/shared root; use contracts or explicit helper subpaths.",
       "owner": "repo-architecture",
       "rollback_switch": "disable-shared-root-import-check",
       "match": {
-        "pattern": "@stallion-ai/shared"
+        "files": ["packages/**", "src-server/**", "src-ui/**"],
+        "pattern": "(from\\s+|require\\()['\"]@stallion-ai/shared['\"]"
       }
     },
     {
       "id": "brownfield-gap-log-present",
+      "kind": "required-artifacts",
       "classification": "promotable-policy",
       "stage": "recommend",
       "message": "Brownfield Veritas adoption should leave a gap log so local workarounds can become Veritas product improvements.",

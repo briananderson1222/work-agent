@@ -120,7 +120,7 @@
       },
       {
         "id": "documentation.general",
-        "kind": "documentation-surface",
+        "kind": "product-surface",
         "label": "docs/**",
         "patterns": ["docs/"]
       },
@@ -173,48 +173,48 @@
   "evidence": {
     "artifactDir": ".veritas/evidence",
     "reportTransport": "github-step-summary",
-    "proofLanes": [
+    "evidenceChecks": [
       {
         "id": "repo-governance",
         "command": "npm run proof:repo-governance",
         "method": "validation",
-        "summary": "Runs the required Veritas/work-agent governance family and feeds native proof-family reporting."
+        "summary": "Runs the required Veritas/work-agent governance family and feeds native evidence-inventory reporting."
       },
       {
         "id": "repo-guardrails",
         "command": "npm run proof:repo-guardrails",
         "method": "validation",
-        "summary": "Compatibility aggregator for the former convergence checks. Transitional only; not the default required lane."
+        "summary": "Compatibility aggregator for the former convergence checks. Transitional only; not the default required check."
       },
       {
         "id": "architecture-boundaries",
         "command": "npm run proof:architecture-boundaries",
         "method": "validation",
-        "summary": "Candidate family lane for package/import and architecture-boundary checks while catch evidence is measured."
+        "summary": "Candidate family check for package/import and architecture-boundary checks while catch evidence is measured."
       },
       {
         "id": "ui-data-access",
         "command": "npm run proof:ui-data-access",
         "method": "validation",
-        "summary": "Candidate family lane for SDK hook/raw-fetch guidance while product tests absorb behavior checks."
+        "summary": "Candidate family check for SDK hook/raw-fetch guidance while product tests absorb behavior checks."
       },
       {
         "id": "runtime-contracts",
         "command": "npm run proof:runtime-contracts",
         "method": "validation",
-        "summary": "Candidate family lane for runtime/ACP/Codex structure; connected-agents remains the behavioral proof."
+        "summary": "Candidate family check for runtime/ACP/Codex structure; connected-agents remains the behavioral proof."
       },
       {
         "id": "retired-surfaces",
         "command": "npm run proof:retired-surfaces",
         "method": "validation",
-        "summary": "Candidate family lane for deleted surface tombstones with explicit expiry/review requirements."
+        "summary": "Candidate family check for deleted surface tombstones with explicit expiry/review requirements."
       },
       {
         "id": "migration-tombstones",
         "command": "npm run proof:migration-tombstones",
         "method": "validation",
-        "summary": "Advisory family lane for low-severity refactor-shape tombstones that should be retired or softened."
+        "summary": "Advisory family check for low-severity refactor-shape tombstones that should be retired or softened."
       },
       {
         "id": "fallow-advisory",
@@ -235,16 +235,28 @@
         "summary": "Runs Biome, TypeScript, and unit tests."
       },
       {
-        "id": "sdk-builds",
-        "command": "npm run build:sdk && npm run build:connect",
+        "id": "sdk-build",
+        "command": "npm run build:sdk",
         "method": "validation",
-        "summary": "Builds shared SDK and connect packages."
+        "summary": "Builds the shared SDK package. Split from the former compound sdk-builds lane."
       },
       {
-        "id": "app-builds",
-        "command": "npm run build:server && npm run build:ui",
+        "id": "connect-build",
+        "command": "npm run build:connect",
         "method": "validation",
-        "summary": "Builds server and UI artifacts."
+        "summary": "Builds the connect package. Split from the former compound sdk-builds lane."
+      },
+      {
+        "id": "server-build",
+        "command": "npm run build:server",
+        "method": "validation",
+        "summary": "Builds the server artifact. Split from the former compound app-builds lane."
+      },
+      {
+        "id": "ui-build",
+        "command": "npm run build:ui",
+        "method": "validation",
+        "summary": "Builds the UI artifact. Split from the former compound app-builds lane."
       },
       {
         "id": "connected-agents",
@@ -253,12 +265,12 @@
         "summary": "Runs provider and orchestration integration tests for connected agent runtimes."
       }
     ],
-    "proofFamilyManifests": [
-      ".veritas/proof-families/repo-guardrails.families.json"
+    "evidenceInventoryManifests": [
+      ".veritas/evidence-inventory/repo-guardrails.inventory.json"
     ],
-    "requiredProofLaneIds": ["repo-governance"],
-    "defaultProofLaneIds": ["repo-governance", "fallow-advisory"],
-    "surfaceProofRoutes": [
+    "requiredEvidenceCheckIds": ["repo-governance"],
+    "defaultEvidenceCheckIds": ["repo-governance", "fallow-advisory"],
+    "evidenceCheckRoutes": [
       {
         "nodeIds": [
           "package.sdk",
@@ -266,33 +278,44 @@
           "package.connect",
           "package.shared"
         ],
-        "proofLaneIds": [
+        "componentIds": [
+          "package.sdk",
+          "package.contracts",
+          "package.connect",
+          "package.shared"
+        ],
+        "evidenceCheckIds": [
           "repo-governance",
           "architecture-boundaries",
-          "sdk-builds",
+          "sdk-build",
+          "connect-build",
           "fallow-advisory",
           "static-verification"
         ]
       },
       {
         "nodeIds": ["product.src-ui"],
-        "proofLaneIds": [
+        "componentIds": ["product.src-ui"],
+        "evidenceCheckIds": [
           "repo-governance",
           "ui-data-access",
           "fallow-advisory",
           "static-verification",
-          "app-builds"
+          "server-build",
+          "ui-build"
         ]
       },
       {
         "nodeIds": ["product.src-server"],
-        "proofLaneIds": [
+        "componentIds": ["product.src-server"],
+        "evidenceCheckIds": [
           "repo-governance",
           "runtime-contracts",
           "connected-agents",
           "fallow-advisory",
           "static-verification",
-          "app-builds"
+          "server-build",
+          "ui-build"
         ]
       },
       {
@@ -302,7 +325,13 @@
           "governance.veritas",
           "governance.root-manifests"
         ],
-        "proofLaneIds": ["repo-governance", "fallow-advisory"]
+        "componentIds": [
+          "delivery.github",
+          "tooling.scripts",
+          "governance.veritas",
+          "governance.root-manifests"
+        ],
+        "evidenceCheckIds": ["repo-governance", "fallow-advisory"]
       },
       {
         "nodeIds": [
@@ -310,7 +339,12 @@
           "governance.strategy",
           "governance.plans"
         ],
-        "proofLaneIds": ["repo-governance", "fallow-advisory"]
+        "componentIds": [
+          "documentation.general",
+          "governance.strategy",
+          "governance.plans"
+        ],
+        "evidenceCheckIds": ["repo-governance", "fallow-advisory"]
       }
     ],
     "uncoveredPathPolicy": "warn"

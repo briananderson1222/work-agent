@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourceProofLaneId": "repo-guardrails",
+  "sourceEvidenceCheckId": "repo-guardrails",
   "generatedFrom": "scripts/proof-repo-guardrails.mjs",
   "migrationStage": "classify-first",
   "reviewPolicy": {
@@ -9,10 +9,10 @@
     "requiredNeedsReviewTrigger": true,
     "productBehaviorNeedsReplacementTest": true
   },
-  "families": [
+  "items": [
     {
       "id": "repo-governance",
-      "laneId": "repo-governance",
+      "evidenceCheckId": "repo-governance",
       "destination": "veritas-policy",
       "owner": "repo-core",
       "defaultDisposition": "required",
@@ -29,7 +29,7 @@
     },
     {
       "id": "architecture-boundaries",
-      "laneId": "architecture-boundaries",
+      "evidenceCheckId": "architecture-boundaries",
       "destination": "work-agent-proof-lane",
       "owner": "work-agent-architecture",
       "defaultDisposition": "candidate",
@@ -46,7 +46,7 @@
     },
     {
       "id": "ui-data-access",
-      "laneId": "ui-data-access",
+      "evidenceCheckId": "ui-data-access",
       "destination": "work-agent-proof-lane",
       "owner": "work-agent-frontend",
       "defaultDisposition": "candidate",
@@ -63,7 +63,7 @@
     },
     {
       "id": "runtime-contracts",
-      "laneId": "runtime-contracts",
+      "evidenceCheckId": "runtime-contracts",
       "destination": "normal-product-test",
       "owner": "work-agent-runtime",
       "defaultDisposition": "move-to-test",
@@ -80,7 +80,7 @@
     },
     {
       "id": "product-route-and-schema-behavior",
-      "laneId": "product-behavior-tests",
+      "evidenceCheckId": "product-behavior-tests",
       "destination": "normal-product-test",
       "owner": "work-agent-product",
       "defaultDisposition": "move-to-test",
@@ -97,7 +97,7 @@
     },
     {
       "id": "retired-surfaces",
-      "laneId": "retired-surfaces",
+      "evidenceCheckId": "retired-surfaces",
       "destination": "work-agent-proof-lane",
       "owner": "work-agent-architecture",
       "defaultDisposition": "candidate",
@@ -114,7 +114,7 @@
     },
     {
       "id": "refactor-shape-tombstones",
-      "laneId": "migration-tombstones",
+      "evidenceCheckId": "migration-tombstones",
       "destination": "retire-or-soften",
       "owner": "repo-maintainers",
       "defaultDisposition": "retire",
@@ -131,7 +131,7 @@
     },
     {
       "id": "upstream-veritas-abstractions",
-      "laneId": "veritas-abstraction-candidates",
+      "evidenceCheckId": "veritas-abstraction-candidates",
       "destination": "upstream-veritas-abstraction",
       "owner": "upstream-veritas",
       "defaultDisposition": "upstream-abstraction",

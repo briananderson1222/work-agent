@@ -12,7 +12,7 @@ import {
 const config = loadPilotConfig();
 
 describe('veritas-report', () => {
-  it('maps files to concrete repo lanes', () => {
+  it('maps files to concrete repo evidence checks', () => {
     const result = classifyNodes(
       [
         'src-server/routes/chat.ts',
@@ -24,7 +24,7 @@ describe('veritas-report', () => {
       config,
     );
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       affectedNodes: [
         'delivery.github',
         'governance.root-manifests',
@@ -32,7 +32,7 @@ describe('veritas-report', () => {
         'product.src-server',
         'verification.tests',
       ],
-      affectedLanes: [
+      affectedEvidenceChecks: [
         '.github/**',
         'packages/sdk',
         'root manifests',
@@ -46,15 +46,15 @@ describe('veritas-report', () => {
   it('does not treat root-manifest prefixes as exact matches', () => {
     const result = classifyNodes(['package.json.backup'], config);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       affectedNodes: [],
-      affectedLanes: [],
+      affectedEvidenceChecks: [],
       unmatchedFiles: ['package.json.backup'],
     });
   });
 
-  it('uses the active initiative when no explicit workstream is provided', () => {
-    const record = buildEvidenceRecord({
+  it('uses the active initiative when no explicit workstream is provided', async () => {
+    const record = await buildEvidenceRecord({
       files: ['src-ui/src/views/RegistryView.tsx'],
       config,
       options: {
@@ -98,12 +98,21 @@ describe('veritas-report', () => {
         'Veritas evidence before promotion',
       ],
     });
-    expect(record.selected_proof_commands).toEqual([
+    expect(record.selected_evidence_check_ids).toEqual([
+      'repo-governance',
+      'ui-data-access',
+      'fallow-advisory',
+      'static-verification',
+      'server-build',
+      'ui-build',
+    ]);
+    expect(record.selected_evidence_check_labels).toEqual([
       'npm run proof:repo-governance',
       'npm run proof:ui-data-access',
       'npm run veritas:fallow:advisory',
       'npm run verify:static',
-      'npm run build:server && npm run build:ui',
+      'npm run build:server',
+      'npm run build:ui',
     ]);
   });
 
@@ -149,8 +158,8 @@ describe('veritas-report', () => {
     });
   });
 
-  it('respects explicit workstream overrides and flags unmatched files', () => {
-    const record = buildEvidenceRecord({
+  it('respects explicit workstream overrides and flags unmatched files', async () => {
+    const record = await buildEvidenceRecord({
       files: ['unknown-root-file.md'],
       config,
       options: {
@@ -198,8 +207,8 @@ describe('veritas-report', () => {
     });
   });
 
-  it('renders a markdown summary with artifact and lanes', () => {
-    const record = buildEvidenceRecord({
+  it('renders a markdown summary with artifact and evidence checks', async () => {
+    const record = await buildEvidenceRecord({
       files: ['src-server/routes/chat.ts', '.github/workflows/ci.yml'],
       config,
       options: {
@@ -208,28 +217,24 @@ describe('veritas-report', () => {
       },
     });
 
-    expect(
-      buildMarkdownSummary(record, '.veritas/evidence/veritas-summary.json'),
-    ).toContain('## Veritas Report');
-    expect(
-      buildMarkdownSummary(record, '.veritas/evidence/veritas-summary.json'),
-    ).toContain('**Adapter:** work-agent (repo-adapter)');
-    expect(
-      buildMarkdownSummary(record, '.veritas/evidence/veritas-summary.json'),
-    ).toContain('**Affected nodes:** delivery.github, product.src-server');
-    expect(
-      buildMarkdownSummary(record, '.veritas/evidence/veritas-summary.json'),
-    ).toContain('**Affected lanes:** .github/**, src-server');
-    expect(
-      buildMarkdownSummary(record, '.veritas/evidence/veritas-summary.json'),
-    ).toContain('npm run proof:runtime-contracts');
-    expect(
-      buildMarkdownSummary(record, '.veritas/evidence/veritas-summary.json'),
-    ).toContain('Report transport:** github-step-summary');
+    const summary = buildMarkdownSummary(
+      record,
+      '.veritas/evidence/veritas-summary.json',
+    );
+    expect(summary).toContain('## Veritas Report');
+    expect(summary).toContain('**Adapter:** work-agent (repo-adapter)');
+    expect(summary).toContain(
+      '**Components:** delivery.github, product.src-server',
+    );
+    expect(summary).toContain(
+      '**Triggered evidenceChecks:** .github/**, src-server',
+    );
+    expect(summary).toContain('npm run proof:runtime-contracts');
+    expect(summary).toContain('Report transport:** github-step-summary');
   });
 
-  it('routes runtime server changes to connected-agents as replacement proof', () => {
-    const record = buildEvidenceRecord({
+  it('routes runtime server changes to connected-agents as replacement proof', async () => {
+    const record = await buildEvidenceRecord({
       files: ['src-server/providers/adapters/codex-adapter.ts'],
       config,
       options: {
@@ -237,15 +242,15 @@ describe('veritas-report', () => {
       },
     });
 
-    expect(record.selected_proof_commands).toContain(
+    expect(record.selected_evidence_check_labels).toContain(
       'npm run proof:runtime-contracts',
     );
-    expect(record.selected_proof_commands).toContain(
+    expect(record.selected_evidence_check_labels).toContain(
       'npm run test:connected-agents',
     );
     expect(
-      record.proof_family_results.find(
-        (family) => family.id === 'runtime-contracts',
+      record.evidence_inventory_results.find(
+        (item) => item.id === 'runtime-contracts',
       ),
     ).toMatchObject({
       disposition: 'move-to-test',
@@ -256,8 +261,8 @@ describe('veritas-report', () => {
     });
   });
 
-  it('leaves baseline proof unknown when not explicitly passed', () => {
-    const record = buildEvidenceRecord({
+  it('leaves baseline proof unknown when not explicitly passed', async () => {
+    const record = await buildEvidenceRecord({
       files: ['src-server/routes/chat.ts'],
       config,
       options: {
@@ -268,8 +273,8 @@ describe('veritas-report', () => {
     expect(record.baseline_ci_fast_passed).toBeNull();
   });
 
-  it('represents a failed baseline proof lane explicitly', () => {
-    const record = buildEvidenceRecord({
+  it('represents a failed baseline status explicitly', async () => {
+    const record = await buildEvidenceRecord({
       files: ['src-server/routes/chat.ts'],
       config,
       options: {

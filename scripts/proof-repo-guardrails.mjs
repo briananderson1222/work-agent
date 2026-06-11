@@ -2,14 +2,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  evaluatePolicyPack,
-  loadPolicyPack,
+  evaluateRepoStandards,
+  loadRepoStandards,
 } from '@kontourai/veritas';
 
 const workflowDir = new URL('../.github/workflows/', import.meta.url);
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
-const trackedPolicyPackPath = new URL(
-  '../.veritas/policy-packs/default.policy-pack.json',
+const trackedRepoStandardsPath = new URL(
+  '../.veritas/repo-standards/default.repo-standards.json',
   import.meta.url,
 );
 
@@ -49,14 +49,14 @@ for (const artifact of [
   }
 }
 
-if (!existsSync(trackedPolicyPackPath)) {
+if (!existsSync(trackedRepoStandardsPath)) {
   errors.push(
-    'Missing required Veritas policy file: .veritas/policy-packs/default.policy-pack.json',
+    'Missing required Veritas standards file: .veritas/repo-standards/default.repo-standards.json',
   );
 } else {
-  const policyPack = loadPolicyPack(trackedPolicyPackPath);
-  const [artifactsRule] = evaluatePolicyPack(
-    policyPack,
+  const repoStandards = loadRepoStandards(trackedRepoStandardsPath);
+  const [artifactsRule] = evaluateRepoStandards(
+    repoStandards,
     { rootDir: repoRoot },
     { ruleIds: ['required-work-agent-governance-artifacts'] },
   );
@@ -112,6 +112,16 @@ const allowedSharedImportFiles = new Map([
   ['src-server/routes/plugin-install-shared.ts', ['@stallion-ai/shared/parsers']],
   ['src-server/routes/plugin-lifecycle-routes.ts', ['@stallion-ai/shared/parsers']],
   ['src-server/routes/system-update-routes.ts', ['@stallion-ai/shared/git']],
+  ['src-server/monitoring/schema.ts', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-server/services/mcp-service.ts', ['@stallion-ai/shared/mcp']],
+  ['src-ui/src/components/monitoring/EventEntry.tsx', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/components/monitoring/event-entry/EventEntryHeader.tsx', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/components/monitoring/event-entry/EventEntrySections.tsx', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/components/monitoring/event-entry/utils.ts', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/contexts/MonitoringContext.tsx', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/views/MonitoringView.tsx', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/views/monitoring/view-utils.ts', ['@stallion-ai/shared/monitoring-keys']],
+  ['src-ui/src/views/monitoring-utils.ts', ['@stallion-ai/shared/monitoring-keys']],
 ]);
 
 for (const relativePath of [
@@ -990,7 +1000,7 @@ for (const [relativePath, requiredImport] of [
   ['../packages/sdk/src/query-domains/workspaceConnections.ts', '@stallion-ai/contracts/tool'],
   ['../packages/sdk/src/query-domains/acpWorkspace.ts', '@stallion-ai/contracts/catalog'],
   ['../src-server/providers/resolver.ts', '@stallion-ai/contracts/plugin'],
-  ['../src-server/routes/auth.ts', '@stallion-ai/contracts/auth'],
+  ['../src-server/services/user-identity.ts', '@stallion-ai/contracts/auth'],
   ['../src-server/routes/acp.ts', '@stallion-ai/contracts/acp'],
   ['../src-server/routes/projects.ts', '@stallion-ai/contracts/plugin'],
   ['../src-server/services/acp-connection.ts', '@stallion-ai/contracts/acp'],
@@ -1012,7 +1022,7 @@ for (const [relativePath, requiredImport] of [
   ['../src-server/routes/enriched-agents.ts', '@stallion-ai/contracts/agent'],
   ['../src-server/routes/conversations.ts', '@stallion-ai/contracts/config'],
   ['../src-server/routes/invoke.ts', '@stallion-ai/contracts/agent'],
-  ['../src-server/routes/plugin-loader.ts', '../providers/provider-interfaces.js'],
+  ['../src-server/routes/plugin-loader.ts', '../providers/plugin-provider-loading.js'],
   ['../src-server/routes/plugin-source.ts', '../providers/provider-interfaces.js'],
   ['../src-server/domain/file-storage-adapter.ts', '@stallion-ai/contracts/layout'],
   ['../src-server/domain/storage-adapter.ts', '@stallion-ai/contracts/layout'],
@@ -1043,6 +1053,7 @@ for (const [relativePath, requiredImport] of [
   if (
     relativePath !== '../src-server/routes/plugins.ts' &&
     relativePath !== '../src-server/services/knowledge-service.ts' &&
+    relativePath !== '../src-server/services/mcp-service.ts' &&
     relativePath !== '../packages/cli/src/commands/helpers.ts' &&
     relativePath !== '../packages/cli/src/commands/install.ts' &&
     relativePath !== '../packages/cli/src/dev/server.ts' &&
@@ -2091,7 +2102,7 @@ const runtimeHealth = readFileSync(
 for (const requiredHelper of [
   'export async function runRuntimeHealthChecks',
   'export function startRuntimeHealthChecks',
-  '../routes/auth.js',
+  '../services/user-identity.js',
   'emitHealth(',
 ]) {
   if (!runtimeHealth.includes(requiredHelper)) {
@@ -2163,7 +2174,7 @@ const runtimeTemplateVariables = readFileSync(
 );
 for (const requiredHelper of [
   'export function replaceRuntimeTemplateVariables',
-  "../routes/auth.js",
+  "../services/user-identity.js",
   'function getBuiltInTemplateVariables',
   'function getCustomTemplateVariables',
 ]) {

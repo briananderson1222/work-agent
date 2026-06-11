@@ -44,7 +44,7 @@ jobs:
             elif [ "$FAST_CI_RESULT" = "failure" ]; then
               BASELINE_STATUS="failed"
             fi
-            npm exec -- veritas report \
+            npm exec -- veritas-report \
               --run-id veritas-${{ github.run_id }} \
               --source-ref "${{ github.event_name }}:${{ github.ref }}" \
               --baseline-ci-fast-status "$BASELINE_STATUS" \

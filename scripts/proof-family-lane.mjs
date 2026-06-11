@@ -7,16 +7,16 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluatePolicyPack, loadPolicyPack } from '@kontourai/veritas';
+import { evaluateRepoStandards, loadRepoStandards } from '@kontourai/veritas';
 
 const rootDir = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const manifestPath = resolve(
   rootDir,
-  '.veritas/proof-families/repo-guardrails.families.json',
+  '.veritas/evidence-inventory/repo-guardrails.inventory.json',
 );
-const policyPackPath = resolve(
+const repoStandardsPath = resolve(
   rootDir,
-  '.veritas/policy-packs/default.policy-pack.json',
+  '.veritas/repo-standards/default.repo-standards.json',
 );
 const evidenceRoot = resolve(rootDir, '.veritas/evidence/proof-families');
 
@@ -42,7 +42,7 @@ function readJson(path) {
 function writeSidecar(record) {
   mkdirSync(evidenceRoot, { recursive: true });
   const safeRunId = record.runId.replace(/[^a-zA-Z0-9_.-]/g, '-');
-  const path = join(evidenceRoot, `${safeRunId}-${record.laneId}.json`);
+  const path = join(evidenceRoot, `${safeRunId}-${record.evidenceCheckId}.json`);
   writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
   return path;
 }
@@ -60,21 +60,21 @@ function workflowFiles() {
 function runRepoGovernanceChecks() {
   const findings = [];
 
-  if (!existsSync(policyPackPath)) {
+  if (!existsSync(repoStandardsPath)) {
     findings.push({
-      id: 'missing-policy-pack',
-      message: 'Missing .veritas/policy-packs/default.policy-pack.json',
+      id: 'missing-repo-standards',
+      message: 'Missing .veritas/repo-standards/default.repo-standards.json',
       severity: 'block',
     });
   } else {
-    const policyPack = loadPolicyPack(policyPackPath);
+    const repoStandards = loadRepoStandards(repoStandardsPath);
     for (const ruleId of [
       'required-work-agent-governance-artifacts',
       'ai-instruction-files-synced',
       'brownfield-gap-log-present',
     ]) {
-      const [result] = evaluatePolicyPack(
-        policyPack,
+      const [result] = evaluateRepoStandards(
+        repoStandards,
         { rootDir },
         { ruleIds: [ruleId] },
       );
@@ -145,7 +145,7 @@ function runRepoGovernanceChecks() {
         severity: 'block',
       });
     }
-    if (!ciWorkflow.includes('npm exec -- veritas report')) {
+    if (!ciWorkflow.includes('npm exec -- veritas-report')) {
       findings.push({
         id: 'veritas-report-ci-missing',
         message: 'Primary CI workflow must emit a Veritas report.',
@@ -192,8 +192,8 @@ function runCandidateChecks(family) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const manifest = readJson(manifestPath);
-  const families = manifest.families.filter(
-    (family) => family.laneId === args.lane,
+  const families = manifest.items.filter(
+    (family) => family.evidenceCheckId === args.lane,
   );
 
   if (families.length === 0) {
@@ -211,7 +211,7 @@ function main() {
     );
     return {
       id: family.id,
-      laneId: family.laneId,
+      evidenceCheckId: family.evidenceCheckId,
       destination: family.destination,
       owner: family.owner,
       defaultDisposition: family.defaultDisposition,
@@ -227,8 +227,8 @@ function main() {
   const record = {
     schemaVersion: 1,
     runId: args.runId,
-    laneId: args.lane,
-    sourceProofLaneId: manifest.sourceProofLaneId,
+    evidenceCheckId: args.lane,
+    sourceEvidenceCheckId: manifest.sourceEvidenceCheckId,
     generatedAt: new Date().toISOString(),
     familyResults,
   };

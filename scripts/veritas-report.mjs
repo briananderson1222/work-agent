@@ -5,7 +5,7 @@ import {
   buildMarkdownSummary,
   classifyNodes as classifyNodesCore,
   loadAdapterConfig,
-  loadPolicyPack as loadPolicyPackCore,
+  loadRepoStandards as loadRepoStandardsCore,
   matchesPatterns,
   matchesPatternsForAnyFile,
   normalizeRepoPath as normalizeRepoPathCore,
@@ -18,9 +18,9 @@ import {
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const defaultAdapterPath = resolve(rootDir, '.veritas/repo.adapter.json');
-const defaultPolicyPackPath = resolve(
+const defaultRepoStandardsPath = resolve(
   rootDir,
-  '.veritas/policy-packs/default.policy-pack.json',
+  '.veritas/repo-standards/default.repo-standards.json',
 );
 
 export {
@@ -37,8 +37,8 @@ export function loadVeritasConfig(configPath = defaultAdapterPath) {
 
 export const loadPilotConfig = loadVeritasConfig;
 
-export function loadPolicyPack(policyPackPath = defaultPolicyPackPath) {
-  return loadPolicyPackCore(policyPackPath);
+export function loadRepoStandards(repoStandardsPath = defaultRepoStandardsPath) {
+  return loadRepoStandardsCore(repoStandardsPath);
 }
 
 export function normalizeRepoPath(filePath, cwd = rootDir) {
@@ -61,13 +61,14 @@ export function buildEvidenceRecord({
   files,
   options = {},
   config = loadPilotConfig(),
+  repoStandards = loadRepoStandards(),
   cwd = rootDir,
 }) {
   return buildEvidenceRecordCore({
     files,
     options,
     config,
-    policyPack: loadPolicyPack(),
+    repoStandards,
     rootDir: cwd,
   });
 }
@@ -80,10 +81,10 @@ export function runCli(argv = process.argv.slice(2)) {
   return runVeritasReportCli(argv, {
     rootDir,
     adapterPath: defaultAdapterPath,
-    policyPackPath: defaultPolicyPackPath,
+    repoStandardsPath: defaultRepoStandardsPath,
   });
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  runCli();
+  await runCli();
 }
