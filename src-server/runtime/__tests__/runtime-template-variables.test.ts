@@ -7,7 +7,7 @@ const getCachedUser = vi.fn(() => ({
   title: 'Founder',
 }));
 
-vi.mock('../../routes/auth.js', () => ({
+vi.mock('../../services/user-identity.js', () => ({
   getCachedUser,
 }));
 

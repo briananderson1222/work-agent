@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../../telemetry/metrics.js', () => ({
   knowledgeOps: { add: vi.fn() },
+  knowledgeStorageRecoveries: { add: vi.fn() },
 }));
 vi.mock('@stallion-ai/contracts/knowledge', async (importOriginal) => {
   const actual =

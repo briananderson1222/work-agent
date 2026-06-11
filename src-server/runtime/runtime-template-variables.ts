@@ -1,5 +1,5 @@
 import type { AppConfig } from '@stallion-ai/contracts/config';
-import { getCachedUser } from '../routes/auth.js';
+import { getCachedUser } from '../services/user-identity.js';
 
 export function replaceRuntimeTemplateVariables(
   text: string,

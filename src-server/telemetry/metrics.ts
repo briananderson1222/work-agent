@@ -385,6 +385,13 @@ export const knowledgeOps = meter.createCounter(
     description: 'Knowledge query/index operations',
   },
 );
+export const knowledgeStorageRecoveries = meter.createCounter(
+  'stallion.knowledge.storage_recoveries',
+  {
+    description:
+      'Knowledge metadata corruption recoveries (parse failures degraded to empty metadata)',
+  },
+);
 
 // ── Feedback ──
 export const feedbackOps = meter.createCounter('stallion.feedback.operations', {

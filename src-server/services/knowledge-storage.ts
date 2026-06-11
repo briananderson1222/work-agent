@@ -7,8 +7,35 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { KnowledgeDocumentMeta } from '@stallion-ai/contracts/knowledge';
+import { knowledgeStorageRecoveries } from '../telemetry/metrics.js';
+import { JsonFileStore } from './json-store.js';
 
 export const DEFAULT_KNOWLEDGE_NAMESPACE = 'default';
+
+/** Typed error for knowledge content reads — carries the failing path. */
+export class KnowledgeFileReadError extends Error {
+  readonly filePath: string;
+
+  constructor(filePath: string, cause: unknown) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    super(`Failed to read knowledge file '${filePath}': ${reason}`);
+    this.name = 'KnowledgeFileReadError';
+    this.filePath = filePath;
+  }
+}
+
+/**
+ * Read a knowledge content file. Missing or unreadable files fail loudly —
+ * that is a real error — but as a typed error including the path rather than
+ * a bare fs error bubbling up.
+ */
+export function readKnowledgeContentFile(filePath: string): string {
+  try {
+    return readFileSync(filePath, 'utf-8');
+  } catch (error) {
+    throw new KnowledgeFileReadError(filePath, error);
+  }
+}
 
 export function chunkKnowledgeText(text: string, maxChunkSize = 500): string[] {
   const sections = text.split(/(?=^#{1,6}\s)/m);
@@ -154,6 +181,30 @@ function legacyFlatMetaFile(dataDir: string, projectSlug: string): string {
   return join(dataDir, 'projects', projectSlug, 'documents', 'metadata.json');
 }
 
+/**
+ * Read a metadata JSON file. Returns null when the file is missing so callers
+ * can fall back to legacy locations. A corrupt file is treated as missing:
+ * logged at warn level and counted as a recovery, never thrown — damaged
+ * metadata must degrade to empty metadata instead of crashing call paths.
+ */
+function readKnowledgeMetaFile(
+  filePath: string,
+): KnowledgeDocumentMeta[] | null {
+  if (!existsSync(filePath)) return null;
+  try {
+    return JSON.parse(
+      readFileSync(filePath, 'utf-8'),
+    ) as KnowledgeDocumentMeta[];
+  } catch (error) {
+    console.warn(
+      `Corrupt knowledge metadata at ${filePath}; treating as empty:`,
+      error,
+    );
+    knowledgeStorageRecoveries.add(1, { kind: 'corrupt-metadata' });
+    return null;
+  }
+}
+
 export function loadKnowledgeMeta(
   storageDir: string,
   dataDir: string,
@@ -161,36 +212,30 @@ export function loadKnowledgeMeta(
   namespace: string,
 ): KnowledgeDocumentMeta[] {
   const newFile = join(storageDir, 'metadata.json');
-  if (existsSync(newFile)) {
-    return JSON.parse(
-      readFileSync(newFile, 'utf-8'),
-    ) as KnowledgeDocumentMeta[];
-  }
+  const current = readKnowledgeMetaFile(newFile);
+  if (current !== null) return current;
 
   const oldNamespaceFile = legacyNamespaceMetaFile(
     dataDir,
     projectSlug,
     namespace,
   );
-  if (existsSync(oldNamespaceFile)) {
-    const docs = JSON.parse(
-      readFileSync(oldNamespaceFile, 'utf-8'),
-    ) as KnowledgeDocumentMeta[];
-    mkdirSync(storageDir, { recursive: true });
-    writeFileSync(newFile, JSON.stringify(docs, null, 2), 'utf-8');
-    return docs;
+  const legacyDocs = readKnowledgeMetaFile(oldNamespaceFile);
+  if (legacyDocs !== null) {
+    saveKnowledgeMeta(storageDir, legacyDocs);
+    return legacyDocs;
   }
 
   if (namespace === DEFAULT_KNOWLEDGE_NAMESPACE) {
-    const flatFile = legacyFlatMetaFile(dataDir, projectSlug);
-    if (existsSync(flatFile)) {
-      const docs = JSON.parse(readFileSync(flatFile, 'utf-8')) as any[];
-      const migrated = docs.map((doc) => ({
+    const flatDocs = readKnowledgeMetaFile(
+      legacyFlatMetaFile(dataDir, projectSlug),
+    );
+    if (flatDocs !== null) {
+      const migrated = flatDocs.map((doc) => ({
         ...doc,
         namespace: DEFAULT_KNOWLEDGE_NAMESPACE,
       }));
-      mkdirSync(storageDir, { recursive: true });
-      writeFileSync(newFile, JSON.stringify(migrated, null, 2), 'utf-8');
+      saveKnowledgeMeta(storageDir, migrated);
       return migrated;
     }
   }
@@ -202,12 +247,10 @@ export function saveKnowledgeMeta(
   storageDir: string,
   docs: KnowledgeDocumentMeta[],
 ): void {
-  mkdirSync(storageDir, { recursive: true });
-  writeFileSync(
+  new JsonFileStore<KnowledgeDocumentMeta[]>(
     join(storageDir, 'metadata.json'),
-    JSON.stringify(docs, null, 2),
-    'utf-8',
-  );
+    [],
+  ).write(docs);
 }
 
 export function writeKnowledgeFile(

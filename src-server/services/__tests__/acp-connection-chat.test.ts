@@ -17,7 +17,7 @@ vi.mock('../acp-chat-stream.js', () => ({
   streamACPChatResponse: vi.fn().mockResolvedValue('stream-response'),
 }));
 
-vi.mock('../../routes/auth.js', () => ({
+vi.mock('../user-identity.js', () => ({
   getCachedUser: () => ({ alias: 'tester' }),
 }));
 

@@ -1,4 +1,4 @@
-import { getCachedUser } from '../routes/auth.js';
+import { getCachedUser } from '../services/user-identity.js';
 
 interface ACPStatusConnection {
   id: string;

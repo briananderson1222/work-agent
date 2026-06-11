@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
-import { getCachedUser } from '../routes/auth.js';
 import { prepareACPChatTurn } from './acp-chat-preparation.js';
 import { streamACPChatResponse } from './acp-chat-stream.js';
+import { getCachedUser } from './user-identity.js';
 
 export interface ACPConnectionChatState {
   status: string;

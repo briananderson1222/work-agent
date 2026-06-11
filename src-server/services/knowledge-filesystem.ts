@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type {
   KnowledgeDocumentMeta,
@@ -16,7 +16,10 @@ import {
   normalizeKnowledgeExtension,
   resolveKnowledgeScanPath,
 } from './knowledge-scan-utils.js';
-import { loadKnowledgeMeta } from './knowledge-storage.js';
+import {
+  loadKnowledgeMeta,
+  readKnowledgeContentFile,
+} from './knowledge-storage.js';
 
 export function listKnowledgeDocuments({
   projectSlug,
@@ -135,7 +138,7 @@ export async function scanKnowledgeDirectories({
   let skipped = 0;
   for (const filePath of filteredFiles) {
     try {
-      const content = readFileSync(filePath, 'utf-8');
+      const content = readKnowledgeContentFile(filePath);
       if (content.length === 0 || content.length > 500_000) {
         skipped += 1;
         continue;
@@ -150,7 +153,10 @@ export async function scanKnowledgeDirectories({
       );
       indexed += 1;
     } catch (error) {
-      console.debug('Failed to index file during directory scan:', error);
+      console.debug(
+        `Failed to index file during directory scan: ${filePath}`,
+        error,
+      );
       skipped += 1;
     }
   }

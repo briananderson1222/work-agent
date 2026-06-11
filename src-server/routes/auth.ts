@@ -1,51 +1,16 @@
-import { userInfo } from 'node:os';
-import type { UserIdentity } from '@stallion-ai/contracts/auth';
 import { Hono } from 'hono';
 import {
   getAuthProvider,
   getUserDirectoryProvider,
-  getUserIdentityProvider,
 } from '../providers/registry.js';
+import { resolveUser } from '../services/user-identity.js';
 import { authOps } from '../telemetry/metrics.js';
 import { createLogger } from '../utils/logger.js';
 import { errorMessage, param } from './schemas.js';
 
 const logger = createLogger({ name: 'auth' });
 
-// ── Cached User Identity ───────────────────────────────
-
-let cachedUser: UserIdentity | null = null;
-
-/** Get cached user identity (available to other modules) */
-export function getCachedUser(): UserIdentity {
-  if (!cachedUser) {
-    // Synchronous fallback — kick off async resolution
-    cachedUser = { alias: userInfo().username };
-    resolveUser().catch((e) =>
-      logger.error('resolveUser failed', { error: e }),
-    );
-  }
-  return cachedUser;
-}
-
-async function resolveUser(): Promise<UserIdentity> {
-  if (cachedUser?.name) return cachedUser; // already enriched
-  const provider = getUserIdentityProvider();
-  cachedUser = await provider.getIdentity();
-  if (provider.enrichIdentity) {
-    provider
-      .enrichIdentity(cachedUser)
-      .then((enriched) => {
-        cachedUser = enriched;
-      })
-      .catch((e) => {
-        logger.warn('Identity enrichment failed, using basic identity', {
-          error: errorMessage(e),
-        });
-      });
-  }
-  return cachedUser;
-}
+export { getCachedUser } from '../services/user-identity.js';
 
 // ── Routes ─────────────────────────────────────────────
 
