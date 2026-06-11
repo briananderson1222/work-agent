@@ -18,6 +18,7 @@ This directory contains the durable documentation for Stallion: product strategy
 - **[Reference](reference/)** - API, CLI, config, SDK, and contract details
 - **[Strategy](strategy/)** - identity, roadmap, competitive analysis, and execution process
 - **[Design](design/)** - focused design documents for active architecture areas
+- **[ADRs](adr/)** - architecture decision records, including documented-after-the-fact security posture
 - **[Plans](plans/)** - implementation plans and staged initiatives
 - **[Patterns](patterns/)** - frontend and backend implementation conventions
 - **[Pages source](pages/)** - public GitHub Pages source assets
