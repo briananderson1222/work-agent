@@ -59,7 +59,9 @@ export function mapStrandsStreamEvent(
     const result = (event as any).result;
     return {
       type: 'tool-result',
-      toolName: result?.toolUseId || '',
+      // Strands tool results carry only the toolUseId; consumers correlate
+      // by toolCallId, so leave toolName empty rather than echoing the id.
+      toolName: result?.name || '',
       toolCallId: result?.toolUseId || '',
       output: result?.content,
     };

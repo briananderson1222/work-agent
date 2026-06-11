@@ -34,7 +34,9 @@ export class CompletionHandler implements StreamHandler {
     }
 
     if (chunk.type === 'finish') {
-      this.completionReason = chunk.finishReason || 'completed';
+      // A later finish chunk without a reason (e.g. a trailing summary chunk)
+      // must not erase a previously captured reason like 'max_tokens'.
+      this.completionReason = chunk.finishReason || this.completionReason;
     }
   }
 

@@ -59,7 +59,7 @@ describe('mapStrandsStreamEvent', () => {
       } as any),
     ).toEqual({
       type: 'tool-result',
-      toolName: 'tool-1',
+      toolName: '',
       toolCallId: 'tool-1',
       output: { ok: true },
     });

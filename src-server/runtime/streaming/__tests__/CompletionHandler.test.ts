@@ -95,7 +95,7 @@ describe('CompletionHandler', () => {
     expect(handler.finalize().completionReason).toBe('completed');
   });
 
-  test('repeated finish chunks: the last one wins', async () => {
+  test('repeated finish chunks: the last one with a reason wins', async () => {
     const handler = new CompletionHandler();
     const chunks = [
       { type: 'finish', finishReason: 'stop' },
@@ -106,16 +106,17 @@ describe('CompletionHandler', () => {
 
     expect(handler.finalize().completionReason).toBe('max_tokens');
 
-    // A trailing finish with no reason resets to the default
+    // A trailing finish with no reason preserves the captured reason instead
+    // of resetting it to the default
     const handler2 = new CompletionHandler();
     await collect(
       handler2.process(
         toStream([
-          { type: 'finish', finishReason: 'stop' },
+          { type: 'finish', finishReason: 'max_tokens' },
           { type: 'finish' },
         ] as unknown as StreamChunk[]),
       ),
     );
-    expect(handler2.finalize().completionReason).toBe('completed');
+    expect(handler2.finalize().completionReason).toBe('max_tokens');
   });
 });

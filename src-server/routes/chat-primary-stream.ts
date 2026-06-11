@@ -111,6 +111,10 @@ export function streamPrimaryAgentChat({
     let memory = null;
     let memoryAdapter = null;
     let effectiveRagContext: string | null = ragContext;
+    let abortController: AbortController | undefined;
+    let pipeline:
+      | ReturnType<typeof StreamOrchestrator.createStreamingPipeline>
+      | undefined;
     const chatStartMs = Date.now();
     const chatSpan = tracer.startSpan('stallion.chat', {
       attributes: { 'stallion.agent': slug },
@@ -158,17 +162,18 @@ export function streamPrimaryAgentChat({
         );
       }
 
-      const abortController = new AbortController();
+      const controller = new AbortController();
+      abortController = controller;
       conversationId = operationContext.conversationId;
 
       c.req.raw.signal?.addEventListener('abort', () => {
         ctx.logger.debug('Client disconnected, aborting operation', {
           conversationId,
         });
-        abortController.abort('Client disconnected');
+        controller.abort('Client disconnected');
       });
 
-      operationContext.abortSignal = abortController.signal;
+      operationContext.abortSignal = controller.signal;
       ctx.logger.debug('Abort signal configured', { conversationId });
 
       memory = agent.getMemory();
@@ -231,11 +236,25 @@ export function streamPrimaryAgentChat({
       });
       await ensureChatAgentStatsInitialized({ ctx, slug });
 
-      const suppressAbortError = (err: unknown) =>
-        abortController.signal.aborted ? undefined : Promise.reject(err);
-      result.text?.catch(suppressAbortError);
-      result.usage?.catch(suppressAbortError);
-      result.finishReason?.catch(suppressAbortError);
+      // Result promises can reject independently of the stream (provider
+      // teardown). Never re-reject from these handlers: the derived promise
+      // would have no handler and surface as an unhandled rejection. Abort
+      // rejections stay silent; anything else is logged. Note finalizeChatRequest
+      // re-awaits the original result.usage with its own try/catch, which is
+      // unaffected by the derived promise created here.
+      const logResultRejection = (promiseName: string) => (err: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        ctx.logger.warn('Agent result promise rejected', {
+          promise: promiseName,
+          conversationId,
+          error: err,
+        });
+      };
+      result.text?.catch(logResultRejection('text'));
+      result.usage?.catch(logResultRejection('usage'));
+      result.finishReason?.catch(logResultRejection('finishReason'));
 
       const saveCancellationMessage = async () => {
         await StreamOrchestrator.saveCancellationMessage(
@@ -269,8 +288,8 @@ export function streamPrimaryAgentChat({
       requestTraceId = traceId;
 
       const debugStreaming = process.env.DEBUG_STREAMING === 'true';
-      const pipeline = StreamOrchestrator.createStreamingPipeline(
-        abortController.signal,
+      pipeline = StreamOrchestrator.createStreamingPipeline(
+        controller.signal,
         ctx.monitoringEvents,
         {
           slug,
@@ -313,13 +332,51 @@ export function streamPrimaryAgentChat({
         accumulatedText = results.completion.accumulatedText;
       }
 
-      if (abortController.signal.aborted) {
+      if (controller.signal.aborted) {
         completionReason = 'aborted';
         if (!hasOutput) {
           await saveCancellationMessage();
         }
       }
     } catch (error: unknown) {
+      const wasAborted = abortController?.signal.aborted ?? false;
+      completionReason = wasAborted ? 'aborted' : 'error';
+
+      // Harvest whatever the pipeline captured before the failure so
+      // monitoring and persistence see the partial output. finalize() is
+      // idempotent (handlers return tracked state without side effects).
+      if (pipeline) {
+        try {
+          const results = await pipeline.finalize();
+          if (results.completion) {
+            hasOutput = results.completion.hasOutput;
+            accumulatedText = results.completion.accumulatedText;
+          }
+        } catch (finalizeError) {
+          ctx.logger.debug('Pipeline finalize failed after stream error', {
+            conversationId,
+            error: finalizeError,
+          });
+        }
+      }
+
+      // Mid-stream aborts throw out of pipeline.run before the clean-end
+      // abort branch can persist the cancellation note; do it here too.
+      // saveCancellationMessage is a no-op without a conversation/user.
+      if (wasAborted) {
+        try {
+          await StreamOrchestrator.saveCancellationMessage(
+            agent,
+            operationContext,
+          );
+        } catch (saveError) {
+          ctx.logger.warn('Failed to persist cancellation message', {
+            conversationId,
+            error: saveError,
+          });
+        }
+      }
+
       chatSpan.setStatus({
         code: SpanStatusCode.ERROR,
         message: errorMessage(error),

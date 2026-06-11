@@ -239,13 +239,52 @@ describe('createMCPTools', () => {
     state.getToolsError = new Error('connect refused');
     state.tools = [];
     const maps = makeMaps();
+    const before = state.instances.length;
 
     await expect(connect('agent-a', 'broken-server', maps)).rejects.toThrow(
       'connect refused',
     );
     expect(maps.mcpConnectionStatus.get('broken-server')).toBeUndefined();
     expect(maps.integrationMetadata.has('broken-server')).toBe(false);
+    // The broken config is disconnected and evicted instead of staying cached
+    expect(state.instances[before].disconnect).toHaveBeenCalledTimes(1);
+    expect(maps.mcpConfigs.has('broken-server')).toBe(false);
     state.getToolsError = null;
+  });
+
+  test('getTools failure evicts the config and releases the ref so retries reconnect', async () => {
+    state.getToolsError = new Error('server not ready');
+    state.tools = [];
+    const maps = makeMaps();
+    const before = state.instances.length;
+
+    await expect(connect('agent-a', 'retry-server', maps)).rejects.toThrow(
+      'server not ready',
+    );
+    expect(maps.mcpConfigs.has('retry-server')).toBe(false);
+
+    // Retry after the server recovers builds a fresh config and succeeds
+    state.getToolsError = null;
+    state.tools = [{ name: 'retry-server_tool', execute: vi.fn() }];
+    const tools = await connect('agent-b', 'retry-server', maps);
+    expect(tools).toHaveLength(1);
+    expect(state.instances.length).toBe(before + 2);
+    expect(maps.mcpConnectionStatus.get('retry-server')).toEqual({
+      connected: true,
+    });
+
+    // agent-a's ref from the failed attempt was released: releasing agent-b
+    // alone tears the connection down instead of leaking on a ghost ref.
+    const config = maps.mcpConfigs.get('retry-server');
+    await releaseMCPRef(
+      'agent-b',
+      'retry-server',
+      maps.mcpConfigs,
+      maps.mcpConnectionStatus,
+      maps.integrationMetadata,
+    );
+    expect(config.disconnect).toHaveBeenCalledTimes(1);
+    expect(maps.mcpConfigs.has('retry-server')).toBe(false);
   });
 });
 

@@ -189,7 +189,28 @@ export async function createMCPTools(
   }
 
   // Get tools from MCP server
-  const tools = await mcpConfig.getTools();
+  let tools: Awaited<ReturnType<MCPConfiguration['getTools']>>;
+  try {
+    tools = await mcpConfig.getTools();
+  } catch (error) {
+    // A config that failed getTools must not be reused on retry: disconnect
+    // best-effort, evict it from the cache, and release this agent's ref so
+    // neither the broken config nor the ref count leaks.
+    try {
+      await mcpConfig.disconnect();
+    } catch {}
+    if (mcpConfigs.get(mcpKey) === mcpConfig) {
+      mcpConfigs.delete(mcpKey);
+    }
+    const refSet = mcpRefCounts.get(mcpKey);
+    if (refSet) {
+      refSet.delete(agentSlug);
+      if (refSet.size === 0) {
+        mcpRefCounts.delete(mcpKey);
+      }
+    }
+    throw error;
+  }
 
   // Normalize tool names for Nova compatibility and store mapping with parsed data
   const normalizedTools = normalizeLoadedMCPTools(

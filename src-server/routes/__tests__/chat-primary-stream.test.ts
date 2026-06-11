@@ -253,7 +253,28 @@ describe('streamPrimaryAgentChat', () => {
       expect.objectContaining({ agentId: SLUG }),
     );
     expect(ctx.agentStatus.get(SLUG)).toBe('idle');
-    expect(ctx.monitoringEmitter.emitAgentComplete).toHaveBeenCalled();
+    // The error path records 'error' (not 'completed') and still surfaces the
+    // partial output captured before the failure.
+    expect(ctx.monitoringEmitter.emitAgentComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'error',
+        outputChars: 'partial'.length,
+      }),
+    );
+  });
+
+  test('streamText rejection before streaming records completionReason error', async () => {
+    const ctx = createCtx();
+    const agent = createAgent({
+      streamTextError: new Error('model init failed'),
+    });
+    const app = createApp({ ctx, agent });
+
+    await requestSSE(app);
+
+    expect(ctx.monitoringEmitter.emitAgentComplete).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'error' }),
+    );
   });
 
   test('credential errors are tagged with statusCode 401', async () => {
@@ -322,12 +343,80 @@ describe('streamPrimaryAgentChat', () => {
     const errorEvent = events.find((event) => event.parsed?.type === 'error');
     expect(errorEvent?.parsed.errorText).toBe('Stream aborted by client');
     expect(events.at(-1)?.data).toBe('[DONE]');
-    // …and finalize still runs: status reset, completion emitted with no
-    // usage (the rejected usage promise is swallowed, not rethrown).
+    // …and finalize still runs: status reset, completion recorded as aborted
+    // (not 'completed') with no usage (the rejected usage promise is
+    // swallowed, not rethrown), and the partial output is preserved.
     expect(ctx.agentStatus.get(SLUG)).toBe('idle');
     expect(ctx.monitoringEmitter.emitAgentComplete).toHaveBeenCalledWith(
-      expect.objectContaining({ usage: undefined }),
+      expect.objectContaining({
+        reason: 'aborted',
+        usage: undefined,
+        artifacts: [
+          expect.objectContaining({
+            type: 'text',
+            content: expect.stringContaining('partial'),
+          }),
+        ],
+      }),
     );
+    // Mid-stream aborts persist the cancellation note in the conversation
+    expect(agent.memory.addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        role: 'assistant',
+        parts: [{ type: 'text', text: '_⚠️ Response cancelled by user_' }],
+      }),
+      'user-1',
+      expect.stringMatching(/^user-1:/),
+    );
+  });
+
+  test('non-abort result promise rejections are logged, never unhandled', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (err: unknown) => unhandled.push(err);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      // Reject text/finishReason mid-stream with NO client abort, mirroring a
+      // provider tearing down its result promises while the stream survives.
+      let rejectResultPromises: (error: Error) => void = () => {};
+      const torndown = new Promise((_, reject) => {
+        rejectResultPromises = reject;
+      });
+      async function* survivingStream() {
+        yield { type: 'text-start', id: 't1' };
+        yield { type: 'text-delta', id: 't1', text: 'ok' };
+        rejectResultPromises(new Error('provider torn down'));
+        yield { type: 'text-end', id: 't1' };
+        yield { type: 'finish', finishReason: 'stop' };
+      }
+      const ctx = createCtx();
+      const agent = createAgent({
+        fullStream: survivingStream(),
+        text: torndown,
+        finishReason: torndown,
+        usage: Promise.resolve({}),
+      });
+      const app = createApp({ ctx, agent });
+
+      const events = await requestSSE(app);
+
+      expect(events.at(-1)?.data).toBe('[DONE]');
+      expect(ctx.logger.warn).toHaveBeenCalledWith(
+        'Agent result promise rejected',
+        expect.objectContaining({
+          promise: 'text',
+          error: expect.objectContaining({ message: 'provider torn down' }),
+        }),
+      );
+      expect(ctx.monitoringEmitter.emitAgentComplete).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'stop' }),
+      );
+
+      // Give Node a macrotask turn to report any dangling rejections
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 
   test('abort with no output saves a cancellation message and reports aborted', async () => {
