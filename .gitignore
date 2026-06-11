@@ -35,12 +35,14 @@ src-ui/src/plugins/
 
 # Audit cleanup
 archive/
+.agents/
+.plans/
 *.png
 !src-desktop/icons/*.png
-examples/demo-workspace/package-lock.json
+packages/*/package-lock.json
+examples/*/package-lock.json
 .stallion.pids
 test-results/
-?/
 *.tsbuildinfo
 qa-reports/
 docs/audits/

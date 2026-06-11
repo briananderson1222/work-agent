@@ -3,9 +3,9 @@
 > **Goal:** Transform Stallion AI from a Bedrock-centric agent platform into a
 > provider-agnostic orchestration system with first-class Claude Agent SDK and
 > Codex connected-agent support, inspired by the architectural patterns in
-> [t3code](~/dev/github/pingdotgg/t3code).
+> [t3code](https://github.com/pingdotgg/t3code).
 >
-> **Reference implementation:** `~/dev/github/pingdotgg/t3code`
+> **Reference implementation:** [t3code](https://github.com/pingdotgg/t3code)
 >
 > **This document is the single source of truth for a long-running agent
 > implementing this work.** Every phase is self-contained with clear entry/exit

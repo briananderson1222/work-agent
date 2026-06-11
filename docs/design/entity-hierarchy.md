@@ -3,7 +3,7 @@
 **Status:** Draft (updated)
 **Date:** 2026-03-27 (revised 2026-04-05)
 **Author:** Brian Anderson + Stallion
-**Depends on:** `.plans/01-connected-agents-overhaul.md`, `.plans/03-connections-runtime-ux.md`
+**Depends on:** `docs/plans/archive/01-connected-agents-overhaul.md`, `docs/plans/archive/03-connections-runtime-ux.md`
 **Reference:** [t3code](https://github.com/pingdotgg/t3code) provider/orchestration architecture
 
 ---
