@@ -1,20 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import { isSessionExecutionActive } from '../utils/execution';
-
-function useIsMobile() {
-  const [m, setM] = useState(
-    () => window.matchMedia('(max-width: 768px)').matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 768px)');
-    const h = (e: MediaQueryListEvent) => setM(e.matches);
-    mq.addEventListener('change', h);
-    return () => mq.removeEventListener('change', h);
-  }, []);
-  return m;
-}
 
 interface Session {
   id: string;

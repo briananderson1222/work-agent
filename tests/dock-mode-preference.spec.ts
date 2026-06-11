@@ -428,6 +428,67 @@ test.describe('Dock Mode — Mobile', () => {
     }
   });
 
+  test('side mode preference renders as a full-width bottom sheet on mobile', async ({
+    page,
+  }) => {
+    // Contract extension (2026-06): the dockMode preference itself is
+    // unchanged — class, URL/sessionStorage persistence all still apply —
+    // but below 768px every mode renders as a bottom-anchored sheet, since
+    // a side split has no horizontal room at phone widths. Desktop picks
+    // the stored preference back up unmodified.
+    await page.goto('/projects/dev/layouts/code');
+    await page.waitForTimeout(3000);
+
+    const chatDock = page.locator('.chat-dock');
+    await expect(chatDock).toHaveClass(/chat-dock--right/);
+
+    const box = await chatDock.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.round(box!.width)).toBe(375);
+
+    const position = await chatDock.evaluate(
+      (el) => getComputedStyle(el).position,
+    );
+    expect(position).toBe('fixed');
+
+    // The dock must not balloon to content height (the old `height: auto`
+    // fallback) — collapsed it is just the peek bar.
+    expect(box!.height).toBeLessThan(120);
+
+    // Layout content keeps bottom padding matching the dock so it is not
+    // hidden behind the sheet (desktop right mode zeroes this out).
+    const paddingBottom = await page
+      .locator('.content-view')
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+    expect(paddingBottom).toBeGreaterThan(0);
+  });
+
+  test('dock header shows the bottom-sheet drag pill on mobile', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForTimeout(2000);
+
+    const pill = await page
+      .locator('.chat-dock__header')
+      .first()
+      .evaluate((el) => {
+        const s = getComputedStyle(el, '::before');
+        return { content: s.content, height: s.height };
+      });
+    expect(pill.content).not.toBe('none');
+    expect(parseFloat(pill.height)).toBeGreaterThan(0);
+
+    // The header doubles as the touch drag handle — keep it tappable.
+    const headerBox = await page
+      .locator('.chat-dock__header')
+      .first()
+      .boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(headerBox!.height).toBeGreaterThanOrEqual(44);
+  });
+
   test('maximize arrows point up/down on mobile even in right dock mode', async ({
     page,
   }) => {

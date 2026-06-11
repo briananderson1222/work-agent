@@ -6,6 +6,8 @@ interface UseChatDockStateOptions {
   isDockOpen: boolean;
   isDockMaximized: boolean;
   activeSessionCount?: number;
+  /** Below the 768px breakpoint every dock mode renders as a bottom sheet. */
+  isMobile?: boolean;
 }
 
 const AUTO_HIDE_DELAY_MS = 5000;
@@ -15,6 +17,7 @@ export function useChatDockState({
   isDockOpen,
   isDockMaximized,
   activeSessionCount = 0,
+  isMobile = false,
 }: UseChatDockStateOptions) {
   const { dockMode } = useNavigation();
 
@@ -92,11 +95,13 @@ export function useChatDockState({
     }, AUTO_HIDE_DELAY_MS);
   }, [autoHideEnabled]);
 
-  // Update CSS variables based on dock mode
+  // Update CSS variables based on dock mode. On mobile, right mode renders
+  // as a bottom sheet, so it follows the bottom-mode height path — otherwise
+  // content-view padding would be 0 and the layout would hide behind the dock.
   useEffect(() => {
     const root = document.documentElement;
 
-    if (dockMode === 'right') {
+    if (dockMode === 'right' && !isMobile) {
       root.style.setProperty('--chat-dock-width', `${dockWidth}px`);
       root.style.setProperty('--chat-dock-height', '0px');
     } else {
@@ -110,13 +115,19 @@ export function useChatDockState({
         styles.getPropertyValue('--app-toolbar-height'),
         10,
       );
-      const height =
-        !isDockOpen || isAutoHidden
-          ? headerHeight
-          : isDockMaximized
-            ? window.innerHeight - toolbarHeight
-            : dockHeight;
-      root.style.setProperty('--chat-dock-height', `${height}px`);
+      if (!isDockOpen || isAutoHidden) {
+        // Collapsed peek bar sits above the home-indicator safe area, so the
+        // occupied height includes --safe-bottom.
+        root.style.setProperty(
+          '--chat-dock-height',
+          `calc(${headerHeight}px + var(--safe-bottom, 0px))`,
+        );
+      } else {
+        const height = isDockMaximized
+          ? window.innerHeight - toolbarHeight
+          : dockHeight;
+        root.style.setProperty('--chat-dock-height', `${height}px`);
+      }
     }
   }, [
     dockMode,
@@ -125,6 +136,7 @@ export function useChatDockState({
     isDockMaximized,
     dockHeight,
     isAutoHidden,
+    isMobile,
   ]);
 
   return {

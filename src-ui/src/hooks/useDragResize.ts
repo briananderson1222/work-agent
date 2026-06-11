@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 interface UseDragResizeOptions {
   isDragging: boolean;
@@ -10,6 +10,8 @@ interface UseDragResizeOptions {
   maxHeightOffset?: number;
   minWidth?: number;
   maxWidthPercent?: number;
+  /** Called with the last dragged value when the drag is released. */
+  onDragEnd?: (value: number) => void;
 }
 
 export function useDragResize({
@@ -22,37 +24,49 @@ export function useDragResize({
   maxHeightOffset = 150,
   minWidth = 280,
   maxWidthPercent = 0.6,
+  onDragEnd,
 }: UseDragResizeOptions) {
+  const lastValueRef = useRef<number | null>(null);
+  const onDragEndRef = useRef(onDragEnd);
+  onDragEndRef.current = onDragEnd;
+
   useEffect(() => {
     if (!isDragging) return;
+    lastValueRef.current = null;
 
     const handleMouseMove = (e: MouseEvent) => {
       if (direction === 'horizontal' && setWidth) {
         const newWidth = window.innerWidth - e.clientX;
-        setWidth(
-          Math.max(
-            minWidth,
-            Math.min(newWidth, window.innerWidth * maxWidthPercent),
-          ),
+        const clamped = Math.max(
+          minWidth,
+          Math.min(newWidth, window.innerWidth * maxWidthPercent),
         );
+        lastValueRef.current = clamped;
+        setWidth(clamped);
       } else {
         const newHeight = window.innerHeight - e.clientY;
-        setHeight(
-          Math.max(
-            minHeight,
-            Math.min(newHeight, window.innerHeight - maxHeightOffset),
-          ),
+        const clamped = Math.max(
+          minHeight,
+          Math.min(newHeight, window.innerHeight - maxHeightOffset),
         );
+        lastValueRef.current = clamped;
+        setHeight(clamped);
       }
     };
 
-    const handleMouseUp = () => setIsDragging(false);
+    const endDrag = () => {
+      setIsDragging(false);
+      if (lastValueRef.current !== null) {
+        onDragEndRef.current?.(lastValueRef.current);
+      }
+    };
+    const handleMouseUp = () => endDrag();
 
     const handleTouchMove = (e: TouchEvent) => {
       const t = e.touches[0];
       handleMouseMove({ clientX: t.clientX, clientY: t.clientY } as MouseEvent);
     };
-    const handleTouchEnd = () => setIsDragging(false);
+    const handleTouchEnd = () => endDrag();
 
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);

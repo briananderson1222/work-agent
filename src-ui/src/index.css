@@ -400,7 +400,8 @@ button:hover {
     display: none;
   }
 
-  .app-toolbar__breadcrumb {
+  /* Doubled class beats the later-in-file base rule's source order. */
+  .app-toolbar__breadcrumb.app-toolbar__breadcrumb {
     display: none;
   }
 
@@ -889,6 +890,17 @@ button:hover {
 .chat-dock.is-collapsed {
   border-top: 1px solid var(--border-primary);
   box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+/* Auto-hidden: children are display:none, shrink the shell to the peek bar
+ * (the inline height still carries the user's expanded height). Right/inline
+ * grid modes override this later in the file with height: 100%. */
+.chat-dock.is-auto-hidden {
+  height: calc(
+    var(--chat-dock-header-height) +
+    var(--safe-bottom, 0px)
+  ) !important;
   overflow: hidden;
 }
 
@@ -4873,11 +4885,13 @@ button:hover {
   flex-direction: column;
 }
 
+/* Below the breakpoint, right mode renders as the standard bottom sheet:
+ * the component supplies the bottom-mode inline height there, so no height
+ * override (the old `height: auto` let content grow unbounded on mobile). */
 .app__main--dock-right > .chat-dock {
   position: fixed;
   border-left: none;
   border-top: 2px solid var(--accent-primary);
-  height: auto !important;
 }
 
 .app__main--dock-right > .main-content > .content-view {
@@ -5200,8 +5214,59 @@ button:hover {
   flex-shrink: 0;
 }
 
-/* Mobile: compact chat dock header and tab bar */
+/* Hidden on desktop; the mobile block below reveals it. */
+.chat-settings-modal__hint--mobile {
+  display: none;
+}
+
+/* Mobile: bottom-sheet dock — full width, drag-pill affordance, compact
+ * header and tab bar, 44px touch targets. */
 @media (max-width: 768px) {
+  :root {
+    /* Peek bar height = header padding + 44px touch-target row + border. */
+    --chat-dock-header-height: 56px;
+  }
+
+  .chat-dock {
+    max-width: 100vw;
+    min-width: 0;
+  }
+
+  /* Expanded sheet gets rounded top corners (not the inline split, which
+   * sits flush inside the grid). */
+  .app__main:not(.app__main--dock-bottom-inline)
+  > .chat-dock:not(.is-collapsed):not(.is-auto-hidden) {
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+  }
+
+  .app__main:not(.app__main--dock-bottom-inline)
+    > .chat-dock:not(.is-collapsed):not(.is-auto-hidden)
+    > .chat-dock__header {
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+  }
+
+  .chat-dock__header {
+    position: relative;
+    min-height: 44px;
+    padding-top: var(--space-3);
+  }
+
+  /* Drag pill: the whole header is the touch drag handle (touchmove on the
+   * header starts the resize); this is the visual affordance for it. */
+  .chat-dock__header::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--border-secondary);
+  }
+
   .chat-dock__subtitle {
     display: none;
   }
@@ -5231,6 +5296,17 @@ button:hover {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
+  }
+
+  /* Empty-state CTA keeps the 44px touch-target minimum */
+  .workspace-default__btn {
+    min-height: 44px;
+  }
+
+  /* Side-by-side split needs horizontal room; below the breakpoint the
+   * preference is kept but the sheet stays bottom-anchored. */
+  .chat-settings-modal__hint--mobile {
+    display: block;
   }
 }
 

@@ -6,8 +6,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { useChatDockState } from '../hooks/useChatDockState';
 
+let mockDockMode = 'bottom';
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ dockMode: 'bottom' }),
+  useNavigation: () => ({ dockMode: mockDockMode }),
 }));
 
 const HEADER_HEIGHT = 38;
@@ -221,7 +222,7 @@ describe('useChatDockState', () => {
       });
       expect(setProperty).toHaveBeenCalledWith(
         '--chat-dock-height',
-        `${HEADER_HEIGHT}px`,
+        `calc(${HEADER_HEIGHT}px + var(--safe-bottom, 0px))`,
       );
     });
 
@@ -244,8 +245,35 @@ describe('useChatDockState', () => {
       );
       expect(setProperty).toHaveBeenCalledWith(
         '--chat-dock-height',
-        `${HEADER_HEIGHT}px`,
+        `calc(${HEADER_HEIGHT}px + var(--safe-bottom, 0px))`,
       );
+    });
+
+    test('right mode sets 0px height and a width on desktop', () => {
+      mockDockMode = 'right';
+      const setProperty = vi.spyOn(
+        document.documentElement.style,
+        'setProperty',
+      );
+      renderHook(() => useChatDockState(defaultOptions));
+      expect(setProperty).toHaveBeenCalledWith('--chat-dock-height', '0px');
+      expect(setProperty).toHaveBeenCalledWith('--chat-dock-width', '400px');
+      mockDockMode = 'bottom';
+    });
+
+    test('right mode on mobile follows the bottom-sheet height path', () => {
+      // Mobile renders every mode as a bottom sheet, so the height var must
+      // be a real px value (not 0px) — that padding keeps .content-view
+      // visible above the sheet instead of hidden behind it.
+      mockDockMode = 'right';
+      const setProperty = vi.spyOn(
+        document.documentElement.style,
+        'setProperty',
+      );
+      renderHook(() => useChatDockState({ ...defaultOptions, isMobile: true }));
+      expect(setProperty).toHaveBeenCalledWith('--chat-dock-height', '320px');
+      expect(setProperty).not.toHaveBeenCalledWith('--chat-dock-height', '0px');
+      mockDockMode = 'bottom';
     });
   });
 });

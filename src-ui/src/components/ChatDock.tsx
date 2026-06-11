@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -19,12 +19,14 @@ import { useChatInput } from '../hooks/useChatInput';
 import { useDerivedSessions } from '../hooks/useDerivedSessions';
 import { setDockModeOverride } from '../hooks/useDockModePreference';
 import { useDragResize } from '../hooks/useDragResize';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { isSessionExecutionActive } from '../utils/execution';
 import { ChatDockHeader } from './ChatDockHeader';
 import { ChatDockTabBar } from './ChatDockTabBar';
 import { ChatDockContentArea } from './chat-dock/ChatDockContentArea';
 import { ChatDockModalStack } from './chat-dock/ChatDockModalStack';
 import { ChatDockProjectContext } from './chat-dock/ChatDockProjectContext';
+import { snapDockHeight } from './chat-dock/chat-dock-utils';
 import { useChatDockActiveChatSync } from './chat-dock/useChatDockActiveChatSync';
 import { useChatDockViewModel } from './chat-dock/useChatDockViewModel';
 
@@ -45,9 +47,11 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     pathname,
     setActiveChat,
     setDockMode,
+    setDockState,
     setProject,
     setLayout,
   } = useNavigation();
+  const isMobile = useIsMobile();
   const agents = useAgents();
   const { projects } = useProjects();
   const { projectSlug: activeProject, projectName: activeProjectName } =
@@ -99,6 +103,7 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     isDockOpen,
     isDockMaximized,
     activeSessionCount,
+    isMobile,
   });
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -172,13 +177,43 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     setActiveSessionId,
   });
 
+  // On mobile every mode behaves as a bottom sheet; side mode only means
+  // something when there is horizontal room. The dockMode preference itself
+  // is preserved (URL/sessionStorage) so desktop picks it back up.
+  const isRight = dockMode === 'right' && !isMobile;
+
+  // Mobile bottom-sheet snap points: peek bar / half screen / full screen.
+  const handleDragEnd = useCallback(
+    (value: number) => {
+      if (!isMobile) return;
+      const toolbarHeight =
+        parseInt(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            '--app-toolbar-height',
+          ),
+          10,
+        ) || 0;
+      const snap = snapDockHeight(value, window.innerHeight, toolbarHeight);
+      if (snap.type === 'collapse') {
+        setDockHeight(Math.round(window.innerHeight * 0.5));
+        setDockState(false, false);
+      } else {
+        setDockHeight(snap.height);
+      }
+    },
+    [isMobile, setDockHeight, setDockState],
+  );
+
   // Drag to resize
   useDragResize({
     isDragging,
     setIsDragging,
     setHeight: setDockHeight,
     setWidth: setDockWidth,
-    direction: dockMode === 'right' ? 'horizontal' : 'vertical',
+    direction: isRight ? 'horizontal' : 'vertical',
+    minHeight: isMobile ? 96 : 200,
+    maxHeightOffset: isMobile ? 48 : 150,
+    onDragEnd: handleDragEnd,
   });
 
   // Keyboard shortcuts
@@ -197,8 +232,6 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     focusSession,
   });
 
-  const isRight = dockMode === 'right';
-
   useEffect(() => {
     ensureOrchestrationEventStream(apiBase);
   }, [apiBase]);
@@ -212,7 +245,7 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
             ? { width: isDockMaximized ? '100%' : undefined }
             : {
                 height: !isDockOpen
-                  ? 'var(--chat-dock-header-height)'
+                  ? 'calc(var(--chat-dock-header-height) + var(--safe-bottom, 0px))'
                   : isDockMaximized
                     ? `calc(100vh - var(--app-toolbar-height))`
                     : `${dockHeight}px`,

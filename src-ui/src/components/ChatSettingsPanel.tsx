@@ -62,6 +62,10 @@ export function ChatSettingsPanel({
           <p className="chat-settings-modal__hint">
             Position the chat panel · ⌘⇧D to cycle
           </p>
+          <p className="chat-settings-modal__hint chat-settings-modal__hint--mobile">
+            On small screens the dock stays a bottom sheet — your position
+            choice applies on larger screens.
+          </p>
         </div>
 
         <div className="chat-settings-modal__section">
