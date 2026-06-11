@@ -14,14 +14,15 @@ Concrete execution plans that expand roadmap phases or major initiatives into im
 - [Chat-First First-Run Onboarding](./plan-chat-first-onboarding.md)
 - [MCP UI Layout Standardization](./plan-mcp-ui-layout-standardization.md)
 - [Plan Delivery Coverage Matrix](./plan-delivery-coverage.md)
+- [Knowledge Graph + Activity Feed](./plan-knowledge-graph-and-activity-feed.md)
 
 ## Known deferrals (2026-06 audit sweep)
 
 Items from the June 2026 codebase audit that were triaged out of the remediation
 sweep deliberately, recorded here so the deferral is visible:
 
-- **Agent editor model-stack progressive disclosure** (Runtime Connection → Model
-  Connection → Model ID collapse into one picker) — structural UX, no plan yet.
+- ~~Agent editor model-stack progressive disclosure~~ — shipped in the same
+  sweep (single Model picker with an Advanced disclosure).
 - **Single install surface** (merge Plugins page into Registry) — sketched as the
   optional phase 5 of [Chat-First First-Run Onboarding](./plan-chat-first-onboarding.md).
 - **Skills' multiple homes** (Playbooks tab vs /skills vs Registry vs agent editor) —
