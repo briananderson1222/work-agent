@@ -240,7 +240,12 @@ export class SkillService {
         if (existsSync(metaPath)) {
           try {
             version = JSON.parse(readFileSync(metaPath, 'utf-8')).version;
-          } catch {}
+          } catch (e) {
+            this.logger.debug('Failed to read skill meta', {
+              path: metaPath,
+              error: e,
+            });
+          }
         }
         const skillJsonPath = join(dirname(s.location), 'skill.json');
         if (existsSync(skillJsonPath)) {
@@ -250,7 +255,12 @@ export class SkillService {
             path = config.path;
             version = config.version ?? version;
             provenance = config.provenance;
-          } catch {}
+          } catch (e) {
+            this.logger.debug('Failed to read skill.json', {
+              path: skillJsonPath,
+              error: e,
+            });
+          }
         }
       }
       return {

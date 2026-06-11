@@ -6,6 +6,7 @@
  */
 
 import type { LayoutComponent } from '@stallion-ai/sdk';
+import { apiRequest } from '../lib/apiClient';
 import { log } from '../utils/logger';
 
 export class PluginRegistry {
@@ -21,9 +22,9 @@ export class PluginRegistry {
     if (!this.apiBase) return;
 
     try {
-      const res = await fetch(`${this.apiBase}/api/plugins`);
-      if (!res.ok) return;
-      const { plugins } = await res.json();
+      const { plugins } = await apiRequest<{
+        plugins: Array<Record<string, any>>;
+      }>(`${this.apiBase}/api/plugins`);
 
       for (const plugin of plugins) {
         if (!plugin.hasBundle) continue;

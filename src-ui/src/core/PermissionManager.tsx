@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
+import { apiRequest } from '../lib/apiClient';
 
 // ── Types ──────────────────────────────────────────────
 
@@ -82,7 +83,7 @@ export function PermissionManager({ children }: { children: ReactNode }) {
 
   const grantPermissions = useCallback(
     async (pluginName: string, permissions: string[]) => {
-      await fetch(
+      await apiRequest(
         `${apiBase}/api/plugins/${encodeURIComponent(pluginName)}/grant`,
         {
           method: 'POST',

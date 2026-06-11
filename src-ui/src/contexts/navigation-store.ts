@@ -228,7 +228,12 @@ export class NavigationStore {
     try {
       localStorage.setItem(LAST_PROJECT_KEY, projectSlug);
       localStorage.setItem(LAST_PROJECT_LAYOUT_KEY, layoutSlug);
-    } catch {}
+    } catch (e) {
+      console.debug(
+        '[navigation-store] Failed to persist last project/layout:',
+        e,
+      );
+    }
     this.navigate(`/projects/${projectSlug}/layouts/${layoutSlug}`);
   }
 

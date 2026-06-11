@@ -18,7 +18,9 @@ export class TerminalWebSocketServer {
       (event: TerminalEvent) => {
         const msg = JSON.stringify(event);
         for (const client of this.clients) {
-          if (client.readyState === client.OPEN) {
+          if (client.readyState !== client.OPEN) continue;
+          // Only deliver events to clients subscribed to that session
+          if (this.clientSessions.get(client)?.has(event.sessionId)) {
             client.send(msg);
           }
         }

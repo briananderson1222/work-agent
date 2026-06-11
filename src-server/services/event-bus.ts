@@ -10,8 +10,14 @@ export interface ServerEvent {
 
 type Listener = (event: ServerEvent) => void;
 
+export interface EventBusLogger {
+  warn: (message: string, ...args: unknown[]) => void;
+}
+
 export class EventBus {
   private listeners = new Set<Listener>();
+
+  constructor(private logger: EventBusLogger = console) {}
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
@@ -24,10 +30,10 @@ export class EventBus {
       try {
         fn(evt);
       } catch (e) {
-        console.debug(
-          'Failed to deliver event to listener, removing:',
-          event,
-          e,
+        this.logger.warn(
+          `EventBus listener failed for event "${event}", removing listener: ${
+            e instanceof Error ? e.message : String(e)
+          }`,
         );
         this.listeners.delete(fn);
       }

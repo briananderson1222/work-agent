@@ -38,7 +38,11 @@ async function resolveUser(): Promise<UserIdentity> {
       .then((enriched) => {
         cachedUser = enriched;
       })
-      .catch(() => {});
+      .catch((e) => {
+        logger.warn('Identity enrichment failed, using basic identity', {
+          error: errorMessage(e),
+        });
+      });
   }
   return cachedUser;
 }

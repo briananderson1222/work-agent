@@ -177,7 +177,9 @@ export function LayoutView({
   ) {
     try {
       localStorage.removeItem('lastProjectLayout');
-    } catch {}
+    } catch (e) {
+      console.debug('[LayoutView] Failed to clear lastProjectLayout:', e);
+    }
     navigate(`/projects/${projectSlug}`);
     return <FullScreenLoader label="layout" />;
   }

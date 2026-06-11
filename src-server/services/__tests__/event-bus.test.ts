@@ -38,8 +38,9 @@ describe('EventBus', () => {
     expect(fn).toHaveBeenCalledWith({ event: 'bare', data: undefined });
   });
 
-  test('throwing listener is removed silently', () => {
-    const bus = new EventBus();
+  test('throwing listener is removed and removal is logged', () => {
+    const logger = { warn: vi.fn() };
+    const bus = new EventBus(logger);
     const bad = vi.fn(() => {
       throw new Error('boom');
     });
@@ -52,5 +53,25 @@ describe('EventBus', () => {
     bus.emit('test');
     expect(bad).toHaveBeenCalledTimes(1);
     expect(good).toHaveBeenCalledTimes(2);
+    // removal is visible via warn log including event name and error message
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn.mock.calls[0][0]).toContain('test');
+    expect(logger.warn.mock.calls[0][0]).toContain('boom');
+  });
+
+  test('defaults to console.warn when no logger injected', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const bus = new EventBus();
+      bus.subscribe(() => {
+        throw new Error('kaboom');
+      });
+      bus.emit('default-logger');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0][0]).toContain('default-logger');
+      expect(warnSpy.mock.calls[0][0]).toContain('kaboom');
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });
