@@ -32,9 +32,13 @@ export interface ToolInfo {
   name: string;
   originalName: string;
   server: string | null;
+  serverId?: string;
   toolName: string;
   description?: string;
   parameters?: any;
+  _meta?: Record<string, unknown>;
+  ui?: { resourceUri: string };
+  resource?: { uri: string };
 }
 
 export class MCPService {
@@ -78,36 +82,24 @@ export class MCPService {
 
   getAgentTools(slug: string): ToolInfo[] {
     const tools = this.agentTools.get(slug) || [];
-    return tools.map((tool: Tool<any> & { description?: string }) => {
-      const mapping = this.toolNameMapping.get(tool.name);
+    return tools.map((tool: Tool<any> & { description?: string }) =>
+      this.toToolInfo(tool),
+    );
+  }
 
-      // Convert Zod schema to JSON schema if parameters is a Zod object
-      let parameters = tool.parameters;
-      if (
-        parameters &&
-        typeof parameters === 'object' &&
-        '_def' in parameters
-      ) {
-        try {
-          parameters = zodToJsonSchema(parameters);
-        } catch (error) {
-          this.logger.warn('Failed to convert Zod schema to JSON schema', {
-            tool: tool.name,
-            error,
-          });
-        }
+  getMCPToolCatalog(): ToolInfo[] {
+    const catalog = new Map<string, ToolInfo>();
+
+    for (const tools of this.agentTools.values()) {
+      for (const tool of tools) {
+        const info = this.toToolInfo(
+          tool as Tool<any> & { description?: string },
+        );
+        catalog.set(`${info.server ?? 'local'}:${info.toolName}`, info);
       }
+    }
 
-      return {
-        id: tool.id || tool.name,
-        name: tool.name,
-        originalName: mapping?.original || tool.name,
-        server: mapping?.server || null,
-        toolName: mapping?.tool || tool.name,
-        description: tool.description,
-        parameters,
-      };
-    });
+    return Array.from(catalog.values());
   }
 
   async addToolToAgent(slug: string, toolId: string): Promise<string[]> {
@@ -161,8 +153,10 @@ export class MCPService {
     agentSlug: string,
     toolId: string,
   ): MCPConnectionStatus | undefined {
-    const key = `${agentSlug}:${toolId}`;
-    return this.mcpConnectionStatus.get(key);
+    return (
+      this.mcpConnectionStatus.get(`${agentSlug}:${toolId}`) ??
+      this.mcpConnectionStatus.get(toolId)
+    );
   }
 
   getIntegrationMetadata(
@@ -187,4 +181,67 @@ export class MCPService {
       }
     }
   }
+
+  private toToolInfo(tool: Tool<any> & { description?: string }): ToolInfo {
+    const mapping = this.toolNameMapping.get(tool.name);
+
+    // Convert Zod schema to JSON schema if parameters is a Zod object
+    let parameters = tool.parameters;
+    if (parameters && typeof parameters === 'object' && '_def' in parameters) {
+      try {
+        parameters = zodToJsonSchema(parameters);
+      } catch (error) {
+        this.logger.warn('Failed to convert Zod schema to JSON schema', {
+          tool: tool.name,
+          error,
+        });
+      }
+    }
+
+    const server = mapping?.server || null;
+    const ui = extractMCPToolUIMetadata(tool);
+
+    return {
+      id: tool.id || tool.name,
+      name: tool.name,
+      originalName: mapping?.original || tool.name,
+      server,
+      serverId: server ?? undefined,
+      toolName: mapping?.tool || tool.name,
+      description: tool.description,
+      parameters,
+      _meta: recordField(tool, '_meta'),
+      ui,
+      resource: ui ? { uri: ui.resourceUri } : undefined,
+    };
+  }
+}
+
+function extractMCPToolUIMetadata(
+  tool: Record<string, unknown>,
+): { resourceUri: string } | undefined {
+  const directUi = recordField(tool, 'ui');
+  const metaUi = recordField(recordField(tool, '_meta'), 'ui');
+  const candidate = directUi ?? metaUi;
+
+  const resourceUri = stringField(candidate, 'resourceUri');
+  return resourceUri ? { resourceUri } : undefined;
+}
+
+function recordField(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): Record<string, unknown> | undefined {
+  const value = record?.[key];
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function stringField(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): string | undefined {
+  const value = record?.[key];
+  return typeof value === 'string' ? value : undefined;
 }

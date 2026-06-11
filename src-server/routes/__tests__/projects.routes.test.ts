@@ -1,4 +1,7 @@
-import { describe, expect, test, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../../telemetry/metrics.js', () => ({
   projectOps: { add: vi.fn() },
@@ -67,6 +70,43 @@ async function json(res: Response) {
 }
 
 describe('Project Routes', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function createTempProjectHome() {
+    const dir = mkdtempSync(join(tmpdir(), 'stallion-project-routes-'));
+    tempDirs.push(dir);
+    return dir;
+  }
+
+  function writePluginLayout(
+    projectHomeDir: string,
+    pluginName: string,
+    layout: Record<string, unknown>,
+  ) {
+    const pluginDir = join(projectHomeDir, 'plugins', pluginName);
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({
+        name: pluginName,
+        displayName: 'Mixed Layout Plugin',
+        layout: { slug: layout.slug, source: 'layout.json' },
+      }),
+      'utf-8',
+    );
+    writeFileSync(
+      join(pluginDir, 'layout.json'),
+      JSON.stringify(layout),
+      'utf-8',
+    );
+  }
+
   test('GET / returns project list', async () => {
     const app = createProjectRoutes(
       createMockProjectService() as any,
@@ -230,6 +270,129 @@ describe('Project Routes', () => {
     expect(res.status).toBe(201);
   });
 
+  test('POST /:slug/layouts preserves mixed layout tab component refs', async () => {
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+    );
+    const tabs = [
+      { id: 'legacy', label: 'Legacy', component: 'legacy-panel' },
+      {
+        id: 'plugin',
+        label: 'Plugin',
+        component: { kind: 'plugin-component', name: 'plugin-panel' },
+      },
+      {
+        id: 'builtin',
+        label: 'Builtin',
+        component: { kind: 'builtin-component', name: 'default' },
+      },
+      {
+        id: 'mcp',
+        label: 'MCP',
+        component: {
+          kind: 'mcp-tool-ui',
+          ref: 'stallion-control/list_project_layouts',
+          displayMode: 'fullscreen',
+          fallbackComponent: 'mcp-fallback',
+          initialArguments: { projectSlug: 'test' },
+          approvalPolicy: 'read-only',
+        },
+      },
+    ];
+
+    const res = await app.request('/test/layouts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'mixed-layout',
+        name: 'Mixed',
+        type: 'chat',
+        config: { tabs },
+      }),
+    });
+    const body = await json(res);
+
+    expect(res.status).toBe(201);
+    expect(body.data.config.tabs).toEqual(tabs);
+  });
+
+  test('PUT /:slug/layouts/:layoutSlug preserves structured component refs', async () => {
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+    );
+    const tabs = [
+      { id: 'legacy', label: 'Legacy', component: 'legacy-panel' },
+      {
+        id: 'plugin',
+        label: 'Plugin',
+        component: { kind: 'plugin-component', name: 'plugin-panel' },
+      },
+      {
+        id: 'builtin',
+        label: 'Builtin',
+        component: { kind: 'builtin-component', name: 'default' },
+      },
+      {
+        id: 'mcp',
+        label: 'MCP',
+        component: {
+          kind: 'mcp-tool-ui',
+          ref: 'stallion-control/list_project_layouts',
+        },
+      },
+    ];
+
+    const res = await app.request('/test/layouts/mixed-layout', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'mixed-layout',
+        name: 'Mixed',
+        type: 'chat',
+        config: { tabs },
+      }),
+    });
+    const body = await json(res);
+
+    expect(res.status).toBe(200);
+    expect(body.data.config.tabs).toEqual(tabs);
+  });
+
+  test('POST /:slug/layouts rejects malformed structured component refs', async () => {
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      '/tmp',
+    );
+
+    const res = await app.request('/test/layouts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'bad-layout',
+        name: 'Bad',
+        type: 'chat',
+        config: {
+          tabs: [
+            {
+              id: 'mcp',
+              label: 'MCP',
+              component: { kind: 'mcp-tool-ui', ref: 'not-slash-form' },
+            },
+          ],
+        },
+      }),
+    });
+    const body = await json(res);
+
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(body.details)).toContain('<serverId>/<toolName>');
+  });
+
   test('POST /:slug/layouts rejects layout agents outside the project scope', async () => {
     const app = createProjectRoutes(
       createMockProjectService() as any,
@@ -252,6 +415,103 @@ describe('Project Routes', () => {
     expect(body.diagnostics?.[0]?.code).toBe(
       'layout_agent_outside_project_scope',
     );
+  });
+
+  test('POST /:slug/layouts/from-plugin preserves mixed plugin layout component refs', async () => {
+    const projectHomeDir = createTempProjectHome();
+    const tabs = [
+      { id: 'legacy', label: 'Legacy', component: 'legacy-panel' },
+      {
+        id: 'plugin',
+        label: 'Plugin',
+        component: { kind: 'plugin-component', name: 'plugin-panel' },
+      },
+      {
+        id: 'builtin',
+        label: 'Builtin',
+        component: { kind: 'builtin-component', name: 'default' },
+      },
+      {
+        id: 'mcp',
+        label: 'MCP',
+        component: {
+          kind: 'mcp-tool-ui',
+          ref: 'stallion-control/list_project_layouts',
+          displayMode: 'inline',
+          approvalPolicy: 'inherit',
+        },
+      },
+    ];
+    writePluginLayout(projectHomeDir, 'mixed-plugin', {
+      name: 'Mixed Plugin',
+      slug: 'mixed-plugin-layout',
+      icon: 'M',
+      description: 'Mixed component refs',
+      tabs,
+    });
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      createMockStorageAdapter() as any,
+      projectHomeDir,
+    );
+
+    const res = await app.request('/test/layouts/from-plugin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plugin: 'mixed-plugin' }),
+    });
+    const body = await json(res);
+
+    expect(res.status).toBe(201);
+    expect(body.data.config.tabs).toEqual(tabs);
+  });
+
+  test('GET /:slug/layouts/:layoutSlug preserves fresh structured refs from plugin layouts', async () => {
+    const projectHomeDir = createTempProjectHome();
+    const tabs = [
+      { id: 'legacy', label: 'Legacy', component: 'legacy-panel' },
+      {
+        id: 'plugin',
+        label: 'Plugin',
+        component: { kind: 'plugin-component', name: 'plugin-panel' },
+      },
+      {
+        id: 'builtin',
+        label: 'Builtin',
+        component: { kind: 'builtin-component', name: 'default' },
+      },
+      {
+        id: 'mcp',
+        label: 'MCP',
+        component: {
+          kind: 'mcp-tool-ui',
+          ref: 'stallion-control/list_project_layouts',
+        },
+      },
+    ];
+    writePluginLayout(projectHomeDir, 'mixed-plugin', {
+      name: 'Mixed Plugin',
+      slug: 'mixed-plugin-layout',
+      tabs,
+    });
+    const storage = createMockStorageAdapter();
+    storage.saveLayout('test', {
+      slug: 'mixed-plugin-layout',
+      name: 'Mixed Plugin',
+      type: 'chat',
+      config: { plugin: 'mixed-plugin' },
+    });
+    const app = createProjectRoutes(
+      createMockProjectService() as any,
+      storage as any,
+      projectHomeDir,
+    );
+
+    const res = await app.request('/test/layouts/mixed-plugin-layout');
+    const body = await json(res);
+
+    expect(res.status).toBe(200);
+    expect(body.data.config.tabs).toEqual(tabs);
   });
 
   test('DELETE /:slug/layouts/:layoutSlug deletes layout', async () => {

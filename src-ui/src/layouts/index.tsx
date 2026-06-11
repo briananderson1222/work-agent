@@ -1,5 +1,9 @@
+import {
+  type LayoutComponentRef,
+  normalizeLayoutComponentRef,
+} from '@stallion-ai/contracts';
 import { FullScreenError, LayoutHeader } from '@stallion-ai/sdk';
-import { log } from '@/utils/logger';
+import { MCPToolUIFrame } from '../components/mcp-ui/MCPToolUIFrame';
 import { pluginRegistry } from '../core/PluginRegistry';
 import type {
   AgentQuickPrompt,
@@ -7,6 +11,7 @@ import type {
   LayoutDefinition,
   LayoutTab,
 } from '../types';
+import { log } from '../utils/logger';
 
 export interface AgentLayoutProps {
   agent?: AgentSummary;
@@ -21,8 +26,9 @@ export interface AgentLayoutProps {
 
 export type AgentLayoutComponent = (props: AgentLayoutProps) => JSX.Element;
 
-// Core layout components (not plugins)
-const coreRegistry: Record<string, AgentLayoutComponent> = {};
+// Builtin layout components are explicit so plugin names cannot accidentally
+// shadow internal surfaces or fall through silently.
+const builtinRegistry: Record<string, AgentLayoutComponent> = {};
 const loggedComponents = new Set<string>();
 
 const DefaultLayout: AgentLayoutComponent = ({ layout, onShowChat }) => (
@@ -63,17 +69,89 @@ const DefaultLayout: AgentLayoutComponent = ({ layout, onShowChat }) => (
   </div>
 );
 
-export function resolveLayoutComponent(
-  componentId?: string,
-): AgentLayoutComponent {
-  if (!componentId) return DefaultLayout;
+const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
+  const component = activeTab?.component;
+  let detail = 'This layout tab references a component Stallion cannot render.';
 
-  // Check core components first
-  if (coreRegistry[componentId]) {
-    return coreRegistry[componentId];
+  if (typeof component === 'string') {
+    detail = `Plugin layout component "${component}" is not installed or registered.`;
+  } else if (component?.kind === 'builtin-component') {
+    detail = `Builtin layout component "${component.name}" is not supported.`;
+  } else if (component?.kind === 'mcp-tool-ui') {
+    detail = `MCP UI layout component "${component.ref}" is not available in this build.`;
+  } else if (component && typeof component === 'object') {
+    detail = 'This layout tab uses an unsupported layout component reference.';
   }
 
-  // Check plugin registry as fallback
+  return (
+    <div className="workspace-default" role="status">
+      <div className="workspace-default__empty">
+        <h3 className="workspace-default__title">Unsupported layout tab</h3>
+        <p className="workspace-default__desc">{detail}</p>
+      </div>
+    </div>
+  );
+};
+
+const MCPToolUILayout: AgentLayoutComponent = ({
+  activeTab,
+  layout,
+  onLaunchPrompt,
+  ...props
+}) => {
+  const component = activeTab?.component;
+  let normalized: LayoutComponentRef;
+
+  try {
+    normalized = normalizeLayoutComponentRef(
+      component as string | LayoutComponentRef,
+    );
+  } catch {
+    return <UnsupportedLayoutComponent activeTab={activeTab} />;
+  }
+
+  if (normalized.kind !== 'mcp-tool-ui') {
+    return <UnsupportedLayoutComponent activeTab={activeTab} />;
+  }
+
+  const fallbackComponentName =
+    typeof (normalized as { fallbackComponent?: unknown }).fallbackComponent ===
+    'string'
+      ? (normalized as { fallbackComponent: string }).fallbackComponent
+      : undefined;
+  const fallbackComponent = fallbackComponentName
+    ? pluginRegistry.getLayout(fallbackComponentName)
+    : undefined;
+  const renderFallback = fallbackComponent
+    ? () => {
+        const FallbackComponent = fallbackComponent as AgentLayoutComponent;
+        return (
+          <FallbackComponent
+            layout={layout}
+            activeTab={activeTab}
+            onLaunchPrompt={onLaunchPrompt}
+            {...props}
+          />
+        );
+      }
+    : undefined;
+
+  return (
+    <MCPToolUIFrame
+      component={normalized}
+      fallbackComponent={renderFallback}
+      fallbackComponentName={
+        fallbackComponent ? fallbackComponentName : undefined
+      }
+    />
+  );
+};
+
+builtinRegistry.default = DefaultLayout;
+
+function resolvePluginLayoutComponent(
+  componentId: string,
+): AgentLayoutComponent {
   const pluginComponent = pluginRegistry.getLayout(componentId);
   if (pluginComponent) {
     if (!loggedComponents.has(componentId)) {
@@ -83,11 +161,35 @@ export function resolveLayoutComponent(
     return pluginComponent as AgentLayoutComponent;
   }
 
-  return DefaultLayout;
+  return UnsupportedLayoutComponent;
+}
+
+export function resolveLayoutComponent(
+  component?: string | LayoutComponentRef,
+): AgentLayoutComponent {
+  if (!component) return DefaultLayout;
+
+  let normalized: LayoutComponentRef;
+  try {
+    normalized = normalizeLayoutComponentRef(component);
+  } catch {
+    return UnsupportedLayoutComponent;
+  }
+
+  switch (normalized.kind) {
+    case 'plugin-component':
+      return resolvePluginLayoutComponent(normalized.name);
+    case 'builtin-component':
+      return builtinRegistry[normalized.name] ?? UnsupportedLayoutComponent;
+    case 'mcp-tool-ui':
+      return MCPToolUILayout;
+    default:
+      return UnsupportedLayoutComponent;
+  }
 }
 
 interface LayoutRendererProps extends AgentLayoutProps {
-  componentId?: string;
+  componentId?: string | LayoutComponentRef;
   onRefresh?: () => void;
   loading?: boolean;
   activeTabId?: string;

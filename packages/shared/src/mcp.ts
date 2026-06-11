@@ -21,6 +21,29 @@ export interface MCPToolInfo {
   serverId: string;
   description?: string;
   inputSchema?: any;
+  _meta?: Record<string, unknown>;
+  ui?: MCPToolUIMetadata;
+}
+
+export interface MCPToolUIMetadata {
+  resourceUri: string;
+}
+
+export type MCPToolUIResolutionStatus =
+  | 'invalid_ref'
+  | 'missing_server'
+  | 'missing_tool'
+  | 'missing_resource'
+  | 'unsupported'
+  | 'success';
+
+export interface MCPToolUIResolution {
+  status: MCPToolUIResolutionStatus;
+  ref: string;
+  serverId?: string;
+  toolName?: string;
+  resourceUri?: string;
+  reason?: string;
 }
 
 export interface MCPConnection {
@@ -70,6 +93,10 @@ export async function connectMCP(
     serverId: def.id,
     description: t.description,
     inputSchema: t.inputSchema,
+    _meta: isRecord((t as { _meta?: unknown })._meta)
+      ? (t as { _meta: Record<string, unknown> })._meta
+      : undefined,
+    ui: extractMCPToolUIMetadata(t),
   }));
 
   return {
@@ -80,6 +107,27 @@ export async function connectMCP(
       await client.close();
     },
   };
+}
+
+function extractMCPToolUIMetadata(
+  tool: unknown,
+): MCPToolUIMetadata | undefined {
+  if (!isRecord(tool)) return undefined;
+
+  const directUi = tool.ui;
+  const meta = tool._meta;
+  const metaUi = isRecord(meta) ? meta.ui : undefined;
+  const candidate = isRecord(directUi) ? directUi : metaUi;
+
+  if (!isRecord(candidate) || typeof candidate.resourceUri !== 'string') {
+    return undefined;
+  }
+
+  return { resourceUri: candidate.resourceUri };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**

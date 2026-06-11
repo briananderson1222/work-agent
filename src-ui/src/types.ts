@@ -9,6 +9,7 @@ import type { PlanArtifact } from './utils/planArtifacts';
 
 export type {
   LayoutAction,
+  LayoutComponentRef,
   LayoutDefinition,
   LayoutDefinitionMetadata,
   LayoutPrompt,

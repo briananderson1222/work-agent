@@ -3,6 +3,7 @@
  */
 
 import { Hono } from 'hono';
+import { resolveMCPToolUIRef } from '../runtime/mcp-ui-resolver.js';
 import type { MCPService } from '../services/mcp-service.js';
 import { toolCalls } from '../telemetry/metrics.js';
 import {
@@ -59,6 +60,19 @@ export function createToolRoutes(
       return c.json({ success: true, data: def });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 404);
+    }
+  });
+
+  // Resolve a canonical MCP UI layout ref (GET /integrations/:serverId/ui/:toolName)
+  // Degraded resolutions (missing server/tool/resource) are successful answers
+  // to the resolve question, so they return 200 with the state in data.status.
+  app.get('/:serverId/ui/:toolName', async (c) => {
+    try {
+      const ref = `${param(c, 'serverId')}/${param(c, 'toolName')}`;
+      const data = await resolveMCPToolUIRef(mcpService, ref);
+      return c.json({ success: true, data });
+    } catch (error: unknown) {
+      return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });
 
