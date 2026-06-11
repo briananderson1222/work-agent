@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "id": "bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7",
+  "kind": "bootstrap",
+  "actor": {
+    "id": "brian.anderson",
+    "displayName": "Brian Anderson",
+    "identityEvidence": {
+      "gitEmail": "brian.anderson1222@gmail.com",
+      "signingKeyFingerprint": null
+    }
+  },
+  "attestedAt": "2026-06-11T22:46:35.863Z",
+  "repoStandardsHash": "sha256:1a94f3cbf5959c39578389aa03968c6051667821d834e6d5a9be08b826742920",
+  "adapterHash": "sha256:35891286e11458dea0f635c9aa6c62e0f844e66902b720551fa2a486fb7cc0ba",
+  "teamProfileHash": "sha256:88ad6ae04f3ccae33b26f7d3e9010d0979a09eeadb9669dd0dabb9419f71429a",
+  "priorAttestationId": null,
+  "validUntilDays": 90,
+  "notes": "",
+  "metadata": {
+    "protectedStandardsPaths": {
+      "repoStandardsPath": ".veritas/repo-standards/default.repo-standards.json",
+      "adapterPath": ".veritas/repo.adapter.json",
+      "teamProfilePath": ".veritas/team/default.team-profile.json"
+    },
+    "supersedes": null
+  },
+  "surface": {
+    "claim": {
+      "id": "veritas.attestation.bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7",
+      "subjectType": "veritas-protected-standards",
+      "subjectId": "protected-standards",
+      "surface": "veritas.attestations",
+      "claimType": "veritas-human-attestation",
+      "fieldOrBehavior": "bootstrap",
+      "value": {
+        "contentHash": "1ff11f9073309bec2f418f707a40c3c304d1fc4910706f5b42dc04279e1b548b",
+        "validUntil": "2026-09-09T22:46:35.863Z"
+      },
+      "createdAt": "2026-06-11T22:46:35.863Z",
+      "updatedAt": "2026-06-11T22:46:35.863Z",
+      "status": "verified",
+      "impactLevel": "high",
+      "confidenceBasis": {
+        "sourceQuality": "strong",
+        "reviewerAuthority": "human",
+        "evidenceStrength": "strong",
+        "impactLevel": "high"
+      }
+    },
+    "evidence": {
+      "id": "evidence.attestation.veritas.attestation.bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7",
+      "claimId": "veritas.attestation.bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7",
+      "evidenceType": "attestation",
+      "method": "attestation",
+      "sourceRef": "veritas:protected-standards",
+      "excerptOrSummary": "Authority-backed bootstrap attestation for Veritas Protected Standards.",
+      "observedAt": "2026-06-11T22:46:35.863Z",
+      "collectedBy": "brian.anderson",
+      "integrityRef": "1ff11f9073309bec2f418f707a40c3c304d1fc4910706f5b42dc04279e1b548b",
+      "metadata": {
+        "actor": {
+          "id": "brian.anderson",
+          "displayName": "Brian Anderson"
+        },
+        "attestedAt": "2026-06-11T22:46:35.863Z",
+        "validUntil": "2026-09-09T22:46:35.863Z",
+        "contentHash": "1ff11f9073309bec2f418f707a40c3c304d1fc4910706f5b42dc04279e1b548b"
+      },
+      "sourceLocator": ".veritas/attestations"
+    },
+    "event": {
+      "id": "veritas.attestation.bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7.verified",
+      "claimId": "veritas.attestation.bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7",
+      "status": "verified",
+      "actor": "brian.anderson",
+      "method": "human attestation",
+      "evidenceIds": [
+        "evidence.attestation.veritas.attestation.bootstrap-2026-06-11T22-46-35-863Z-2fa6dbbe5bd7"
+      ],
+      "createdAt": "2026-06-11T22:46:35.863Z",
+      "verifiedAt": "2026-06-11T22:46:35.863Z"
+    }
+  }
+}
