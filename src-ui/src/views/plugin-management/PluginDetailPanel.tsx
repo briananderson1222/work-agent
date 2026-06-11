@@ -5,7 +5,43 @@ import type {
 import { DetailHeader } from '../../components/DetailHeader';
 import { Toggle } from '../../components/Toggle';
 import { PluginSettingFieldRow } from './PluginSettingFieldRow';
-import type { Plugin, PluginMessage, PluginUpdateSummary } from './types';
+import type {
+  Plugin,
+  PluginHealth,
+  PluginMessage,
+  PluginUpdateSummary,
+} from './types';
+
+function PluginHealthNotice({ health }: { health: PluginHealth }) {
+  if (health.status === 'ok' || health.errors.length === 0) return null;
+  const summary =
+    health.status === 'incompatible'
+      ? 'Built for a newer Stallion — not loaded'
+      : 'Not loading correctly';
+  return (
+    <div
+      className={`plugins__health plugins__health--${health.status}`}
+      data-testid="plugin-health"
+    >
+      <details className="plugins__health-details">
+        <summary className="plugins__health-summary">
+          <span className="plugins__health-badge">⚠ {summary}</span>
+        </summary>
+        <ul className="plugins__health-errors">
+          {health.errors.map((issue) => (
+            <li
+              key={`${issue.stage}:${issue.providerType ?? ''}:${issue.message}`}
+              className="plugins__health-error"
+            >
+              {issue.providerType ? `[${issue.providerType}] ` : ''}
+              {issue.message}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
 
 export function PluginDetailPanel({
   selected,
@@ -112,6 +148,8 @@ export function PluginDetailPanel({
       </DetailHeader>
 
       <div className="detail-panel__body">
+        {selected.health && <PluginHealthNotice health={selected.health} />}
+
         <div className="detail-panel__caps">
           {selected.hasBundle && (
             <span className="plugins__cap plugins__cap--bundle">ui</span>

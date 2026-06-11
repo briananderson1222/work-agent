@@ -92,8 +92,12 @@ export async function loadRuntimePluginProviders(
     '../providers/plugin-provider-loading.js'
   );
   const { clearPluginProviders } = await import('../providers/registry.js');
+  const { recordPluginHealthIssue, resetAllPluginHealth } = await import(
+    '../services/plugin-health.js'
+  );
 
   clearPluginProviders();
+  resetAllPluginHealth();
   const overrides = await context.loadPluginOverrides();
   const { resolved, conflicts } = resolvePluginProviders(pluginsDir, overrides);
 
@@ -120,10 +124,20 @@ export async function loadRuntimePluginProviders(
         plugin: entry.pluginName,
         module: entry.module,
       });
+      recordPluginHealthIssue(entry.pluginName, {
+        stage: 'provider',
+        providerType: entry.type,
+        message: `Provider module '${entry.module}' was not found — reinstall or rebuild the plugin.`,
+      });
     } else if (result.outcome === 'invalid-adapter') {
       context.logger.error('Invalid plugin provider adapter shape', {
         plugin: entry.pluginName,
         type: entry.type,
+      });
+      recordPluginHealthIssue(entry.pluginName, {
+        stage: 'provider',
+        providerType: entry.type,
+        message: `Provider '${entry.type}' does not match the expected adapter shape (missing required methods or metadata).`,
       });
     } else if (result.outcome === 'registered') {
       context.logger.info(
@@ -140,6 +154,11 @@ export async function loadRuntimePluginProviders(
         plugin: entry.pluginName,
         type: entry.type,
         error: result.error,
+      });
+      recordPluginHealthIssue(entry.pluginName, {
+        stage: 'provider',
+        providerType: entry.type,
+        message: result.error ?? `Provider '${entry.type}' failed to load.`,
       });
     }
   }

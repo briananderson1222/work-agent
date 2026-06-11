@@ -1,9 +1,21 @@
+export interface PluginHealthIssue {
+  stage: 'manifest' | 'provider';
+  providerType?: string;
+  message: string;
+}
+
+export interface PluginHealth {
+  status: 'ok' | 'error' | 'incompatible';
+  errors: PluginHealthIssue[];
+}
+
 export interface Plugin {
   name: string;
   displayName: string;
   version: string;
   description?: string;
   hasBundle: boolean;
+  health?: PluginHealth;
   hasSettings?: boolean;
   layout?: { slug: string };
   agents?: Array<{ slug: string }>;

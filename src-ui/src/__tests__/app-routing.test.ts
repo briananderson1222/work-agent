@@ -4,7 +4,6 @@ import { getPathForView, resolveViewFromPath } from '../app-shell/routing';
 describe('app-shell routing', () => {
   test('resolveViewFromPath maps agent, connection, and project routes', () => {
     expect(resolveViewFromPath('/agents/new')).toEqual({ type: 'agent-new' });
-    expect(resolveViewFromPath('/skills')).toEqual({ type: 'skills' });
     expect(resolveViewFromPath('/connections/providers/demo')).toEqual({
       type: 'connections-provider-edit',
       id: 'demo',
@@ -23,6 +22,38 @@ describe('app-shell routing', () => {
     expect(resolveViewFromPath('/projects/demo/session-board')).toEqual({
       type: 'project-session-board',
       slug: 'demo',
+    });
+  });
+
+  test('resolveViewFromPath sends skills and plugins deep links to the Registry', () => {
+    expect(resolveViewFromPath('/skills')).toEqual({
+      type: 'registry',
+      tab: 'skills',
+    });
+    expect(resolveViewFromPath('/skills/Review%20Skill')).toEqual({
+      type: 'registry',
+      tab: 'skills',
+      itemId: 'Review Skill',
+    });
+    expect(resolveViewFromPath('/plugins')).toEqual({
+      type: 'registry',
+      tab: 'installed',
+    });
+    expect(resolveViewFromPath('/plugins/demo-layout')).toEqual({
+      type: 'registry',
+      tab: 'installed',
+    });
+    expect(resolveViewFromPath('/manage/plugins')).toEqual({
+      type: 'registry',
+      tab: 'installed',
+    });
+    expect(resolveViewFromPath('/registry')).toEqual({ type: 'registry' });
+    expect(resolveViewFromPath('/registry/integrations')).toEqual({
+      type: 'registry',
+      tab: 'integrations',
+    });
+    expect(resolveViewFromPath('/registry/unknown')).toEqual({
+      type: 'registry',
     });
   });
 
@@ -86,6 +117,16 @@ describe('app-shell routing', () => {
     );
     expect(getPathForView({ type: 'connections-acp' })).toBe(
       '/connections/acp',
+    );
+    expect(getPathForView({ type: 'registry' })).toBe('/registry');
+    expect(getPathForView({ type: 'registry', tab: 'skills' })).toBe(
+      '/registry/skills',
+    );
+    expect(
+      getPathForView({ type: 'registry', tab: 'skills', itemId: 'My Skill' }),
+    ).toBe('/skills/My%20Skill');
+    expect(getPathForView({ type: 'registry', tab: 'installed' })).toBe(
+      '/plugins',
     );
   });
 });

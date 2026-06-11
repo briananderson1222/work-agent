@@ -291,6 +291,15 @@ export function ConnectionsHub(_props: ConnectionsHubProps) {
           description="Tools your agents can use — calendars, files, APIs (via MCP)"
           manageLabel="Manage"
           onManage={() => navigate('/connections/tools')}
+          footer={
+            <button
+              type="button"
+              className="connections-hub__registry-link"
+              onClick={() => navigate('/registry/integrations')}
+            >
+              Get more tools in Registry
+            </button>
+          }
         >
           {tools.length > 0 ? (
             tools.map((t) => (

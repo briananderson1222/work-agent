@@ -12,11 +12,17 @@ export function filterPlugins(plugins: Plugin[], search: string) {
 }
 
 export function buildPluginListItems(plugins: Plugin[]) {
-  return plugins.map((plugin) => ({
-    id: plugin.name,
-    name: plugin.displayName || plugin.name,
-    subtitle: `v${plugin.version}${plugin.description ? ` · ${plugin.description}` : ''}`,
-  }));
+  return plugins.map((plugin) => {
+    const healthNote =
+      plugin.health && plugin.health.status !== 'ok'
+        ? ' · ⚠ needs attention'
+        : '';
+    return {
+      id: plugin.name,
+      name: plugin.displayName || plugin.name,
+      subtitle: `v${plugin.version}${plugin.description ? ` · ${plugin.description}` : ''}${healthNote}`,
+    };
+  });
 }
 
 export function slugifyProjectName(name: string) {

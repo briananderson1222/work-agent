@@ -1,15 +1,8 @@
-import type { SlashCommand } from '@stallion-ai/contracts/agent';
 import type { ChatMessage, FileAttachment } from '@stallion-ai/contracts/chat';
 import type { ProviderKind } from '@stallion-ai/contracts/provider';
 import type { PlanArtifact } from './utils/planArtifacts';
 
-export type {
-  ChatContentPart,
-  ChatMessage,
-  ChatRole,
-  ChatToolCall,
-  FileAttachment,
-} from '@stallion-ai/contracts/chat';
+export type { ChatMessage, FileAttachment } from '@stallion-ai/contracts/chat';
 export type {
   LayoutAction,
   LayoutDefinition,
@@ -18,10 +11,6 @@ export type {
   LayoutTab,
 } from '@stallion-ai/contracts/layout';
 export type { WorkflowMetadata } from '@stallion-ai/contracts/runtime';
-
-export interface AgentCommands {
-  [commandName: string]: SlashCommand;
-}
 
 // Canonical API-response shape lives in @stallion-ai/sdk; re-exported here
 // for existing importers.
@@ -115,7 +104,6 @@ export type NavigationView =
     }
   | { type: 'agent-tools'; slug: string }
   | { type: 'workflows'; slug: string }
-  | { type: 'skills' }
   | { type: 'prompts' }
   | { type: 'playbooks' }
   | { type: 'connections' }
@@ -127,8 +115,12 @@ export type NavigationView =
   | { type: 'connections-tools' }
   | { type: 'connections-tool-edit'; id: string }
   | { type: 'connections-knowledge' }
-  | { type: 'plugins' }
-  | { type: 'registry'; tab?: 'agents' | 'skills' | 'integrations' | 'plugins' }
+  | {
+      type: 'registry';
+      tab?: 'agents' | 'skills' | 'integrations' | 'plugins' | 'installed';
+      /** Deep-linked item to preselect (e.g. /skills/<name>). */
+      itemId?: string;
+    }
   | { type: 'review-queue' }
   | { type: 'monitoring' }
   | { type: 'schedule' }

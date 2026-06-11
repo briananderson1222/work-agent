@@ -1,6 +1,10 @@
 import { dirname } from 'node:path';
 import type { PluginManifest } from '@stallion-ai/contracts/plugin';
 import { loadPluginProviderEntry } from '../providers/plugin-provider-loading.js';
+import {
+  recordPluginHealthIssue,
+  resetPluginHealth,
+} from '../services/plugin-health.js';
 import type { Logger } from '../utils/logger.js';
 
 export async function loadPluginProviders(
@@ -9,6 +13,7 @@ export async function loadPluginProviders(
   manifest: PluginManifest,
   logger: Logger,
 ): Promise<number> {
+  resetPluginHealth(pluginName);
   if (!manifest.providers) return 0;
 
   const { ConfigLoader } = await import('../domain/config-loader.js');
@@ -35,16 +40,32 @@ export async function loadPluginProviders(
         type: provider.type,
         error: result.error,
       });
+      recordPluginHealthIssue(pluginName, {
+        stage: 'provider',
+        providerType: provider.type,
+        message:
+          result.error ?? `Provider '${provider.type}' factory threw an error.`,
+      });
     } else if (result.outcome === 'invalid-adapter') {
       logger.error('Invalid plugin provider adapter shape', {
         plugin: pluginName,
         type: provider.type,
+      });
+      recordPluginHealthIssue(pluginName, {
+        stage: 'provider',
+        providerType: provider.type,
+        message: `Provider '${provider.type}' does not match the expected adapter shape (missing required methods or metadata).`,
       });
     } else if (result.outcome === 'error') {
       logger.error('Failed to load provider', {
         plugin: pluginName,
         type: provider.type,
         error: result.error,
+      });
+      recordPluginHealthIssue(pluginName, {
+        stage: 'provider',
+        providerType: provider.type,
+        message: result.error ?? `Provider '${provider.type}' failed to load.`,
       });
     }
     // 'missing-module' stays silent to preserve the routes path's behavior.

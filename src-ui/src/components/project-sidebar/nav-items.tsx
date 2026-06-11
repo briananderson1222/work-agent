@@ -106,25 +106,6 @@ export const PROJECT_SIDEBAR_NAV_ITEMS: Array<{
     ),
   },
   {
-    type: 'plugins',
-    label: 'Plugins',
-    icon: (
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    ),
-  },
-  {
     type: 'schedule',
     label: 'Schedule',
     icon: (

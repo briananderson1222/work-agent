@@ -40,6 +40,87 @@ function createApp(projectHomeDir: string) {
 }
 
 describe('plugin-install-routes', () => {
+  test('lists installed plugins with load health', async () => {
+    const { recordPluginHealthIssue, resetAllPluginHealth } = await import(
+      '../../services/plugin-health.js'
+    );
+    resetAllPluginHealth();
+
+    const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-list-'));
+    cleanupDirs.push(root);
+    const pluginsDir = join(root, 'plugins');
+
+    // Healthy plugin
+    mkdirSync(join(pluginsDir, 'healthy-plugin'), { recursive: true });
+    writeFileSync(
+      join(pluginsDir, 'healthy-plugin', 'plugin.json'),
+      JSON.stringify({ name: 'healthy-plugin', version: '1.0.0' }),
+    );
+
+    // Plugin with a recorded provider load failure
+    mkdirSync(join(pluginsDir, 'failing-plugin'), { recursive: true });
+    writeFileSync(
+      join(pluginsDir, 'failing-plugin', 'plugin.json'),
+      JSON.stringify({ name: 'failing-plugin', version: '1.0.0' }),
+    );
+    recordPluginHealthIssue('failing-plugin', {
+      stage: 'provider',
+      providerType: 'voice',
+      message: 'Provider factory threw: boom',
+    });
+
+    // Plugin requiring a newer host SDK
+    mkdirSync(join(pluginsDir, 'future-plugin'), { recursive: true });
+    writeFileSync(
+      join(pluginsDir, 'future-plugin', 'plugin.json'),
+      JSON.stringify({
+        name: 'future-plugin',
+        version: '1.0.0',
+        sdkVersion: '99.0.0',
+      }),
+    );
+
+    // Plugin with an unreadable manifest
+    mkdirSync(join(pluginsDir, 'corrupt-plugin'), { recursive: true });
+    writeFileSync(
+      join(pluginsDir, 'corrupt-plugin', 'plugin.json'),
+      '{ not json',
+    );
+
+    const app = createApp(root);
+    const response = await app.request('/');
+    const body = await response.json();
+    const byName = new Map(
+      body.plugins.map((plugin: any) => [plugin.name, plugin]),
+    );
+
+    expect((byName.get('healthy-plugin') as any).health).toEqual({
+      status: 'ok',
+      errors: [],
+    });
+    expect((byName.get('failing-plugin') as any).health).toEqual({
+      status: 'error',
+      errors: [
+        {
+          stage: 'provider',
+          providerType: 'voice',
+          message: 'Provider factory threw: boom',
+        },
+      ],
+    });
+
+    const future = byName.get('future-plugin') as any;
+    expect(future.health.status).toBe('incompatible');
+    expect(future.health.errors[0].message).toMatch(/Upgrade Stallion/);
+
+    const corrupt = byName.get('corrupt-plugin') as any;
+    expect(corrupt.version).toBe('unknown');
+    expect(corrupt.health.status).toBe('error');
+    expect(corrupt.health.errors[0].message).toMatch(/not valid JSON/);
+
+    resetAllPluginHealth();
+  });
+
   test('preview rejects unsafe prompt files', async () => {
     const root = mkdtempSync(join(tmpdir(), 'stallion-plugin-preview-'));
     cleanupDirs.push(root);

@@ -8,10 +8,10 @@ import {
 } from '@stallion-ai/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
+import { useNavigation } from '../contexts/NavigationContext';
 import { useUrlSelection } from '../hooks/useUrlSelection';
 import { DeleteIntegrationModal } from './integrations/DeleteIntegrationModal';
 import { IntegrationEditorPanel } from './integrations/IntegrationEditorPanel';
-import { RegistryModal } from './integrations/RegistryModal';
 import {
   filterIntegrationItems,
   formToMcpJson,
@@ -26,8 +26,8 @@ type IntegrationDef = IntegrationViewModel;
 
 /* ── Integrations View ── */
 export function IntegrationsView() {
+  const { navigate } = useNavigation();
   const { data: integrations = [], isLoading } = useIntegrationsQuery();
-  const [showRegistry, setShowRegistry] = useState(false);
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState<{
     type: 'success' | 'error';
@@ -138,13 +138,13 @@ export function IntegrationsView() {
         onAdd={handleNew}
         addLabel="+ Add Tool Server"
         listEmptyTitle="No tool servers yet"
-        listEmptyDescription="Add an MCP server connection or install one from the registry."
+        listEmptyDescription="Add an MCP server connection here, or install one from the Registry."
         sidebarActions={
           <button
             className="split-pane__add-btn split-pane__add-btn--secondary"
-            onClick={() => setShowRegistry(true)}
+            onClick={() => navigate('/registry/integrations')}
           >
-            Browse Registry
+            Get more tools in Registry
           </button>
         }
         emptyIcon="⚙"
@@ -192,8 +192,6 @@ export function IntegrationsView() {
           />
         )}
       </SplitPaneLayout>
-
-      {showRegistry && <RegistryModal onClose={() => setShowRegistry(false)} />}
 
       {deleteConfirm && (
         <DeleteIntegrationModal

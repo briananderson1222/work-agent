@@ -284,7 +284,7 @@ test.describe('Playbooks (formerly Prompts)', () => {
     await page.waitForSelector('.split-pane', { timeout: 15_000 });
 
     await expect(
-      page.locator('.page__tab--active', { hasText: 'Playbooks' }),
+      page.getByRole('button', { name: 'Manage Skills in Registry' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Release Plan' }).click();
     await expect(
@@ -297,7 +297,10 @@ test.describe('Playbooks (formerly Prompts)', () => {
       .locator('textarea')
       .fill('Updated release plan for {{topic}}');
     await expect(page.getByText('unsaved')).toBeVisible();
-    await page.getByRole('button', { name: 'Skills', exact: true }).click();
+    // Navigating away to the Registry skills home routes through the guard.
+    await page
+      .getByRole('button', { name: 'Manage Skills in Registry' })
+      .click();
     await expect(page.getByRole('dialog')).toContainText('Discard them?');
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/playbooks\/release-plan/);

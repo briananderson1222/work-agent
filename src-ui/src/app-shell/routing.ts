@@ -41,17 +41,33 @@ export function resolveViewFromPath(
   if (path === '/playbooks' || path.startsWith('/playbooks/')) {
     return { type: 'playbooks' };
   }
+  // Skills are managed in the Registry — /skills deep links stay valid.
   if (path === '/skills' || path.startsWith('/skills/')) {
-    return { type: 'skills' };
+    const itemId = decodeURIComponent(path.split('/')[2] ?? '');
+    return itemId
+      ? { type: 'registry', tab: 'skills', itemId }
+      : { type: 'registry', tab: 'skills' };
   }
   if (path === '/registry' || path.startsWith('/registry/')) {
+    const tab = path.split('/')[2];
+    if (
+      tab === 'agents' ||
+      tab === 'skills' ||
+      tab === 'integrations' ||
+      tab === 'plugins' ||
+      tab === 'installed'
+    ) {
+      return { type: 'registry', tab };
+    }
     return { type: 'registry' };
   }
   if (path === '/review-queue') {
     return { type: 'review-queue' };
   }
+  // Installed plugins are managed in the Registry — /plugins deep links
+  // (including /plugins/<name> selection) stay valid.
   if (path === '/plugins' || path.startsWith('/plugins/')) {
-    return { type: 'plugins' };
+    return { type: 'registry', tab: 'installed' };
   }
   if (path === '/connections') {
     return { type: 'connections' };
@@ -126,7 +142,7 @@ export function resolveViewFromPath(
     return { type: 'playbooks' };
   }
   if (path.startsWith('/manage/plugins')) {
-    return { type: 'plugins' };
+    return { type: 'registry', tab: 'installed' };
   }
   if (path.startsWith('/manage/integrations')) {
     return { type: 'connections-tools' };
@@ -184,12 +200,14 @@ export function getPathForView(view: NavigationView): string | null {
       return '/agents';
     case 'prompts':
       return '/prompts';
-    case 'skills':
-      return '/skills';
     case 'playbooks':
       return '/playbooks';
-    case 'plugins':
-      return '/plugins';
+    case 'registry':
+      if (view.tab === 'installed') return '/plugins';
+      if (view.tab === 'skills' && view.itemId) {
+        return `/skills/${encodeURIComponent(view.itemId)}`;
+      }
+      return view.tab ? `/registry/${view.tab}` : '/registry';
     case 'review-queue':
       return '/review-queue';
     case 'connections':

@@ -109,7 +109,7 @@ All fields:
 
 ### Settings
 
-Plugins can declare configurable settings that users edit in the Plugins UI. Values are persisted in `plugin-overrides.json` and passed to provider factory functions at load time.
+Plugins can declare configurable settings that users edit in the Registry's Installed view (Registry → Installed). Values are persisted in `plugin-overrides.json` and passed to provider factory functions at load time.
 
 ```json
 {

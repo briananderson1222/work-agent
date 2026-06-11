@@ -9,7 +9,6 @@ import { IntegrationsView } from '../views/IntegrationsView';
 import { KnowledgeConnectionView } from '../views/KnowledgeConnectionView';
 import { MonitoringViewWithBoundary as MonitoringView } from '../views/MonitoringView';
 import { PlaybooksView } from '../views/PlaybooksView';
-import { PluginManagementView } from '../views/PluginManagementView';
 import { ProjectPage } from '../views/ProjectPage';
 import { ProjectSettingsView } from '../views/ProjectSettingsView';
 import { ProviderSettingsView } from '../views/ProviderSettingsView';
@@ -19,7 +18,6 @@ import { RuntimeConnectionView } from '../views/RuntimeConnectionView';
 import { ScheduleView } from '../views/ScheduleView';
 import { SessionBoardView } from '../views/SessionBoardView';
 import { SettingsView } from '../views/SettingsView';
-import { SkillsView } from '../views/SkillsView';
 import { ToolManagementView } from '../views/ToolManagementView';
 import { WorkflowManagementView } from '../views/WorkflowManagementView';
 import { ProjectLayoutRenderer } from './ProjectLayoutRenderer';
@@ -63,17 +61,16 @@ export function AppViewContent({
   if (currentView.type === 'playbooks' || currentView.type === 'prompts') {
     return <PlaybooksView />;
   }
-  if (currentView.type === 'skills') {
-    return <SkillsView />;
-  }
   if (currentView.type === 'registry') {
-    return <RegistryView />;
+    return (
+      <RegistryView
+        initialTab={currentView.tab}
+        initialItemId={currentView.itemId}
+      />
+    );
   }
   if (currentView.type === 'review-queue') {
     return <ReviewQueueView />;
-  }
-  if (currentView.type === 'plugins') {
-    return <PluginManagementView />;
   }
   if (currentView.type === 'connections') {
     return <ConnectionsHub />;

@@ -4,12 +4,18 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { getAgentRegistryProvider } from '../providers/registry.js';
 import { isContextSafetyError } from '../services/context-safety.js';
+import { getPluginHealth } from '../services/plugin-health.js';
 import { readPluginManifestFile } from '../services/plugin-manifest-loader.js';
+import {
+  checkSdkCompatibility,
+  HOST_SDK_VERSION,
+} from '../services/plugin-manifest-schema.js';
 import {
   getPermissionTier,
   getPluginGrants,
 } from '../services/plugin-permissions.js';
 import { scanPromptDirDetailed } from '../services/prompt-scanner.js';
+import { pluginHealthEvaluations } from '../telemetry/metrics.js';
 import type { Logger } from '../utils/logger.js';
 import { buildPlugin } from './plugin-bundles.js';
 import { installPluginFromSource } from './plugin-install-shared.js';
@@ -53,7 +59,11 @@ export function registerPluginInstallRoutes(
       if (!existsSync(manifestPath)) continue;
 
       try {
-        const manifest = await readPluginManifestFile(manifestPath);
+        // Read-only listing: keep incompatible plugins visible so their
+        // health can explain why they are not loading.
+        const manifest = await readPluginManifestFile(manifestPath, {
+          enforceSdkCompatibility: false,
+        });
         const bundlePath = join(pluginsDir, entry.name, 'dist', 'bundle.js');
         const pluginDir = join(pluginsDir, entry.name);
         const git = await getPluginGitInfo(pluginDir, logger);
@@ -65,6 +75,16 @@ export function registerPluginInstallRoutes(
             permission,
             tier: getPermissionTier(permission),
           }));
+        const compatibility = checkSdkCompatibility(manifest.sdkVersion);
+        const health = getPluginHealth(manifest.name, {
+          incompatibleReason: compatibility.compatible
+            ? undefined
+            : `Plugin '${manifest.name}' ${compatibility.reason}. Upgrade Stallion or install a plugin version built for SDK ${HOST_SDK_VERSION}.`,
+        });
+        pluginHealthEvaluations.add(1, {
+          plugin: manifest.name,
+          status: health.status,
+        });
 
         plugins.push({
           name: manifest.name,
@@ -80,11 +100,38 @@ export function registerPluginInstallRoutes(
           links: manifest.links,
           git,
           permissions: { declared, granted, missing },
+          health,
         });
       } catch (error: unknown) {
         logger.error('Failed to read plugin manifest', {
           plugin: entry.name,
           error: errorMessage(error),
+        });
+        // Surface the broken install instead of hiding it from the listing.
+        const health = {
+          status: 'error' as const,
+          errors: [
+            { stage: 'manifest' as const, message: errorMessage(error) },
+          ],
+        };
+        pluginHealthEvaluations.add(1, {
+          plugin: entry.name,
+          status: health.status,
+        });
+        plugins.push({
+          name: entry.name,
+          displayName: entry.name,
+          version: 'unknown',
+          description: undefined,
+          hasBundle: false,
+          hasSettings: false,
+          layout: undefined,
+          agents: undefined,
+          providers: undefined,
+          links: undefined,
+          git: undefined,
+          permissions: { declared: [], granted: [], missing: [] },
+          health,
         });
       }
     }

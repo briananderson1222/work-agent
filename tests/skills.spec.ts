@@ -53,12 +53,18 @@ async function seedSkillRoutes(page: Page) {
 
   await page.route('**/api/registry/skills**', async (route) => {
     const request = route.request();
+    const url = new URL(request.url());
     if (request.method() === 'DELETE') {
-      const name = decodeURIComponent(
-        new URL(request.url()).pathname.split('/').pop() ?? '',
-      );
+      const name = decodeURIComponent(url.pathname.split('/').pop() ?? '');
       skills.delete(name);
       await route.fulfill({ json: { success: true } });
+      return;
+    }
+    if (url.pathname.endsWith('/installed')) {
+      // The Registry skills tab lists installed skills from here.
+      await route.fulfill({
+        json: { success: true, data: Array.from(skills.values()) },
+      });
       return;
     }
     await route.fulfill({ json: { success: true, data: [] } });
@@ -163,18 +169,16 @@ async function seedSkillRoutes(page: Page) {
   });
 }
 
-test.describe('Skills (via Registry + API)', () => {
-  test('standalone /skills shows installed skills only', async ({ page }) => {
+test.describe('Skills (single home in the Registry)', () => {
+  test('/skills lands on the Registry skills tab', async ({ page }) => {
     await page.goto('/skills');
-    await page.waitForSelector('.split-pane', { timeout: 15_000 });
+    await page.waitForSelector('.page__tab', { timeout: 15_000 });
 
-    await expect(page.getByRole('heading', { name: 'Skills' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Registry' })).toBeVisible();
+    await expect(page.locator('.page__tab--active')).toHaveText('Skills');
     await expect(
       page.getByRole('button', { name: '+ New Skill' }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Install' }),
-    ).not.toBeVisible();
   });
 
   test('registry Skills tab loads and is selectable', async ({ page }) => {
@@ -202,22 +206,20 @@ test.describe('Skills (via Registry + API)', () => {
   }) => {
     await seedSkillRoutes(page);
     await page.goto('/skills');
-    await page.waitForSelector('.split-pane', { timeout: 15_000 });
+    await page.waitForSelector('.page__tab', { timeout: 15_000 });
 
-    await expect(
-      page.locator('.page__tab--active', { hasText: 'Skills' }),
-    ).toBeVisible();
+    await expect(page.locator('.page__tab--active')).toHaveText('Skills');
     await page.getByRole('button', { name: '+ New Skill' }).click();
     await page.locator('.skill-detail input').nth(0).fill('Planning Skill');
     await page.locator('.skill-detail input').nth(1).fill('Plan a task');
     await page.locator('.skill-detail textarea').fill('Plan {{task}}');
-    await page.getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByText('Skill saved')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Planning Skill' }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'Review Skill' }).click();
+    await page.getByRole('button', { name: 'Review code changes' }).click();
     await expect(page.getByText('Source: local')).toBeVisible();
     await expect(page.locator('.skill-detail textarea')).toHaveValue(
       'Review {{diff}}',
@@ -227,11 +229,12 @@ test.describe('Skills (via Registry + API)', () => {
       .nth(1)
       .fill('Review code thoroughly');
     await expect(page.getByText('unsaved')).toBeVisible();
-    await page.getByRole('button', { name: 'Open Playbooks' }).click();
+    // Switching Registry tabs routes through the unsaved-changes guard.
+    await page.locator('.page__tab', { hasText: 'Agents' }).click();
     await expect(page.getByRole('dialog')).toContainText('Discard them?');
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/\/skills\/Review%20Skill/);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.page__tab--active')).toHaveText('Skills');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Skill saved')).toBeVisible();
 
     await page.getByRole('button', { name: 'Create Playbook' }).click();
@@ -254,11 +257,12 @@ test.describe('Skills (via Registry + API)', () => {
     await expect(page.getByText('Playbook created')).toBeVisible();
     await expect(page).toHaveURL(/\/playbooks\/review-playbook/);
 
-    await page.goto('/skills');
-    await page.waitForSelector('.split-pane', { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Registry Skill' }).click();
+    await page.goto('/skills/Registry%20Skill');
+    await page.waitForSelector('.page__tab', { timeout: 15_000 });
     await expect(page.getByText('Source: registry')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save' })).not.toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Save', exact: true }),
+    ).not.toBeVisible();
     await expect(page.locator('.skill-detail textarea')).toBeDisabled();
   });
 });

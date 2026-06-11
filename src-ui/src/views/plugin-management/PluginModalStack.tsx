@@ -2,12 +2,10 @@ import { FolderPickerModal } from './FolderPickerModal';
 import { InstallPluginModal } from './InstallPluginModal';
 import { InstallPreviewModal } from './InstallPreviewModal';
 import { LayoutAssignmentModal } from './LayoutAssignmentModal';
-import { PluginRegistryModal } from './PluginRegistryModal';
 import type { PluginMessage, PreviewData } from './types';
 
 export function PluginModalStack({
   apiBase,
-  showRegistryModal,
   showInstallModal,
   showFolderPicker,
   previewData,
@@ -23,7 +21,6 @@ export function PluginModalStack({
   quickProjectName,
   selectedProjects,
   assigningLayout,
-  onCloseRegistry,
   onChangeSource,
   onBrowse,
   onInstall,
@@ -41,7 +38,6 @@ export function PluginModalStack({
   onAddToProjects,
 }: {
   apiBase: string;
-  showRegistryModal: boolean;
   showInstallModal: boolean;
   showFolderPicker: boolean;
   previewData: PreviewData | null;
@@ -61,7 +57,6 @@ export function PluginModalStack({
   quickProjectName: string;
   selectedProjects: Set<string>;
   assigningLayout: boolean;
-  onCloseRegistry: () => void;
   onChangeSource: (value: string) => void;
   onBrowse: () => void;
   onInstall: () => void;
@@ -80,8 +75,6 @@ export function PluginModalStack({
 }) {
   return (
     <>
-      {showRegistryModal && <PluginRegistryModal onClose={onCloseRegistry} />}
-
       {showInstallModal && (
         <InstallPluginModal
           apiBase={apiBase}

@@ -1,14 +1,24 @@
-import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import './PluginManagementView.css';
-import './page-layout.css';
-import './editor-layout.css';
-import { PluginDetailPanel } from './plugin-management/PluginDetailPanel';
-import { PluginEmptyState } from './plugin-management/PluginEmptyState';
-import { PluginModalStack } from './plugin-management/PluginModalStack';
-import { usePluginManagementViewModel } from './plugin-management/usePluginManagementViewModel';
+/**
+ * Installed plugins management panel — rendered inside the Registry page's
+ * "Installed" tab. Owns the installed list, configure/settings,
+ * enable/disable providers, uninstall, and update flows that used to live on
+ * the standalone /plugins page.
+ */
+import { SplitPaneLayout } from '../../components/SplitPaneLayout';
+import '../PluginManagementView.css';
+import '../page-layout.css';
+import '../editor-layout.css';
+import { PluginDetailPanel } from './PluginDetailPanel';
+import { PluginEmptyState } from './PluginEmptyState';
+import { PluginModalStack } from './PluginModalStack';
+import { usePluginManagementViewModel } from './usePluginManagementViewModel';
 
-/* ── Main View ── */
-export function PluginManagementView() {
+export function InstalledPluginsPanel({
+  onBrowseCatalog,
+}: {
+  /** Switch to the Registry plugin catalog (replaces the old registry modal). */
+  onBrowseCatalog?: () => void;
+}) {
   const {
     addLayoutToProjects,
     apiBase,
@@ -54,10 +64,8 @@ export function PluginManagementView() {
     setSearch,
     setShowFolderPicker,
     setShowInstallModal,
-    setShowRegistryModal,
     showFolderPicker,
     showInstallModal,
-    showRegistryModal,
     settingsData,
     toggleExpandedProviders,
     togglePreviewSkip,
@@ -73,7 +81,7 @@ export function PluginManagementView() {
       <SplitPaneLayout
         label="plugins"
         title="Plugins"
-        subtitle="Manage installed plugins"
+        subtitle="Manage what you've installed"
         items={items}
         loading={isLoading}
         selectedId={selectedPlugin}
@@ -87,12 +95,14 @@ export function PluginManagementView() {
         }}
         addLabel="+ Install Plugin"
         sidebarActions={
-          <button
-            className="split-pane__add-btn plugins__registry-btn"
-            onClick={() => setShowRegistryModal(true)}
-          >
-            Browse Registry
-          </button>
+          onBrowseCatalog && (
+            <button
+              className="split-pane__add-btn plugins__registry-btn"
+              onClick={onBrowseCatalog}
+            >
+              Browse Registry
+            </button>
+          )
         }
         emptyIcon="⬡"
         emptyTitle="No plugin selected"
@@ -157,7 +167,6 @@ export function PluginManagementView() {
 
       <PluginModalStack
         apiBase={apiBase}
-        showRegistryModal={showRegistryModal}
         showInstallModal={showInstallModal}
         showFolderPicker={showFolderPicker}
         previewData={previewData}
@@ -173,10 +182,6 @@ export function PluginManagementView() {
         quickProjectName={quickProjectName}
         selectedProjects={selectedProjects}
         assigningLayout={assigningLayout}
-        onCloseRegistry={() => {
-          setShowRegistryModal(false);
-          queryClient.invalidateQueries({ queryKey: ['plugins'] });
-        }}
         onChangeSource={(value) => {
           setInstallSourceAndReset(value);
           setInstallMessage(null);

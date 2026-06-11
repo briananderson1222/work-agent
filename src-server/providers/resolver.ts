@@ -9,6 +9,7 @@ import type {
   PluginManifest,
   PluginOverrides,
 } from '@stallion-ai/contracts/plugin';
+import { recordPluginHealthIssue } from '../services/plugin-health.js';
 import { readPluginManifestFileSync } from '../services/plugin-manifest-loader.js';
 import { PluginManifestValidationError } from '../services/plugin-manifest-schema.js';
 import { PROVIDER_TYPE_META } from './provider-interfaces.js';
@@ -55,6 +56,10 @@ export function resolvePluginProviders(
     } catch (e) {
       if (e instanceof PluginManifestValidationError) {
         console.warn(`[resolver] Skipped plugin '${dir.name}': ${e.message}`);
+        recordPluginHealthIssue(dir.name, {
+          stage: 'manifest',
+          message: e.message,
+        });
       } else {
         console.debug('Failed to parse plugin manifest:', manifestPath, e);
       }

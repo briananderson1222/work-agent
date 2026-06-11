@@ -5,6 +5,7 @@ vi.mock('../../telemetry/metrics.js', () => ({
   pluginUninstalls: { add: vi.fn() },
   pluginUpdates: { add: vi.fn() },
   pluginSettingsUpdates: { add: vi.fn() },
+  pluginHealthEvaluations: { add: vi.fn() },
 }));
 
 vi.mock('../../providers/registry.js', () => ({

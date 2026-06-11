@@ -93,6 +93,13 @@ export const pluginProviderLoads = meter.createCounter(
       'Plugin provider load outcomes by plugin, provider type, and outcome',
   },
 );
+export const pluginHealthEvaluations = meter.createCounter(
+  'stallion.plugin.health_evaluations',
+  {
+    description:
+      'Plugin health snapshots reported on installed-plugin listings, by plugin and status (ok, error, incompatible)',
+  },
+);
 
 export const routingDecision = meter.createCounter(
   'stallion.routing.decision',

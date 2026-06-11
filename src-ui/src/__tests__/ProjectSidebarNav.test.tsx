@@ -27,7 +27,6 @@ describe('ProjectSidebarNav', () => {
       'Registry',
       'Review',
       'Connections',
-      'Plugins',
       'Schedule',
       'Monitoring',
     ]);

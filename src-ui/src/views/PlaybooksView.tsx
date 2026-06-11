@@ -1,6 +1,5 @@
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { GuidanceConversionModal } from './GuidanceConversionModal';
-import { GuidanceTabs } from './GuidanceTabs';
 import { PlaybooksEditor } from './playbooks/PlaybooksEditor';
 import { PlaybooksModalStack } from './playbooks/PlaybooksModalStack';
 import { usePlaybooksViewModel } from './playbooks/usePlaybooksViewModel';
@@ -27,10 +26,6 @@ export function PlaybooksView() {
 
   return (
     <div className="page page--full">
-      <GuidanceTabs
-        active="playbooks"
-        onNavigate={viewModel.navigateWithGuard}
-      />
       <SplitPaneLayout
         label="playbooks"
         title="Playbooks"
@@ -75,7 +70,7 @@ export function PlaybooksView() {
               className="split-pane__add-btn split-pane__add-btn--secondary"
               onClick={() => viewModel.navigateWithGuard('/skills')}
             >
-              Open Skills
+              Manage Skills in Registry
             </button>
           </>
         }

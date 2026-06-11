@@ -105,14 +105,14 @@ Agents
 Playbooks       ← Renamed from "Prompts"
 Registry        ← Unified browse/install for agents, skills, integrations, plugins
 Connections     ← Model + Runtime + Knowledge + Tool connections (per Plan 03)
-Plugins         ← Post-install configuration
 Schedule
 Monitoring
 ```
 
 **Removed from sidebar:**
-- Skills (managed in agent editor for managed agents)
+- Skills (managed in agent editor for managed agents; single home is Registry → Skills, `/skills` redirects there)
 - Layouts as standalone (managed in project editor)
+- Plugins (post-install configuration lives in Registry → Installed; `/plugins` redirects there)
 
 ### Agents page
 
@@ -344,7 +344,7 @@ Keep "Connections" as the canonical user-facing term. Connections is the single 
 
 ### D3: Plugins page
 
-Keep separate. Registry handles install for all entity types (including plugins), but Plugins retains its own page for post-install configuration (settings, overrides, enable/disable). Plugins have richer config than other entities.
+Superseded: the standalone Plugins page merged into the Registry as its Installed view (`/plugins` redirects there). Post-install configuration (settings, overrides, enable/disable, updates, health) lives in Registry → Installed.
 
 ### D4: Playbook-agent association
 

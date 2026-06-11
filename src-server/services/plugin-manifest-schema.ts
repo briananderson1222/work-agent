@@ -54,7 +54,7 @@ const settingFieldSchema = z
   })
   .passthrough();
 
-export const pluginManifestSchema = z
+const pluginManifestSchema = z
   .object({
     name: z.string().min(1),
     version: z.string().min(1),

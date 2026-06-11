@@ -61,7 +61,6 @@ export function usePluginManagementViewModel() {
   const [installSource, setInstallSource] = useState('');
   const [showFolderPicker, setShowFolderPicker] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
-  const [showRegistryModal, setShowRegistryModal] = useState(false);
   const [previewData, setPreviewData] = useState<PreviewData | null>(null);
   const [previewSkips, setPreviewSkips] = useState<Set<string>>(new Set());
   const [expandedProviders, setExpandedProviders] = useState<Set<string>>(
@@ -355,7 +354,6 @@ export function usePluginManagementViewModel() {
     setSearch,
     setShowFolderPicker,
     setShowInstallModal,
-    setShowRegistryModal,
     settingsData: settingsData
       ? {
           schema: settingsData.schema as PluginSettingField[],
@@ -364,7 +362,6 @@ export function usePluginManagementViewModel() {
       : undefined,
     showFolderPicker,
     showInstallModal,
-    showRegistryModal,
     setInstallSourceAndReset: (value: string) => {
       setInstallSource(value);
       setPreviewData(null);

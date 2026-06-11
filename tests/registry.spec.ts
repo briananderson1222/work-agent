@@ -120,11 +120,12 @@ test.describe('Registry page', () => {
 
   test('registry page loads with tabs', async ({ page }) => {
     const tabs = page.locator('.page__tab');
-    await expect(tabs).toHaveCount(4);
+    await expect(tabs).toHaveCount(5);
     await expect(tabs.nth(0)).toHaveText('Agents');
     await expect(tabs.nth(1)).toHaveText('Skills');
     await expect(tabs.nth(2)).toHaveText('Integrations');
     await expect(tabs.nth(3)).toHaveText('Plugins');
+    await expect(tabs.nth(4)).toHaveText('Installed');
   });
 
   test('switching tabs works', async ({ page }) => {
@@ -248,5 +249,60 @@ test.describe('Registry page', () => {
       .getByRole('button', { name: 'Install' })
       .click();
     await expect(page.getByText('Install blocked by policy')).toBeVisible();
+  });
+
+  test('/plugins opens the Installed view and surfaces plugin health', async ({
+    page,
+  }) => {
+    await page.route('**/api/plugins/check-updates', (route) =>
+      route.fulfill({ json: { updates: [] } }),
+    );
+    await page.route('**/api/plugins', (route) =>
+      route.fulfill({
+        json: {
+          plugins: [
+            {
+              name: 'broken-plugin',
+              displayName: 'Broken Plugin',
+              version: '1.0.0',
+              hasBundle: true,
+              health: {
+                status: 'error',
+                errors: [
+                  {
+                    stage: 'provider',
+                    providerType: 'voice',
+                    message: "Provider 'voice' failed to load.",
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+    );
+
+    await page.goto('/plugins');
+    await page.waitForSelector('.page__tab', { timeout: 15_000 });
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="setup-launcher"]')?.remove();
+    });
+
+    // The standalone Plugins page is gone — /plugins lands on the Registry's
+    // Installed view.
+    await expect(page.locator('.page__tab--active')).toHaveText('Installed');
+    await expect(
+      page.getByRole('button', { name: 'Plugins', exact: true }),
+    ).not.toHaveClass(/page__tab--active/);
+
+    await page.getByRole('button', { name: /Broken Plugin/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Broken Plugin' }),
+    ).toBeVisible();
+
+    const health = page.getByTestId('plugin-health');
+    await expect(health).toContainText('Not loading correctly');
+    await health.locator('summary').click();
+    await expect(health).toContainText("Provider 'voice' failed to load.");
   });
 });

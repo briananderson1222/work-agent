@@ -174,7 +174,7 @@ export async function loadPluginProviderEntry(options: {
   }
 }
 
-export function isProviderAdapterShape(
+function isProviderAdapterShape(
   value: unknown,
 ): value is ProviderAdapterShape {
   if (!value || typeof value !== 'object') return false;
