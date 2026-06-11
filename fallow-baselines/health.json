@@ -120,42 +120,6 @@
         "count": 1
       }
     },
-    "packages/connect/src/react/ConnectionManagerDiscoverPanel.tsx": {
-      "crap_high": {
-        "count": 1
-      }
-    },
-    "packages/connect/src/react/ConnectionManagerModalContent.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "packages/connect/src/react/QRScanner.tsx": {
-      "crap_high": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 3
-      }
-    },
-    "packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "packages/connect/src/react/useHostUrl.ts": {
-      "crap_moderate": {
-        "count": 2
-      }
-    },
-    "packages/connect/src/react/useNetworkDiscovery.ts": {
-      "crap_high": {
-        "count": 2
-      },
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "packages/sdk/src/api-agent-runtime.ts": {
       "crap_moderate": {
         "count": 1
@@ -387,6 +351,11 @@
         "count": 1
       }
     },
+    "src-server/providers/plugin-provider-loading.ts": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
     "src-server/providers/registry.ts": {
       "complexity_moderate": {
         "count": 1
@@ -536,11 +505,6 @@
         "count": 1
       }
     },
-    "src-server/routes/plugin-loader.ts": {
-      "complexity_high": {
-        "count": 1
-      }
-    },
     "src-server/routes/plugin-source.ts": {
       "complexity_critical": {
         "count": 1
@@ -581,10 +545,10 @@
       }
     },
     "src-server/runtime/mcp-manager.ts": {
-      "crap_high": {
+      "complexity_moderate": {
         "count": 1
       },
-      "crap_moderate": {
+      "crap_high": {
         "count": 1
       }
     },
@@ -609,7 +573,7 @@
       }
     },
     "src-server/runtime/runtime-plugin-loader.ts": {
-      "complexity_high": {
+      "complexity_moderate": {
         "count": 1
       }
     },
@@ -803,6 +767,11 @@
         "count": 1
       }
     },
+    "src-server/services/plugin-manifest-loader.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
     "src-server/services/prompt-scanner.ts": {
       "complexity_high": {
         "count": 1
@@ -857,11 +826,6 @@
       }
     },
     "src-server/services/terminal-service.ts": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-server/services/terminal-ws-server.ts": {
       "crap_moderate": {
         "count": 1
       }
@@ -1641,11 +1605,6 @@
         "count": 1
       }
     },
-    "src-ui/src/views/PluginManagementView.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "src-ui/src/views/ProjectPage.tsx": {
       "crap_critical": {
         "count": 1
@@ -1710,14 +1669,6 @@
         "count": 1
       }
     },
-    "src-ui/src/views/SkillsView.tsx": {
-      "complexity_moderate": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "src-ui/src/views/SortableTable.tsx": {
       "crap_high": {
         "count": 1
@@ -1759,10 +1710,10 @@
       }
     },
     "src-ui/src/views/agent-editor/AgentEditorRuntimeTab.tsx": {
-      "complexity_critical": {
+      "complexity_high": {
         "count": 1
       },
-      "crap_critical": {
+      "crap_high": {
         "count": 1
       }
     },
@@ -1792,6 +1743,11 @@
         "count": 1
       }
     },
+    "src-ui/src/views/agent-editor/modelPicker.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
     "src-ui/src/views/agent-editor/useAgentsViewModel.ts": {
       "complexity_critical": {
         "count": 1
@@ -1810,14 +1766,6 @@
         "count": 1
       },
       "crap_high": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/integrations/RegistryModal.tsx": {
-      "crap_high": {
-        "count": 1
-      },
-      "crap_moderate": {
         "count": 1
       }
     },
@@ -1862,65 +1810,15 @@
         "count": 1
       }
     },
-    "src-ui/src/views/plugin-management/FolderPickerModal.tsx": {
-      "crap_critical": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/plugin-management/InstallPluginModal.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/plugin-management/InstallPreviewModal.tsx": {
-      "crap_critical": {
-        "count": 1
-      },
-      "crap_high": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "src-ui/src/views/plugin-management/PluginDetailPanel.tsx": {
-      "complexity_critical": {
+      "complexity_high": {
         "count": 1
       },
-      "crap_critical": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/plugin-management/PluginEmptyState.tsx": {
-      "crap_high": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/plugin-management/PluginModalStack.tsx": {
-      "crap_critical": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/plugin-management/PluginRegistryModal.tsx": {
-      "crap_critical": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-ui/src/views/plugin-management/PluginSettingFieldRow.tsx": {
       "crap_high": {
         "count": 1
       }
     },
     "src-ui/src/views/plugin-management/usePluginManagementViewModel.ts": {
-      "crap_critical": {
-        "count": 1
-      },
-      "crap_high": {
-        "count": 1
-      },
       "crap_moderate": {
         "count": 1
       }
@@ -1959,6 +1857,17 @@
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx": {
       "crap_critical": {
         "count": 1
+      }
+    },
+    "src-ui/src/views/registry/RegistrySkillsTab.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
       }
     },
     "src-ui/src/views/schedule/ScheduleJobsTable.tsx": {
@@ -2070,37 +1979,38 @@
     "src-ui/src/hooks/useActiveChatSessionLifecycle.ts:circular dependency",
     "src-server/services/acp-connection-lifecycle.ts:dead code",
     "src-ui/src/hooks/useActiveChatSessionMessaging.ts:complexity",
+    "src-server/runtime/tool-execution-usage.ts:complexity",
     "src-ui/src/hooks/useSystemStatus.ts:dead code",
     "packages/connect/src/core/ConnectionStore.ts:high impact",
-    "src-server/runtime/runtime-plugin-loader.ts:complexity",
     "src-ui/src/utils/execution.ts:high impact",
-    "src-ui/src/app-shell/AppViewContent.tsx:complexity",
-    "src-ui/src/views/project-page/utils.ts:high impact",
+    "src-server/providers/resolver.ts:complexity",
     "src-ui/src/app-shell/routing.ts:complexity",
-    "src-server/runtime/tool-execution-usage.ts:complexity",
+    "src-ui/src/views/project-page/utils.ts:high impact",
+    "src-server/runtime/framework-model-factory.ts:high impact",
+    "src-server/routes/chat-primary-stream.ts:complexity",
+    "src-ui/src/views/RegistryView.tsx:complexity",
     "src-ui/src/views/RuntimeConnectionView.tsx:complexity",
     "src-server/routes/plugin-source.ts:complexity",
     "src-ui/src/components/PathAutocomplete.tsx:high impact",
     "packages/cli/src/commands/install-preview.ts:complexity",
-    "src-server/runtime/strands-stream-events.ts:complexity",
-    "src-ui/src/views/RegistryView.tsx:complexity",
     "packages/sdk/src/query-domains/plugin-queries.ts:high impact",
+    "src-server/runtime/strands-stream-events.ts:complexity",
     "src-server/routes/plugin-lifecycle-routes.ts:complexity",
     "src-ui/src/components/scheduler/JobFormModal.tsx:complexity",
     "src-ui/src/views/playbooks/utils.ts:high impact",
+    "src-server/routes/plugin-install-shared.ts:complexity",
     "src-ui/src/views/connectionInventory.ts:high impact",
     "src-ui/src/views/provider-settings/utils.ts:high impact",
-    "src-server/routes/plugin-install-shared.ts:complexity",
-    "src-server/routes/plugin-loader.ts:complexity",
+    "src-server/routes/chat-request-preparation.ts:complexity",
     "packages/sdk/src/query-domains/chatRuntimeStream.ts:complexity",
     "src-server/routes/chat-lifecycle.ts:complexity",
     "src-server/services/acp-manager-view.ts:high impact",
     "src-server/providers/adapters/codex-adapter-notifications.ts:complexity",
     "src-ui/src/hooks/useToolApproval.ts:circular dependency",
     "src-ui/src/components/scheduler/CronEditor.tsx:complexity",
-    "src-server/providers/resolver.ts:complexity",
+    "src-server/services/knowledge-storage.ts:complexity",
     "src-server/services/acp-bridge-events.ts:high impact",
-    "src-server/routes/chat-request-preparation.ts:complexity",
+    "src-ui/src/views/plugin-management/view-utils.ts:high impact",
     "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx:complexity",
     "src-ui/src/components/insightsDashboardUtils.ts:high impact",
     "scripts/veritas-report.mjs:dead code",
@@ -2112,11 +2022,11 @@
     "src-server/routes/insights.ts:complexity",
     "src-server/services/acp-chat-stream.ts:complexity",
     "src-ui/src/hooks/useStreamingMessage.ts:circular dependency",
-    "src-server/services/knowledge-storage.ts:complexity",
     "packages/cli/src/dev/http.ts:complexity",
     "packages/cli/src/commands/lifecycle-doctor.ts:complexity",
     "src-ui/src/components/UserDetailModal.tsx:complexity",
     "src-ui/src/views/integrations/IntegrationEditorPanel.tsx:complexity",
+    "src-ui/src/views/registry/RegistrySkillsTab.tsx:complexity",
     "packages/sdk/src/api-agent-runtime.ts:circular dependency",
     "packages/sdk/src/telemetry.ts:circular dependency",
     "packages/cli/src/commands/session-client.ts:complexity",

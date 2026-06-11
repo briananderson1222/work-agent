@@ -35,7 +35,7 @@ The current roadmap phase is Phase 3: Elevate `stallion-control`. Entity hierarc
 - Projects scope which agents are available via `ProjectConfig.agents`.
 - "Prompts" renamed to "Playbooks" (`/api/playbooks`, `usePlaybooksQuery`). Old `/api/prompts` kept as compat alias.
 - Registry page (`/registry`) is the unified browse/install surface for agents, skills, integrations, plugins.
-- Sidebar: Projects, Agents, Playbooks, Registry, Connections, Plugins, Schedule, Monitoring.
+- Sidebar: Projects, Agents, Playbooks, Registry, Review, Connections, Schedule, Monitoring. (Plugins and Skills are managed inside Registry; /plugins and /skills redirect there.)
 
 ### Connected agents (merged from feature/connected-agents-hardening)
 
