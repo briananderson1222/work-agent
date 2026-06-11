@@ -455,6 +455,9 @@ export function configureRuntimeRoutes(
     skillService: context.skillService,
     getProjectHomeDir: () => context.configLoader.getProjectHomeDir(),
   });
+  // Deprecated compat alias: "Prompts" was renamed to "Playbooks". No internal
+  // consumers remain (the SDK calls /api/playbooks); /api/prompts is kept only
+  // for external consumers that may still target the old path.
   context.app.route('/api/prompts', promptRoutes);
   context.app.route('/api/playbooks', promptRoutes);
 

@@ -104,7 +104,6 @@
     "@strands-agents/sdk": "^1.0.0-rc.3",
     "@tanstack/react-query": "^5.90.12",
     "@tauri-apps/api": "^2.10.1",
-    "@types/dompurify": "^3.0.5",
     "@voltagent/core": "^2.7.0",
     "@voltagent/libsql": "^2.1.2",
     "@voltagent/logger": "^2.0.2",

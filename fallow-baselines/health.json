@@ -56,10 +56,13 @@
       }
     },
     "packages/cli/src/commands/lifecycle-doctor.ts": {
-      "complexity_high": {
+      "complexity_critical": {
         "count": 1
       },
-      "crap_high": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
         "count": 1
       }
     },
@@ -117,9 +120,40 @@
         "count": 1
       }
     },
-    "packages/sdk/src/agents/index.ts": {
+    "packages/connect/src/react/ConnectionManagerDiscoverPanel.tsx": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/connect/src/react/ConnectionManagerModalContent.tsx": {
       "crap_moderate": {
-        "count": 5
+        "count": 1
+      }
+    },
+    "packages/connect/src/react/QRScanner.tsx": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/connect/src/react/useHostUrl.ts": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "packages/connect/src/react/useNetworkDiscovery.ts": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
       }
     },
     "packages/sdk/src/api-agent-runtime.ts": {
@@ -142,21 +176,11 @@
         "count": 1
       }
     },
-    "packages/sdk/src/keyboard/index.ts": {
-      "crap_high": {
-        "count": 1
-      }
-    },
     "packages/sdk/src/query-domains/chatRuntimeStream.ts": {
       "complexity_high": {
         "count": 1
       },
       "crap_moderate": {
-        "count": 1
-      }
-    },
-    "packages/sdk/src/window/index.ts": {
-      "crap_high": {
         "count": 1
       }
     },
@@ -192,9 +216,28 @@
         "count": 2
       }
     },
+    "scripts/proof-phase1-no-aws-startup.mjs": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
     "scripts/proof-repo-guardrails.mjs": {
       "crap_high": {
         "count": 1
+      }
+    },
+    "scripts/run-e2e-suite.mjs": {
+      "crap_moderate": {
+        "count": 2
       }
     },
     "src-server/__test-utils__/sse-helpers.ts": {
@@ -616,16 +659,6 @@
         "count": 1
       }
     },
-    "src-server/runtime/streaming/StreamingHelper.ts": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-server/runtime/streaming/VoltAgentAdapter.ts": {
-      "crap_critical": {
-        "count": 1
-      }
-    },
     "src-server/runtime/streaming/handlers/MetadataHandler.ts": {
       "complexity_critical": {
         "count": 1
@@ -751,6 +784,14 @@
         "count": 1
       }
     },
+    "src-server/services/orchestration-service.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
     "src-server/services/orchestration-session-state.ts": {
       "complexity_critical": {
         "count": 1
@@ -788,6 +829,20 @@
         "count": 1
       }
     },
+    "src-server/services/session-lifecycle-service.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
     "src-server/services/skill-service.ts": {
       "complexity_moderate": {
         "count": 1
@@ -796,12 +851,22 @@
         "count": 2
       }
     },
+    "src-server/services/task-graph-service.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
     "src-server/services/terminal-service.ts": {
       "crap_moderate": {
         "count": 1
       }
     },
     "src-server/services/terminal-ws-server.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src-server/services/worktree-provisioning-service.ts": {
       "crap_moderate": {
         "count": 1
       }
@@ -859,13 +924,13 @@
       "complexity_critical": {
         "count": 1
       },
-      "complexity_moderate": {
+      "complexity_high": {
         "count": 1
       },
       "crap_critical": {
         "count": 1
       },
-      "crap_moderate": {
+      "crap_high": {
         "count": 1
       }
     },
@@ -894,14 +959,6 @@
     },
     "src-ui/src/components/AgentBadge.tsx": {
       "crap_critical": {
-        "count": 1
-      }
-    },
-    "src-ui/src/components/AgentSelector.tsx": {
-      "crap_critical": {
-        "count": 1
-      },
-      "crap_high": {
         "count": 1
       }
     },
@@ -973,25 +1030,12 @@
         "count": 2
       }
     },
-    "src-ui/src/components/ImagePreviewModal.tsx": {
-      "crap_high": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "src-ui/src/components/ImportPromptsModal.tsx": {
       "crap_moderate": {
         "count": 1
       }
     },
     "src-ui/src/components/InsightsDashboard.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-ui/src/components/LayoutAutocomplete.tsx": {
       "crap_moderate": {
         "count": 1
       }
@@ -1036,18 +1080,8 @@
         "count": 1
       }
     },
-    "src-ui/src/components/PinDialog.tsx": {
-      "crap_critical": {
-        "count": 1
-      }
-    },
     "src-ui/src/components/PromptRunModal.tsx": {
       "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-ui/src/components/QuickActionsBar.tsx": {
-      "crap_high": {
         "count": 1
       }
     },
@@ -1250,7 +1284,7 @@
       }
     },
     "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx": {
-      "crap_high": {
+      "crap_critical": {
         "count": 1
       }
     },
@@ -1312,11 +1346,6 @@
       },
       "crap_moderate": {
         "count": 1
-      }
-    },
-    "src-ui/src/contexts/AppDataContext.tsx": {
-      "crap_moderate": {
-        "count": 2
       }
     },
     "src-ui/src/contexts/KeyboardShortcutsContext.tsx": {
@@ -1411,11 +1440,6 @@
         "count": 1
       }
     },
-    "src-ui/src/hooks/useOfflineQueue.ts": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "src-ui/src/hooks/usePushNotifications.ts": {
       "crap_moderate": {
         "count": 1
@@ -1474,11 +1498,6 @@
         "count": 1
       }
     },
-    "src-ui/src/hooks/useTabKeyboardShortcuts.ts": {
-      "crap_critical": {
-        "count": 1
-      }
-    },
     "src-ui/src/hooks/useToolApproval.ts": {
       "crap_moderate": {
         "count": 1
@@ -1502,11 +1521,6 @@
     },
     "src-ui/src/lib/agentToolsApi.ts": {
       "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src-ui/src/lib/apiClient.ts": {
-      "crap_high": {
         "count": 1
       }
     },
@@ -1681,6 +1695,11 @@
       },
       "crap_moderate": {
         "count": 1
+      }
+    },
+    "src-ui/src/views/SessionBoardView.tsx": {
+      "crap_critical": {
+        "count": 2
       }
     },
     "src-ui/src/views/SettingsView.tsx": {
@@ -1927,6 +1946,11 @@
         "count": 1
       }
     },
+    "src-ui/src/views/project-settings/AgentsSection.tsx": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
     "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
       "crap_critical": {
         "count": 1
@@ -2037,72 +2061,70 @@
   },
   "runtime_coverage_findings": [],
   "target_keys": [
-    "src-server/__test-utils__/route-helpers.ts:dead code",
     "src-server/domain/validator.ts:dead code",
     "src-server/runtime/tool-executor.ts:dead code",
-    "src-ui/src/contexts/AppDataContext.tsx:untested risk",
-    "src-ui/src/utils/sessionStorage.ts:dead code",
+    "src-ui/src/hooks/useSlashCommands.ts:high impact",
     "packages/cli/src/cli.ts:complexity",
     "src-ui/src/utils/agentResolver.ts:dead code",
+    "src-server/services/session-lifecycle-service.ts:high impact",
     "src-ui/src/hooks/useActiveChatSessionLifecycle.ts:circular dependency",
     "src-server/services/acp-connection-lifecycle.ts:dead code",
     "src-ui/src/hooks/useActiveChatSessionMessaging.ts:complexity",
-    "packages/connect/src/core/ConnectionStore.ts:high impact",
-    "src-ui/src/utils/messagePartTypes.ts:dead code",
-    "src-ui/src/utils/modelCapabilities.ts:dead code",
     "src-ui/src/hooks/useSystemStatus.ts:dead code",
-    "src-ui/src/views/project-page/utils.ts:high impact",
-    "src-ui/src/hooks/useSlashCommands.ts:high impact",
+    "packages/connect/src/core/ConnectionStore.ts:high impact",
+    "src-server/runtime/runtime-plugin-loader.ts:complexity",
     "src-ui/src/utils/execution.ts:high impact",
-    "src-server/runtime/tool-execution-usage.ts:complexity",
+    "src-ui/src/app-shell/AppViewContent.tsx:complexity",
+    "src-ui/src/views/project-page/utils.ts:high impact",
     "src-ui/src/app-shell/routing.ts:complexity",
+    "src-server/runtime/tool-execution-usage.ts:complexity",
     "src-ui/src/views/RuntimeConnectionView.tsx:complexity",
+    "src-server/routes/plugin-source.ts:complexity",
+    "src-ui/src/components/PathAutocomplete.tsx:high impact",
+    "packages/cli/src/commands/install-preview.ts:complexity",
     "src-server/runtime/strands-stream-events.ts:complexity",
     "src-ui/src/views/RegistryView.tsx:complexity",
     "packages/sdk/src/query-domains/plugin-queries.ts:high impact",
-    "packages/cli/src/commands/install-preview.ts:complexity",
-    "src-server/routes/plugin-source.ts:complexity",
-    "src-ui/src/components/PathAutocomplete.tsx:high impact",
     "src-server/routes/plugin-lifecycle-routes.ts:complexity",
-    "src-ui/src/views/connectionInventory.ts:high impact",
     "src-ui/src/components/scheduler/JobFormModal.tsx:complexity",
+    "src-ui/src/views/playbooks/utils.ts:high impact",
+    "src-ui/src/views/connectionInventory.ts:high impact",
     "src-ui/src/views/provider-settings/utils.ts:high impact",
     "src-server/routes/plugin-install-shared.ts:complexity",
+    "src-server/routes/plugin-loader.ts:complexity",
     "packages/sdk/src/query-domains/chatRuntimeStream.ts:complexity",
     "src-server/routes/chat-lifecycle.ts:complexity",
-    "src-server/routes/plugin-loader.ts:complexity",
     "src-server/services/acp-manager-view.ts:high impact",
-    "src-ui/src/views/playbooks/utils.ts:high impact",
-    "src-ui/src/hooks/useToolApproval.ts:circular dependency",
     "src-server/providers/adapters/codex-adapter-notifications.ts:complexity",
+    "src-ui/src/hooks/useToolApproval.ts:circular dependency",
+    "src-ui/src/components/scheduler/CronEditor.tsx:complexity",
     "src-server/providers/resolver.ts:complexity",
     "src-server/services/acp-bridge-events.ts:high impact",
-    "src-ui/src/components/scheduler/CronEditor.tsx:complexity",
-    "src-ui/src/components/insightsDashboardUtils.ts:high impact",
-    "src-server/voice/providers/nova-sonic-events.ts:complexity",
-    "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx:complexity",
-    "scripts/veritas-report.mjs:dead code",
-    "src-ui/src/views/settings/EnvironmentStatus.tsx:untested risk",
     "src-server/routes/chat-request-preparation.ts:complexity",
-    "src-server/services/acp-chat-stream.ts:complexity",
-    "src-server/routes/insights.ts:complexity",
-    "src-ui/src/hooks/useStreamingMessage.ts:circular dependency",
+    "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx:complexity",
+    "src-ui/src/components/insightsDashboardUtils.ts:high impact",
+    "scripts/veritas-report.mjs:dead code",
+    "src-server/voice/providers/nova-sonic-events.ts:complexity",
+    "src-ui/src/views/settings/EnvironmentStatus.tsx:untested risk",
     "src-server/analytics/usage-aggregator.ts:complexity",
-    "packages/cli/src/dev/http.ts:complexity",
-    "src-ui/src/contexts/ActiveChatsContext.tsx:circular dependency",
     "src-server/providers/bedrock-models.ts:complexity",
+    "src-ui/src/contexts/ActiveChatsContext.tsx:circular dependency",
+    "src-server/routes/insights.ts:complexity",
+    "src-server/services/acp-chat-stream.ts:complexity",
+    "src-ui/src/hooks/useStreamingMessage.ts:circular dependency",
     "src-server/services/knowledge-storage.ts:complexity",
+    "packages/cli/src/dev/http.ts:complexity",
     "packages/cli/src/commands/lifecycle-doctor.ts:complexity",
     "src-ui/src/components/UserDetailModal.tsx:complexity",
     "src-ui/src/views/integrations/IntegrationEditorPanel.tsx:complexity",
     "packages/sdk/src/api-agent-runtime.ts:circular dependency",
     "packages/sdk/src/telemetry.ts:circular dependency",
     "packages/cli/src/commands/session-client.ts:complexity",
-    "packages/cli/src/commands/surfaces.ts:complexity",
     "packages/cli/src/__tests__/surface-http.test.ts:complexity",
+    "packages/cli/src/commands/surfaces.ts:complexity",
     "scripts/proof-family-lane.mjs:complexity",
-    "tests/e2e-manifest.mjs:complexity",
     "tests/project-lifecycle.spec.ts:complexity",
+    "tests/e2e-manifest.mjs:complexity",
     "packages/cli/src/__tests__/core-http.test.ts:complexity",
     "tests/connections-crud.spec.ts:complexity"
   ]

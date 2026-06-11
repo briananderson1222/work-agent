@@ -93,7 +93,7 @@ async function requestFileSystemBrowse(
 export async function fetchPromptById(id: string): Promise<Playbook | null> {
   const apiBase = await _getApiBase();
   const response = await fetch(
-    `${apiBase}/api/prompts/${encodeURIComponent(id)}`,
+    `${apiBase}/api/playbooks/${encodeURIComponent(id)}`,
   );
   const result = (await response.json()) as {
     success: boolean;
