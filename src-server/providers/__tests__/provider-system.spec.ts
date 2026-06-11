@@ -50,6 +50,7 @@ describe('Provider System', () => {
         join(pluginDir, 'plugin.json'),
         JSON.stringify({
           name: 'test-plugin',
+          version: '1.0.0',
           providers: [{ type: 'auth', module: './auth.js' }],
         }),
       );
@@ -74,6 +75,7 @@ describe('Provider System', () => {
         join(pluginDir, 'plugin.json'),
         JSON.stringify({
           name: 'test-plugin',
+          version: '1.0.0',
           providers: [{ type: 'auth', module: './auth.js' }],
         }),
       );
@@ -93,6 +95,7 @@ describe('Provider System', () => {
         join(plugin1Dir, 'plugin.json'),
         JSON.stringify({
           name: 'plugin1',
+          version: '1.0.0',
           providers: [{ type: 'auth', module: './auth.js' }],
         }),
       );
@@ -103,6 +106,7 @@ describe('Provider System', () => {
         join(plugin2Dir, 'plugin.json'),
         JSON.stringify({
           name: 'plugin2',
+          version: '1.0.0',
           providers: [{ type: 'auth', module: './auth.js' }],
         }),
       );
@@ -126,6 +130,7 @@ describe('Provider System', () => {
         join(plugin1Dir, 'plugin.json'),
         JSON.stringify({
           name: 'plugin1',
+          version: '1.0.0',
           providers: [{ type: 'pluginRegistry', module: './registry.json' }],
         }),
       );
@@ -136,6 +141,7 @@ describe('Provider System', () => {
         join(plugin2Dir, 'plugin.json'),
         JSON.stringify({
           name: 'plugin2',
+          version: '1.0.0',
           providers: [{ type: 'pluginRegistry', module: './registry.json' }],
         }),
       );
@@ -154,6 +160,7 @@ describe('Provider System', () => {
         join(pluginDir, 'plugin.json'),
         JSON.stringify({
           name: 'test-plugin',
+          version: '1.0.0',
         }),
       );
 

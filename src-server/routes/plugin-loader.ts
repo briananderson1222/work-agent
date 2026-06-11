@@ -1,17 +1,7 @@
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import type { PluginManifest } from '@stallion-ai/contracts/plugin';
-import type {
-  IAgentRegistryProvider,
-  IAuthProvider,
-  IBrandingProvider,
-  IIntegrationRegistryProvider,
-  ISettingsProvider,
-  IUserDirectoryProvider,
-  IUserIdentityProvider,
-} from '../providers/provider-interfaces.js';
+import { loadPluginProviderEntry } from '../providers/plugin-provider-loading.js';
 import type { Logger } from '../utils/logger.js';
-import { errorMessage } from './schemas.js';
 
 export async function loadPluginProviders(
   pluginsDir: string,
@@ -28,95 +18,36 @@ export async function loadPluginProviders(
   const overrides = await configLoader.loadPluginOverrides();
   const pluginSettings = overrides[pluginName]?.settings || {};
 
-  const {
-    registerProvider,
-    registerBrandingProvider,
-    registerSettingsProvider,
-    registerAuthProvider,
-    registerUserIdentityProvider,
-    registerUserDirectoryProvider,
-    registerAgentRegistryProvider,
-    registerIntegrationRegistryProvider,
-    registerPluginRegistryProvider,
-  } = await import('../providers/registry.js');
-
   let loaded = 0;
   for (const provider of manifest.providers) {
-    const modulePath = join(pluginsDir, pluginName, provider.module);
-    if (!existsSync(modulePath)) continue;
+    const result = await loadPluginProviderEntry({
+      entry: provider,
+      pluginName,
+      pluginsDir,
+      settings: pluginSettings,
+    });
 
-    try {
-      if (
-        modulePath.endsWith('.json') &&
-        (provider.type === 'agentRegistry' ||
-          provider.type === 'integrationRegistry' ||
-          provider.type === 'pluginRegistry')
-      ) {
-        const { JsonManifestRegistryProvider } = await import(
-          '../providers/json-manifest-registry.js'
-        );
-        const instance = new JsonManifestRegistryProvider(
-          modulePath,
-          dirname(pluginsDir),
-        );
-        if (provider.type === 'agentRegistry') {
-          registerAgentRegistryProvider(instance);
-        } else if (provider.type === 'pluginRegistry') {
-          registerPluginRegistryProvider(instance);
-        } else {
-          registerIntegrationRegistryProvider(instance);
-        }
-        loaded++;
-        continue;
-      }
-
-      const fileUrl = `file://${modulePath}?t=${Date.now()}`;
-      const mod = await import(fileUrl);
-      const factory = mod.default || mod;
-      let instance: unknown;
-      try {
-        instance =
-          typeof factory === 'function' ? factory(pluginSettings) : factory;
-      } catch (factoryError: unknown) {
-        logger.error('Plugin provider factory threw', {
-          plugin: pluginName,
-          type: provider.type,
-          error: errorMessage(factoryError),
-        });
-        continue;
-      }
-
-      if (provider.type === 'auth') {
-        registerAuthProvider(instance as IAuthProvider);
-      } else if (provider.type === 'userIdentity') {
-        registerUserIdentityProvider(instance as IUserIdentityProvider);
-      } else if (provider.type === 'userDirectory') {
-        registerUserDirectoryProvider(instance as IUserDirectoryProvider);
-      } else if (provider.type === 'agentRegistry') {
-        registerAgentRegistryProvider(instance as IAgentRegistryProvider);
-      } else if (provider.type === 'integrationRegistry') {
-        registerIntegrationRegistryProvider(
-          instance as IIntegrationRegistryProvider,
-        );
-      } else if (provider.type === 'branding') {
-        registerBrandingProvider(instance as IBrandingProvider);
-      } else if (provider.type === 'settings') {
-        registerSettingsProvider(instance as ISettingsProvider);
-      } else {
-        registerProvider(provider.type, instance, {
-          layout: provider.layout,
-          source: pluginName,
-        });
-      }
-
+    if (result.outcome === 'registered') {
       loaded++;
-    } catch (error: unknown) {
+    } else if (result.outcome === 'factory-error') {
+      logger.error('Plugin provider factory threw', {
+        plugin: pluginName,
+        type: provider.type,
+        error: result.error,
+      });
+    } else if (result.outcome === 'invalid-adapter') {
+      logger.error('Invalid plugin provider adapter shape', {
+        plugin: pluginName,
+        type: provider.type,
+      });
+    } else if (result.outcome === 'error') {
       logger.error('Failed to load provider', {
         plugin: pluginName,
         type: provider.type,
-        error: errorMessage(error),
+        error: result.error,
       });
     }
+    // 'missing-module' stays silent to preserve the routes path's behavior.
   }
 
   return loaded;

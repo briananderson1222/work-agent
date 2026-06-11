@@ -1,23 +1,28 @@
 {
-  "id": "nova-sonic-voice",
-  "name": "Nova Sonic Voice",
+  "name": "nova-sonic-voice",
   "version": "0.1.0",
+  "sdkVersion": "^0.4.0",
+  "displayName": "Nova Sonic Voice",
   "description": "Amazon Nova Sonic bidirectional conversational voice via AWS Bedrock HTTP/2 relay.",
-  "providerTypes": ["conversational"],
   "permissions": ["aws:bedrock"],
   "serverModule": "plugin.mjs",
-  "clientBundle": "dist/index.js",
-  "config": {
-    "region": {
+  "entrypoint": "src/index.ts",
+  "settings": [
+    {
+      "key": "region",
       "label": "AWS Region",
       "type": "string",
       "default": "us-east-1"
     },
-    "model": {
+    {
+      "key": "model",
       "label": "Nova Sonic Model",
       "type": "select",
-      "options": ["us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0"],
+      "options": [
+        { "label": "Nova Lite", "value": "us.amazon.nova-lite-v1:0" },
+        { "label": "Nova Pro", "value": "us.amazon.nova-pro-v1:0" }
+      ],
       "default": "us.amazon.nova-lite-v1:0"
     }
-  }
+  ]
 }

@@ -1,9 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ContextSafetyError } from '../context-safety.js';
-import { readPluginManifestFile } from '../plugin-manifest-loader.js';
+import {
+  readPluginManifestFile,
+  readPluginManifestFileSync,
+} from '../plugin-manifest-loader.js';
+import { PluginManifestValidationError } from '../plugin-manifest-schema.js';
 
 describe('plugin-manifest-loader', () => {
   let dir: string;
@@ -48,6 +52,80 @@ describe('plugin-manifest-loader', () => {
 
     await expect(readPluginManifestFile(manifestPath)).rejects.toBeInstanceOf(
       ContextSafetyError,
+    );
+  });
+
+  test('rejects malformed JSON with the manifest path in the message', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(manifestPath, '{ not json');
+
+    await expect(readPluginManifestFile(manifestPath)).rejects.toThrow(
+      /is not valid JSON/,
+    );
+  });
+
+  test('rejects schema-invalid manifests with field-level detail', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(manifestPath, JSON.stringify({ name: 'broken-plugin' }));
+
+    await expect(readPluginManifestFile(manifestPath)).rejects.toBeInstanceOf(
+      PluginManifestValidationError,
+    );
+    await expect(readPluginManifestFile(manifestPath)).rejects.toThrow(
+      /broken-plugin.*version/,
+    );
+  });
+
+  test('surfaces unknown-field warnings through onWarning without failing', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        futureFlag: true,
+        name: 'forward-compat',
+        version: '1.0.0',
+      }),
+    );
+
+    const onWarning = vi.fn();
+    const manifest = await readPluginManifestFile(manifestPath, { onWarning });
+    expect(manifest.name).toBe('forward-compat');
+    expect(onWarning).toHaveBeenCalledTimes(1);
+    expect(onWarning.mock.calls[0][0]).toContain('futureFlag');
+  });
+
+  test('fails plugin load when sdkVersion major exceeds the host SDK', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        name: 'too-new',
+        sdkVersion: '^99.0.0',
+        version: '1.0.0',
+      }),
+    );
+
+    await expect(readPluginManifestFile(manifestPath)).rejects.toThrow(
+      /too-new.*incompatible.*major version 99/s,
+    );
+    expect(() => readPluginManifestFileSync(manifestPath)).toThrow(
+      PluginManifestValidationError,
+    );
+  });
+
+  test('accepts a compatible sdkVersion', async () => {
+    const manifestPath = join(dir, 'plugin.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        name: 'compatible',
+        sdkVersion: '^0.4.0',
+        version: '1.0.0',
+      }),
+    );
+
+    await expect(readPluginManifestFile(manifestPath)).resolves.toEqual(
+      expect.objectContaining({ name: 'compatible' }),
     );
   });
 });

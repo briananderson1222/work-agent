@@ -79,6 +79,20 @@ export const pluginServerRequestDuration = meter.createHistogram(
     unit: 'ms',
   },
 );
+export const pluginManifestValidationFailures = meter.createCounter(
+  'stallion.plugin.manifest_validation_failures',
+  {
+    description:
+      'Plugin manifest validation failures by reason (json, schema, sdk_version)',
+  },
+);
+export const pluginProviderLoads = meter.createCounter(
+  'stallion.plugin.provider_loads',
+  {
+    description:
+      'Plugin provider load outcomes by plugin, provider type, and outcome',
+  },
+);
 
 export const routingDecision = meter.createCounter(
   'stallion.routing.decision',

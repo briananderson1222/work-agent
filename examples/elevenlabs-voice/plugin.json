@@ -1,22 +1,25 @@
 {
-  "id": "elevenlabs-voice",
-  "name": "ElevenLabs Voice",
+  "name": "elevenlabs-voice",
   "version": "0.1.0",
+  "sdkVersion": "^0.4.0",
+  "displayName": "ElevenLabs Voice",
   "description": "ElevenLabs Scribe v2 STT and streaming TTS via signed WebSocket tokens.",
-  "providerTypes": ["stt", "tts"],
   "permissions": ["voice:api-key"],
   "serverModule": "plugin.mjs",
-  "clientBundle": "dist/index.js",
-  "config": {
-    "apiKey": {
+  "entrypoint": "src/index.ts",
+  "settings": [
+    {
+      "key": "apiKey",
       "label": "ElevenLabs API Key",
-      "type": "secret",
-      "envVar": "ELEVENLABS_API_KEY"
+      "type": "string",
+      "secret": true,
+      "description": "Falls back to the ELEVENLABS_API_KEY environment variable when unset."
     },
-    "voiceId": {
+    {
+      "key": "voiceId",
       "label": "TTS Voice ID",
       "type": "string",
       "default": "21m00Tcm4TlvDq8ikWAM"
     }
-  }
+  ]
 }
