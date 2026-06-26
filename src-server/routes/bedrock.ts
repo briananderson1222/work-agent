@@ -2,8 +2,8 @@
  * Bedrock Routes - model catalog, pricing, and validation
  */
 
+import type { AppConfig } from '@stallion-ai/contracts/config';
 import { Hono } from 'hono';
-import type { AppConfig } from '../domain/types.js';
 import type { BedrockModelCatalog } from '../providers/bedrock-models.js';
 import { bedrockOps } from '../telemetry/metrics.js';
 import type { Logger } from '../utils/logger.js';
@@ -84,7 +84,7 @@ export function createBedrockRoutes(
           500,
         );
       }
-      const region = c.req.query('region') || appConfig.region;
+      const region = c.req.query('region') || appConfig.region || 'us-east-1';
       bedrockOps.add(1, { op: 'get_pricing' });
       const pricing = await modelCatalog.getModelPricing(region);
       return c.json({ success: true, data: pricing });

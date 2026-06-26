@@ -10,14 +10,17 @@ vi.mock('../../providers/registry.js', () => ({
   getAllPrerequisites: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../services/skill-service.js', () => ({
-  listSkills: () => [{ name: 'test-skill', description: 'A test' }],
+  SkillService: vi.fn(),
 }));
 
 const { createSystemRoutes } = await import('../system.js');
+const { checkBedrockCredentials } = await import('../../providers/bedrock.js');
 
 function createMockDeps() {
   return {
     getACPStatus: () => ({ connected: false, connections: [] }),
+    listProviderConnections: () => [],
+    checkOllamaAvailability: async () => false,
     getAppConfig: () => ({
       region: 'us-east-1',
       defaultModel: 'claude-3',
@@ -25,6 +28,9 @@ function createMockDeps() {
     }),
     appConfig: { runtime: 'voltagent' },
     port: 3141,
+    skillService: {
+      listSkills: () => [{ name: 'test-skill', description: 'A test' }],
+    },
   };
 }
 
@@ -43,9 +49,127 @@ describe('System Routes', () => {
   test('GET /status returns readiness check', async () => {
     const app = createSystemRoutes(createMockDeps() as any, mockLogger);
     const body = await json(await app.request('/status'));
-    expect(body.bedrock).toBeDefined();
     expect(body.acp).toBeDefined();
+    expect(body.capabilities.chat.ready).toBe(false);
+    expect(body.recommendation).toEqual(
+      expect.objectContaining({
+        code: 'detected-provider',
+        type: 'providers',
+        detectedProviderType: 'bedrock',
+      }),
+    );
+    expect(body.clis).toEqual(
+      expect.objectContaining({
+        codex: expect.any(Boolean),
+        claude: expect.any(Boolean),
+      }),
+    );
     expect(body.ready).toBe(true);
+  });
+
+  test('GET /status is ready when a configured provider exists without bedrock credentials', async () => {
+    const app = createSystemRoutes(
+      {
+        ...createMockDeps(),
+        getACPStatus: () => ({ connected: false, connections: [] }),
+        listProviderConnections: () => [
+          {
+            id: 'ollama-local',
+            type: 'ollama',
+            enabled: true,
+            capabilities: ['llm'],
+          },
+        ],
+        getAppConfig: () => ({
+          defaultModel: 'claude-3',
+          runtime: 'voltagent',
+        }),
+      } as any,
+      mockLogger,
+    );
+    const body = await json(await app.request('/status'));
+    expect(body.ready).toBe(true);
+    expect(body.capabilities.chat.source).toBe('ollama');
+    expect(body.providers.configuredChatReady).toBe(true);
+    expect(body.recommendation.title).toContain('already configured');
+    expect(body.providers.configured).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'ollama',
+          enabled: true,
+          capabilities: ['llm'],
+        }),
+      ]),
+    );
+  });
+
+  test('GET /status stays not ready when only non-llm providers are configured', async () => {
+    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+
+    const app = createSystemRoutes(
+      {
+        ...createMockDeps(),
+        listProviderConnections: () => [
+          {
+            id: 'lancedb-builtin',
+            type: 'lancedb',
+            enabled: true,
+            capabilities: ['vectordb'],
+          },
+        ],
+        getAppConfig: () => ({
+          defaultModel: 'claude-3',
+          runtime: 'voltagent',
+        }),
+      } as any,
+      mockLogger,
+    );
+    const body = await json(await app.request('/status'));
+    expect(body.ready).toBe(false);
+    expect(body.capabilities.chat.ready).toBe(false);
+    expect(['unconfigured', 'runtime-only']).toContain(
+      body.recommendation.code,
+    );
+    expect(body.providers.configured).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'lancedb',
+          capabilities: ['vectordb'],
+        }),
+      ]),
+    );
+  });
+
+  test('GET /status reports configured-no-chat when an llm provider exists but is disabled', async () => {
+    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+
+    const app = createSystemRoutes(
+      {
+        ...createMockDeps(),
+        listProviderConnections: () => [
+          {
+            id: 'bedrock-default',
+            type: 'bedrock',
+            enabled: false,
+            capabilities: ['llm'],
+          },
+        ],
+        getAppConfig: () => ({
+          defaultModel: 'claude-3',
+          runtime: 'voltagent',
+        }),
+      } as any,
+      mockLogger,
+    );
+    const body = await json(await app.request('/status'));
+    expect(body.capabilities.chat.ready).toBe(false);
+    expect(body.providers.configuredChatReady).toBe(false);
+    expect(body.recommendation).toEqual(
+      expect.objectContaining({
+        code: 'configured-no-chat',
+        type: 'providers',
+      }),
+    );
   });
 
   test('GET /capabilities returns manifest', async () => {
@@ -79,5 +203,21 @@ describe('System Routes', () => {
     const app = createSystemRoutes(createMockDeps() as any, mockLogger);
     const body = await json(await app.request('/terminal-port'));
     expect(body.port).toBe(3142);
+  });
+
+  test('POST /verify-managed-runtime remains available as a compatibility alias', async () => {
+    const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+    const aliasResponse = await app.request('/verify-managed-runtime', {
+      method: 'POST',
+      body: JSON.stringify({ region: 'us-east-1' }),
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const canonicalResponse = await app.request('/verify-bedrock', {
+      method: 'POST',
+      body: JSON.stringify({ region: 'us-east-1' }),
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect(aliasResponse.status).toBe(canonicalResponse.status);
+    expect(await json(aliasResponse)).toEqual(await json(canonicalResponse));
   });
 });

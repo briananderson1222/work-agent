@@ -2,7 +2,7 @@
 
 ## System Overview
 
-Stallion is a local-first AI agent system built on Amazon Bedrock. It runs as a self-hosted server that users deploy alongside their own plugins — the core is a generic foundation, and plugins are the product.
+Stallion is a local-first AI agent system built around pluggable providers and runtimes. It runs as a self-hosted server that users deploy alongside their own plugins — the core is a generic foundation, and plugins are the product.
 
 **Core/plugin boundary:**
 - The core server (`src-server/`) provides the runtime, HTTP API, streaming pipeline, MCP lifecycle, and provider registry. It has no domain-specific logic.
@@ -130,6 +130,40 @@ graph TB
 | `InjectableStream` | `src-server/runtime/streaming/InjectableStream.ts` | Wraps `fullStream` to allow out-of-band event injection (e.g. approval requests) |
 | Framework Adapter | `src-server/runtime/voltagent-adapter.ts` or `strands-adapter.ts` | Pluggable adapter layer between the runtime and the underlying AI SDK |
 | Provider Registry | `src-server/providers/registry.ts` | Singleton registry for all plugin-provided implementations |
+
+---
+
+## Self-Configuring Loop
+
+`stallion-control` makes Stallion self-managing rather than just chat-driven. A managed agent can use the same platform APIs the UI uses to reshape the workspace while it works.
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Agent
+    participant Control as stallion-control MCP
+    participant Runtime as Stallion Runtime
+    participant UI as Web UI
+
+    User->>Agent: "Set up a code review workspace for this repo"
+    Agent->>Control: inspect projects, agents, playbooks, integrations
+    Control->>Runtime: call /api/* control routes
+    Runtime-->>Control: current workspace state
+    Agent->>Control: create/update playbooks, send work to another agent
+    Control->>Runtime: persist config changes
+    Runtime-->>UI: SSE + cache invalidation
+    UI-->>User: updated workspace, notifications, structured results
+```
+
+Key pieces in the loop:
+
+- `src-server/tools/stallion-control-*.ts` exposes management tools over MCP.
+- `src-server/runtime/mcp-manager.ts` injects delegation metadata for child-agent sends and internal provenance for agent-authored playbook changes.
+- `src-server/runtime/delegation.ts` enforces isolated child sessions with depth limits, blocked tools, and approval denial for delegated children.
+- `src-server/services/approval-inbox.ts` and `src-server/services/approval-guardian.ts` turn approval-bound tool calls into inbox items and optional guardian-reviewed decisions.
+- `src-server/services/prompt-service.ts` tracks playbook provenance plus run/outcome quality so agents can refine their own playbooks over time.
+
+This is the architectural difference between “chatting with an agent” and “letting agents shape the system they run inside.”
 
 ---
 
@@ -327,14 +361,23 @@ Abort is handled via `AbortController` — the pipeline checks the signal before
 ### `src-server/` — Core Server
 The runtime, HTTP API, streaming pipeline, MCP lifecycle, ACP bridge, analytics, telemetry, and all provider interfaces. Runs on Node.js, built with esbuild to `dist-server/index.js`. Exposes a REST + SSE API on port 3141 (configurable).
 
+Provider ownership inside `src-server/` is now split intentionally:
+- `src-server/providers/provider-interfaces.ts` owns server-only provider interfaces such as `IBrandingProvider`, `IAuthProvider`, `ISchedulerProvider`, and template/registry abstractions.
+- `src-server/providers/provider-contracts.ts` re-exports provider-adjacent contract types that are owned by `@stallion-ai/contracts/*`.
+- `src-server/providers/model-provider-types.ts` owns server-local LLM, embedding, and vector provider runtime interfaces.
+- The old `src-server/providers/types.ts` compatibility barrel was removed. Internal server code should import the focused module directly.
+
 ### `packages/sdk/` — `@stallion-ai/sdk`
 The plugin UI contract. Exports React hooks (`useAgents`, `useConversations`, `useSendMessage`, `useToolApproval`, etc.), query factories, API client functions (`streamMessage`, `invoke`, `callTool`), UI primitives (`Button`, `Spinner`, `Pill`), voice/context registries, and layout provider utilities. Plugins import from here — never from the server directly.
 
 ### `packages/connect/` — `@stallion-ai/connect`
 Multi-host connection management for mobile and remote scenarios. Exports `ConnectionStore`, `ConnectionsProvider`, `useConnectionStatus`, `useHostUrl`, `QRDisplay`, `QRScanner`, and `ConnectionManagerModal`. Handles server discovery, QR-based pairing, and connection persistence via a pluggable `StorageAdapter`.
 
+### `packages/contracts/` — `@stallion-ai/contracts`
+Canonical cross-package API, runtime, and orchestration contracts. Owns stable domain shapes for agents, auth, catalog, config, knowledge, layouts, notifications, plugins, projects, provider kinds, runtime sessions/events, scheduler entities, and tools.
+
 ### `packages/shared/` — `@stallion-ai/shared`
-Build utilities shared between the server and plugin toolchain — primarily `buildPlugin()` and `copyPluginIntegrations()` used by the plugin install flow.
+Compatibility re-exports plus explicit helper subpaths. The package root is now for shared type compatibility, while helper utilities such as `buildPlugin()`, `copyPluginIntegrations()`, `readPluginManifest()`, and `resolveGitInfo()` live on `@stallion-ai/shared/build`, `@stallion-ai/shared/parsers`, and `@stallion-ai/shared/git`.
 
 ### `packages/cli/` — `@stallion-ai/cli`
 The `stallion` CLI binary. Wraps the server startup and provides developer commands.
@@ -353,6 +396,7 @@ Tauri wrapper around the web UI for native desktop distribution.
 - `docs/guides/plugins.md` — building and installing plugins
 - `docs/reference/api.md` — full HTTP API reference
 - `docs/reference/config.md` — app and agent config schemas
+- `docs/reference/contracts.md` — `@stallion-ai/contracts` ownership and module map
 - `docs/reference/connect.md` — `@stallion-ai/connect` API
 - `docs/reference/shared.md` — `@stallion-ai/shared` API
 - `docs/guides/monitoring.md` — OTel, Prometheus, Grafana setup

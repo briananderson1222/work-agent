@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
-import {
-  useActiveChatActions,
-  useCreateChatSession,
-  useOpenConversation,
-} from '../contexts/ActiveChatsContext';
+import { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import type { AgentData } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
+import { resolveAgentExecution } from '../utils/execution';
+import {
+  useCreateChatSession,
+  useOpenConversation,
+} from './useActiveChatSessions';
 
 interface DerivedSession {
   id: string;
@@ -66,18 +67,27 @@ export function useChatDockActions({
   );
 
   const openChatForAgent = useCallback(
-    (agent: AgentData, projectSlug?: string, projectName?: string) => {
+    (
+      agent: AgentData,
+      projectSlug?: string,
+      projectName?: string,
+      initialMessage?: string,
+    ) => {
+      const execution = resolveAgentExecution(agent);
       const sessionId = createChatSession(
         agent.slug,
         agent.name,
         undefined,
         projectSlug,
         projectName,
+        execution,
       );
       setActiveSessionId(sessionId);
-      // New chat has no conversationId yet — URL gets no ?chat= param
-      setActiveChat(null);
+      setActiveChat(sessionId);
       setDockState(true, isDockMaximized);
+      if (initialMessage?.trim()) {
+        updateChat(sessionId, { input: initialMessage });
+      }
     },
     [
       createChatSession,
@@ -85,6 +95,7 @@ export function useChatDockActions({
       setActiveChat,
       setDockState,
       isDockMaximized,
+      updateChat,
     ],
   );
 
@@ -112,6 +123,7 @@ export function useChatDockActions({
         agent.name,
         projectSlug,
         projectName,
+        resolveAgentExecution(agent),
       );
       setActiveSessionId(sessionId);
       setActiveChat(conversationId);

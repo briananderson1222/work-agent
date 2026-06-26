@@ -5,9 +5,10 @@
 type MCPConfiguration = any;
 type Tool<_T = any> = any;
 
+import type { AgentSpec } from '@stallion-ai/contracts/agent';
+import type { ToolDef, ToolMetadata } from '@stallion-ai/contracts/tool';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ConfigLoader } from '../domain/config-loader.js';
-import type { AgentSpec, ToolDef, ToolMetadata } from '../domain/types.js';
 import { mcpLifecycle } from '../telemetry/metrics.js';
 
 // Type extensions for MCP service
@@ -113,7 +114,7 @@ export class MCPService {
     const agent = await this.configLoader.loadAgent(slug);
     const tools = agent.tools || { mcpServers: [], available: ['*'] };
 
-    if (!tools.mcpServers.includes(toolId)) {
+    if (!tools.mcpServers.some((e) => e === toolId)) {
       tools.mcpServers.push(toolId);
     }
 
@@ -125,7 +126,7 @@ export class MCPService {
     const agent = await this.configLoader.loadAgent(slug);
     const tools = agent.tools || { mcpServers: [] };
 
-    tools.mcpServers = tools.mcpServers.filter((id: string) => id !== toolId);
+    tools.mcpServers = tools.mcpServers.filter((e) => e !== toolId);
 
     await this.configLoader.updateAgent(slug, { tools });
   }

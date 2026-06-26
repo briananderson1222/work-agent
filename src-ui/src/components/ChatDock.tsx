@@ -1,17 +1,16 @@
-import { useProjectLayoutsQuery } from '@stallion-ai/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   activeChatsStore,
   useActiveChatActions,
-  useRehydrateSessions,
 } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { CONFIG_DEFAULTS, useConfig } from '../contexts/ConfigContext';
-import { useModelSupportsAttachments } from '../contexts/ModelCapabilitiesContext';
 import { useModels } from '../contexts/ModelsContext';
 import { useNavigation } from '../contexts/NavigationContext';
-import { useProject, useProjects } from '../contexts/ProjectsContext';
+import { useProjects } from '../contexts/ProjectsContext';
+import { ensureOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
+import { useRehydrateSessions } from '../hooks/useActiveChatSessions';
 import { useActiveProject } from '../hooks/useActiveProject';
 import { useChatDockActions } from '../hooks/useChatDockActions';
 import { useChatDockKeyboardShortcuts } from '../hooks/useChatDockKeyboardShortcuts';
@@ -20,15 +19,14 @@ import { useChatInput } from '../hooks/useChatInput';
 import { useDerivedSessions } from '../hooks/useDerivedSessions';
 import { setDockModeOverride } from '../hooks/useDockModePreference';
 import { useDragResize } from '../hooks/useDragResize';
-import { useGitStatus } from '../hooks/useGitStatus';
-import { ChatDockBody } from './ChatDockBody';
+import { isSessionExecutionActive } from '../utils/execution';
 import { ChatDockHeader } from './ChatDockHeader';
 import { ChatDockTabBar } from './ChatDockTabBar';
-import { ChatSettingsPanel } from './ChatSettingsPanel';
-import { ConversationHistory } from './ConversationHistory';
-import { GitBadge } from './GitBadge';
-import { NewChatModal } from './NewChatModal';
-import { SessionPickerModal } from './SessionPickerModal';
+import { ChatDockContentArea } from './chat-dock/ChatDockContentArea';
+import { ChatDockModalStack } from './chat-dock/ChatDockModalStack';
+import { ChatDockProjectContext } from './chat-dock/ChatDockProjectContext';
+import { useChatDockActiveChatSync } from './chat-dock/useChatDockActiveChatSync';
+import { useChatDockViewModel } from './chat-dock/useChatDockViewModel';
 
 interface ChatDockProps {
   onRequestAuth?: () => void;
@@ -59,6 +57,11 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
   const defaultFontSize =
     appConfig?.defaultChatFontSize ?? CONFIG_DEFAULTS.defaultChatFontSize;
 
+  // Derive sessions first so activeSessionCount is available for useChatDockState
+  const [projectFilter, _setProjectFilter] = useState<string | null>(null);
+  const sessions = useDerivedSessions(apiBase, selectedAgent, projectFilter);
+  const activeSessionCount = sessions.filter(isSessionExecutionActive).length;
+
   // Consolidated UI state
   const {
     dockHeight,
@@ -87,42 +90,37 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     setShowSessionPicker,
     activeSessionId,
     setActiveSessionId,
-  } = useChatDockState({ defaultFontSize, isDockOpen, isDockMaximized });
+    autoHideEnabled,
+    setAutoHideEnabled,
+    isAutoHidden,
+    resetAutoHide,
+  } = useChatDockState({
+    defaultFontSize,
+    isDockOpen,
+    isDockMaximized,
+    activeSessionCount,
+  });
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-
-  // Derive sessions from contexts (includes messages for all sessions)
-  const [projectFilter, _setProjectFilter] = useState<string | null>(null);
-  const sessions = useDerivedSessions(apiBase, selectedAgent, projectFilter);
   const rehydrateSessions = useRehydrateSessions(apiBase);
-
-  // Get active session for chat input hook
-  const activeSessionForHook =
-    sessions.find((s) => s.id === activeSessionId) || null;
-  const agentForHook = activeSessionForHook
-    ? agents.find((a) => a.slug === activeSessionForHook.agentSlug)
-    : null;
-  const agentDefaultModelId = agentForHook?.model;
-
-  // Resolve project context from the session's project (not the URL's)
-  const sessionProjectSlug = activeSessionForHook?.projectSlug;
-  const { project: sessionProject } = useProject(sessionProjectSlug ?? '');
-  const sessionWorkingDir = sessionProject?.workingDirectory ?? null;
-  const sessionProjectName =
-    sessionProject?.name ??
-    activeSessionForHook?.projectName ??
-    sessionProjectSlug;
-  const { data: gitStatus } = useGitStatus(sessionWorkingDir);
-  const { data: sessionLayouts = [] } = useProjectLayoutsQuery(
-    sessionProjectSlug ?? '',
-    { enabled: !!sessionProjectSlug },
-  );
-  const sessionCodingLayout = sessionLayouts.find(
-    (l: any) => l.type === 'coding',
-  );
-
-  // For ACP agents with their own model options, use those instead of Bedrock models
-  const effectiveModels = agentForHook?.modelOptions || availableModels;
+  const {
+    activeSession,
+    activeSessionForHook,
+    agentDefaultModelId,
+    bindingStatus,
+    effectiveModels,
+    gitStatus,
+    modelSupportsAttachments,
+    sessionCodingLayout,
+    sessionProjectName,
+    sessionWorkingDir,
+    unreadCount,
+  } = useChatDockViewModel({
+    activeSessionId,
+    availableModels,
+    agents,
+    sessions,
+  });
 
   // Chat input hook - encapsulates autocomplete, history, and input handling
   const chatInput = useChatInput({
@@ -131,6 +129,7 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     agentSlug: activeSessionForHook?.agentSlug || null,
     conversationId: activeSessionForHook?.conversationId,
     availableModels: effectiveModels,
+    bindingStatus,
     agentDefaultModel: agentDefaultModelId,
     onSessionMigrate: (newSessionId) => {
       setActiveSessionId(newSessionId);
@@ -148,24 +147,6 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     rehydrateSessions();
   }, [rehydrateSessions]);
 
-  const activeSession = sessions.find((s) => s.id === activeSessionId) || null;
-
-  // Check if current model supports attachments
-  const currentModelId =
-    activeSession?.model ||
-    agents.find((a) => a.slug === activeSession?.agentSlug)?.model;
-  const bedrockModelSupportsAttachments = useModelSupportsAttachments(
-    typeof currentModelId === 'string' ? currentModelId : undefined,
-  );
-  const activeAgent = activeSession
-    ? agents.find((a) => a.slug === activeSession.agentSlug)
-    : null;
-  const modelSupportsAttachments =
-    bedrockModelSupportsAttachments ||
-    (activeAgent?.supportsAttachments ?? false);
-
-  const unreadCount = sessions.filter((s) => s.hasUnread).length;
-
   // Get updateChat from context
   const { updateChat } = useActiveChatActions();
 
@@ -182,34 +163,14 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
     });
 
   // Sync activeChat (conversationId) from URL to local state
-  const triedChatRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!activeChat) return;
-    if (triedChatRef.current === activeChat) return;
-    const existing = sessions.find((s) => s.conversationId === activeChat);
-    if (existing) {
-      setActiveSessionId(existing.id);
-      return;
-    }
-    // Not in memory — fetch from server and open (once)
-    triedChatRef.current = activeChat;
-    (async () => {
-      try {
-        const res = await fetch(
-          `${apiBase}/api/conversations/${encodeURIComponent(activeChat)}`,
-        );
-        const json = await res.json();
-        if (!json.success || !json.data) {
-          setActiveChat(null);
-          return;
-        }
-        const conv = json.data;
-        await openConversation(conv.id, conv.agentSlug, conv.projectSlug);
-      } catch {
-        setActiveChat(null);
-      }
-    })();
-  }, [activeChat, apiBase, openConversation, sessions, setActiveSessionId, setActiveChat]);
+  useChatDockActiveChatSync({
+    activeChat,
+    apiBase,
+    sessions,
+    openConversation,
+    setActiveChat,
+    setActiveSessionId,
+  });
 
   // Drag to resize
   useDragResize({
@@ -238,10 +199,14 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
 
   const isRight = dockMode === 'right';
 
+  useEffect(() => {
+    ensureOrchestrationEventStream(apiBase);
+  }, [apiBase]);
+
   return (
     <>
       <div
-        className={`chat-dock ${!isDockOpen ? 'is-collapsed' : ''} ${isDockMaximized ? 'is-maximized' : ''} ${isDragging ? 'is-dragging' : ''} ${dockMode !== 'bottom' ? `chat-dock--${dockMode}` : ''}`}
+        className={`chat-dock ${!isDockOpen ? 'is-collapsed' : ''} ${isDockMaximized ? 'is-maximized' : ''} ${isDragging ? 'is-dragging' : ''} ${dockMode !== 'bottom' ? `chat-dock--${dockMode}` : ''} ${isAutoHidden ? 'is-auto-hidden' : ''}`}
         style={
           isRight
             ? { width: isDockMaximized ? '100%' : undefined }
@@ -254,6 +219,8 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
               }
         }
         ref={chatSectionRef}
+        onMouseEnter={resetAutoHide}
+        onFocusCapture={resetAutoHide}
       >
         {isDockOpen && !isDockMaximized && (
           <div
@@ -277,6 +244,8 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
           setPreviousDockOpen={setPreviousDockOpen}
           setShowChatSettings={setShowChatSettings}
           focusSession={focusSession}
+          isAutoHidden={isAutoHidden}
+          resetAutoHide={resetAutoHide}
         />
 
         {isDockOpen && (
@@ -293,162 +262,86 @@ export function ChatDock({ onRequestAuth }: ChatDockProps) {
               setShowNewChatModal={setShowNewChatModal}
             />
 
-            {/* Project context breadcrumb for project-scoped sessions */}
-            {activeSession?.projectSlug &&
-              (() => {
-                const isCurrentProject =
-                  selectedProject === activeSession.projectSlug;
-                const parts = sessionWorkingDir
-                  ? sessionWorkingDir.replace(/\/+$/, '').split('/')
-                  : [];
-                const lastFolder = parts.pop() || '';
-                const parentPath = parts.length ? `${parts.join('/')}/` : '';
-                return (
-                  <div className="chat-dock__project-context">
-                    <span
-                      className={`chat-dock__project-badge${isCurrentProject ? '' : ' chat-dock__project-badge--link'}`}
-                      onClick={
-                        isCurrentProject
-                          ? undefined
-                          : () => setProject(activeSession.projectSlug!)
-                      }
-                    >
-                      {sessionProjectName || activeSession.projectSlug}
-                    </span>
-                    {sessionWorkingDir && (
-                      <span
-                        className={`chat-dock__project-dir${sessionCodingLayout ? ' chat-dock__project-dir--link' : ''}`}
-                        onClick={
-                          sessionCodingLayout
-                            ? () =>
-                                setLayout(
-                                  activeSession.projectSlug!,
-                                  sessionCodingLayout.slug,
-                                )
-                            : undefined
-                        }
-                      >
-                        <span className="chat-dock__project-dir-parent">
-                          {parentPath}
-                        </span>
-                        <span className="chat-dock__project-dir-leaf">
-                          {lastFolder}
-                        </span>
-                      </span>
-                    )}
-                    {!sessionWorkingDir && (
-                      <span className="chat-dock__project-dir chat-dock__project-dir--fallback">
-                        ~ (defaults to home)
-                      </span>
-                    )}
-                    {gitStatus && <GitBadge git={gitStatus} />}
-                  </div>
-                );
-              })()}
-
-            <div className="chat-dock__content-area">
-              {isHistoryOpen && (
-                <>
-                  <div
-                    className="conversation-history__backdrop"
-                    onClick={() => setIsHistoryOpen(false)}
-                  />
-                  <ConversationHistory
-                    sessions={sessions.filter((s) => s.conversationId) as any[]}
-                    activeSessionId={activeSessionId}
-                    agents={agents}
-                    onTitleUpdate={(sessionId, title) =>
-                      updateChat(sessionId, { title })
-                    }
-                    onDelete={removeSession}
-                    onSelect={focusSession}
-                    onOpenConversation={openConversation}
-                    onClose={() => setIsHistoryOpen(false)}
-                  />
-                </>
-              )}
-              <div className="chat-dock__body">
-                {activeSession ? (
-                  <ChatDockBody
-                    activeSession={activeSession}
-                    chatFontSize={chatFontSize}
-                    dockHeight={dockHeight}
-                    showStatsPanel={showStatsPanel}
-                    showReasoning={showReasoning}
-                    showToolDetails={showToolDetails}
-                    modelSupportsAttachments={modelSupportsAttachments}
-                    agentDefaultModelId={agentDefaultModelId}
-                    availableModels={effectiveModels}
-                    chatInput={chatInput}
-                    setShowStatsPanel={setShowStatsPanel}
-                  />
-                ) : (
-                  <div className="empty-state">
-                    <h3>No active session</h3>
-                    <p>Click "+ New" to start a chat</p>
-                  </div>
-                )}
-              </div>
-            </div>
+            {activeSession?.projectSlug && (
+              <ChatDockProjectContext
+                selectedProjectSlug={selectedProject}
+                projectSlug={activeSession.projectSlug}
+                projectName={sessionProjectName}
+                workingDirectory={sessionWorkingDir}
+                codingLayoutSlug={sessionCodingLayout?.slug ?? null}
+                gitStatus={gitStatus}
+                onSelectProject={(projectSlug) => setProject(projectSlug)}
+                onOpenLayout={(projectSlug, layoutSlug) =>
+                  setLayout(projectSlug, layoutSlug)
+                }
+              />
+            )}
+            <ChatDockContentArea
+              activeSession={activeSession}
+              activeSessionId={activeSessionId}
+              sessions={sessions}
+              agents={agents}
+              chatFontSize={chatFontSize}
+              dockHeight={dockHeight}
+              showStatsPanel={showStatsPanel}
+              showReasoning={showReasoning}
+              showToolDetails={showToolDetails}
+              modelSupportsAttachments={modelSupportsAttachments}
+              agentDefaultModelId={agentDefaultModelId}
+              availableModels={effectiveModels}
+              chatInput={chatInput}
+              isHistoryOpen={isHistoryOpen}
+              onCloseHistory={() => setIsHistoryOpen(false)}
+              onToggleStatsPanel={setShowStatsPanel}
+              onTitleUpdate={(sessionId, title) =>
+                updateChat(sessionId, { title })
+              }
+              onDeleteSession={removeSession}
+              onFocusSession={focusSession}
+              onOpenConversation={openConversation}
+            />
           </>
         )}
       </div>
 
-      {showNewChatModal && (
-        <NewChatModal
-          agents={agents}
-          projects={projects}
-          activeProjectSlug={activeProject}
-          onSelect={(agent, projectSlug, projectName) => {
-            openChatForAgent(agent, projectSlug, projectName);
-            setShowNewChatModal(false);
-          }}
-          onClose={() => setShowNewChatModal(false)}
-        />
-      )}
-
-      {/* Session Picker Modal */}
-      <ChatSettingsPanel
-        isOpen={showChatSettings}
-        onClose={() => setShowChatSettings(() => false)}
+      <ChatDockModalStack
+        agents={agents}
+        projects={projects}
+        activeProjectSlug={activeProject}
+        activeProjectName={activeProjectName}
+        sessions={sessions}
+        showNewChatModal={showNewChatModal}
+        showChatSettings={showChatSettings}
+        showSessionPicker={showSessionPicker}
         chatFontSize={chatFontSize}
-        setChatFontSize={setChatFontSize}
         defaultFontSize={defaultFontSize}
         showReasoning={showReasoning}
-        setShowReasoning={setShowReasoning}
         showToolDetails={showToolDetails}
-        setShowToolDetails={setShowToolDetails}
         dockMode={dockMode}
-        onDockModeChange={(mode) => {
+        pathname={pathname}
+        autoHideEnabled={autoHideEnabled}
+        onSelectNewChat={(agent, projectSlug, projectName) => {
+          openChatForAgent(agent, projectSlug, projectName);
+          setShowNewChatModal(false);
+        }}
+        onCloseNewChat={() => setShowNewChatModal(false)}
+        onCloseSettings={() => setShowChatSettings(() => false)}
+        onCloseSessionPicker={() => setShowSessionPicker(false)}
+        onSessionPickerSelect={openConversation}
+        onChatFontSizeChange={setChatFontSize}
+        onShowReasoningChange={setShowReasoning}
+        onShowToolDetailsChange={setShowToolDetails}
+        onAutoHideChange={setAutoHideEnabled}
+        onDockModeChange={(mode, currentPathname) => {
           const layoutKey =
-            pathname.startsWith('/projects/') && pathname.includes('/layouts/')
+            currentPathname.startsWith('/projects/') &&
+            currentPathname.includes('/layouts/')
               ? 'coding'
               : null;
           setDockModeOverride(layoutKey, mode);
           setDockMode(mode);
         }}
       />
-
-      {showSessionPicker && (
-        <SessionPickerModal
-          isOpen={showSessionPicker}
-          apiBase={apiBase}
-          agents={agents}
-          activeConversationIds={
-            sessions.map((s) => s.conversationId).filter(Boolean) as string[]
-          }
-          onSelect={(conversationId, agentSlug) => {
-            openConversation(
-              conversationId,
-              agentSlug,
-              activeProject ?? undefined,
-              activeProjectName ?? undefined,
-            );
-            setShowSessionPicker(false);
-          }}
-          onClose={() => setShowSessionPicker(false)}
-        />
-      )}
     </>
   );
 }

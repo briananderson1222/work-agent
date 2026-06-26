@@ -4,7 +4,7 @@
   padding: 3rem 2rem;
   max-width: 800px;
   margin: 0 auto;
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: var(--font-sans);
   animation: page-fade-in 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -27,6 +27,12 @@
   padding-bottom: 1rem;
   border-bottom: 2px solid var(--border-primary);
   position: relative;
+}
+
+.notifications-page__header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .notifications-page__header::after {
@@ -58,8 +64,14 @@
   background-clip: text;
 }
 
+.notifications-page__subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
 .notifications-page__clear-btn {
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: var(--font-sans);
   padding: 10px 20px;
   background: linear-gradient(
     135deg,
@@ -69,7 +81,7 @@
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 500;
   color: var(--text-primary);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -91,12 +103,27 @@
   text-align: center;
   padding: 80px 20px;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--text-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .notifications-page__empty-icon {
   margin-bottom: 16px;
   opacity: 0.5;
+}
+
+.notifications-page__empty-title {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.notifications-page__empty-desc {
+  max-width: 28rem;
+  font-size: var(--text-base);
+  line-height: 1.5;
 }
 
 .notifications-page__list {
@@ -158,7 +185,9 @@
   opacity: 1;
 }
 
-.notification-card--dismissed {
+.notification-card--dismissed,
+.notification-card--actioned,
+.notification-card--expired {
   opacity: 0.5;
   transform: scale(0.98);
   filter: grayscale(0.3);
@@ -176,8 +205,8 @@
 }
 
 .notification-card__type {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   margin-bottom: 6px;
   text-transform: uppercase;
@@ -186,26 +215,102 @@
 }
 
 .notification-card__message {
-  font-size: 14px;
+  font-size: var(--text-lg);
   margin-bottom: 8px;
 }
 
 .notification-card__detail {
-  font-size: 12px;
+  font-size: var(--text-base);
   color: var(--text-muted);
 }
 
 .notification-card__time {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
   color: var(--text-muted);
   white-space: nowrap;
   margin-left: 16px;
+}
+
+.notification-card__footer {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notification-card__status {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.notification-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notification-card__action {
+  font-family: var(--font-sans);
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: var(--text-base);
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.notification-card__action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--border-secondary);
+}
+
+.notification-card__action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.notification-card__action--primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: white;
+}
+
+.notification-card__action--danger {
+  background: var(--status-error);
+  border-color: var(--status-error);
+  color: white;
+}
+
+.notification-card__action--ghost {
+  background: transparent;
+  color: var(--text-muted);
 }
 
 /* ── Mobile touch targets ── */
 @media (max-width: 768px) {
   .notifications-page__clear-btn {
     min-height: 44px;
+  }
+
+  .notification-card__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .notification-card__actions {
+    justify-content: flex-start;
   }
 }

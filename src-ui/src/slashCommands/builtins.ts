@@ -1,23 +1,47 @@
 import { agentQueries } from '@stallion-ai/sdk';
+import { runtimeCatalogSourceLabel } from '../utils/execution';
 import { registerCommand } from './registry';
+import { promptSlug } from './utils';
 
 // MCP command
 registerCommand(
   'mcp',
-  async ({ chatState, queryClient, addEphemeralMessage, sessionId }) => {
+  async ({
+    chatState,
+    queryClient,
+    addEphemeralMessage,
+    sessionId,
+    agent,
+    bindingStatus,
+  }) => {
     try {
-      const data = await queryClient.fetchQuery(
-        agentQueries.agent(chatState.agentSlug),
-      );
+      const support = bindingStatus?.capabilityState;
 
-      const tools = data?.tools || [];
+      if (!support?.mcp) {
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          content:
+            'MCP servers are unavailable for this binding. This chat is not using a Stallion binding that supports MCP.',
+        });
+        return;
+      }
+
+      const tools = await queryClient.fetchQuery(
+        agentQueries.tools(agent?.slug || chatState.agentSlug),
+      );
 
       const mcpServers = (
         [
           ...new Set(
             tools
               .map((t: any): string | null => {
-                const name = typeof t === 'string' ? t : t.name || t.id || '';
+                if (typeof t !== 'string' && typeof t.server === 'string') {
+                  return t.server;
+                }
+                const name =
+                  typeof t === 'string'
+                    ? t
+                    : t.originalName || t.name || t.id || '';
                 return name.includes('_') ? name.split('_')[0] : null;
               })
               .filter((s: any): s is string => s !== null),
@@ -57,32 +81,63 @@ registerCommand(
           return `• **/${cmd.name}** ${params ? `\`${params}\`` : ''}\n  ${cmd.description || 'No description'}`;
         })
         .join('\n\n');
-      sections.push(`**Custom Commands (${Object.keys(agent.commands).length})**\n\n${commandList}`);
+      sections.push(
+        `**Custom Commands (${Object.keys(agent.commands).length})**\n\n${commandList}`,
+      );
     }
 
     // Global prompts
-    const prompts = queryClient.getQueryData<any[]>(['prompts']) || [];
+    const prompts =
+      queryClient.getQueryData<any[]>(['playbooks']) ||
+      queryClient.getQueryData<any[]>(['prompts']) ||
+      [];
     if (prompts.length > 0) {
-      const { promptSlug } = await import('../hooks/useSlashCommands');
       const promptList = prompts
-        .map((p: any) => `• **/${promptSlug(p.name)}** — ${p.description || p.name}`)
+        .map(
+          (p: any) =>
+            `• **/${promptSlug(p.name)}** — ${p.description || p.name}`,
+        )
         .join('\n');
       sections.push(`**Global Prompts (${prompts.length})**\n\n${promptList}`);
     }
 
     addEphemeralMessage(sessionId, {
       role: 'system',
-      content: sections.length > 0 ? sections.join('\n\n---\n\n') : 'No prompts or custom commands defined.',
+      content:
+        sections.length > 0
+          ? sections.join('\n\n---\n\n')
+          : 'No prompts or custom commands defined.',
     });
   },
 );
 
 // Model command - override default by setting input and opening model selector
-registerCommand('model', async ({ updateChat, sessionId, autocomplete }) => {
-  autocomplete.closeCommand();
-  updateChat(sessionId, { input: '/model ' });
-  autocomplete.openModel();
-});
+registerCommand(
+  'model',
+  async ({
+    updateChat,
+    sessionId,
+    autocomplete,
+    addEphemeralMessage,
+    bindingStatus,
+  }) => {
+    const support = bindingStatus?.capabilityState;
+
+    if (!support?.model_selection) {
+      addEphemeralMessage(sessionId, {
+        role: 'system',
+        content: `Model selection is unavailable for this binding. Readiness: ${bindingStatus?.bindingReadiness ?? 'needs_configuration'}. Catalog: ${runtimeCatalogSourceLabel(bindingStatus?.catalogSource ?? 'none')}${bindingStatus?.catalogReason ? ` — ${bindingStatus.catalogReason}` : ''}`,
+      });
+      autocomplete.closeAll();
+      updateChat(sessionId, { input: '' });
+      return;
+    }
+
+    autocomplete.closeCommand();
+    updateChat(sessionId, { input: '/model ' });
+    autocomplete.openModel();
+  },
+);
 
 // Stats command
 registerCommand(
@@ -249,4 +304,18 @@ registerCommand('resume', async ({ autocomplete }) => {
 registerCommand('chat', async ({ autocomplete }) => {
   autocomplete.closeAll();
   autocomplete.openNewChat();
+});
+
+// Help command - list all available commands
+registerCommand('help', async ({ addEphemeralMessage, sessionId }) => {
+  const { getAllCommands } = await import('./registry');
+  const names = getAllCommands();
+  const list = names
+    .sort()
+    .map((name) => `• **/${name}**`)
+    .join('\n');
+  addEphemeralMessage(sessionId, {
+    role: 'system',
+    content: `**Available Commands:**\n\n${list}\n\n_Use the slash menu for descriptions and runtime-specific commands._`,
+  });
 });

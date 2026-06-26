@@ -1,4 +1,48 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFileSystemBrowseQuery } from '@stallion-ai/sdk';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import './PathAutocomplete.css';
+
+function resolveBrowsePath(value: string): string | undefined {
+  const shouldSuggest = value.startsWith('/') || value.startsWith('~');
+  if (!shouldSuggest) return undefined;
+
+  if (value === '~') return '~';
+  if (value === '/') return '/';
+
+  const endsWithSlash = value.endsWith('/');
+  if (endsWithSlash) {
+    return value === '/' ? '/' : value.replace(/\/$/, '');
+  }
+
+  const lastSlash = value.lastIndexOf('/');
+  if (value.startsWith('~/') && lastSlash === 1) {
+    return '~';
+  }
+  if (lastSlash <= 0) {
+    return value.startsWith('~') ? '~' : '/';
+  }
+  return value.substring(0, lastSlash);
+}
+
+function buildSuggestionPath(basePath: string, entryName: string): string {
+  if (basePath === '/' || basePath === '') {
+    return `/${entryName}`;
+  }
+  if (basePath === '~') {
+    return `~/${entryName}`;
+  }
+  return `${basePath.replace(/\/$/, '')}/${entryName}`;
+}
+
+function normalizePathValue(value: string): string {
+  if (value === '/' || value === '~') return value;
+  return value.replace(/\/+$/, '');
+}
+
+function getPathLabel(path: string): string {
+  if (path === '/' || path === '~') return path;
+  return path.split('/').filter(Boolean).pop() ?? path;
+}
 
 export function PathAutocomplete({
   value,
@@ -7,7 +51,7 @@ export function PathAutocomplete({
   onBlur,
   placeholder,
   disabled,
-  apiBase,
+  apiBase: _apiBase,
   className,
 }: {
   value: string;
@@ -19,54 +63,98 @@ export function PathAutocomplete({
   apiBase: string;
   className?: string;
 }) {
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(-1);
-  const [show, setShow] = useState(false);
+  const [userDismissed, setUserDismissed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const pickingRef = useRef(false);
 
-  // Focus input on mount
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    if (!value.startsWith('/') && !value.startsWith('~')) {
-      setSuggestions([]);
-      return;
-    }
-    const endsWithSlash = value.endsWith('/');
-    const dir = endsWithSlash
-      ? value.replace(/\/$/, '')
-      : value.lastIndexOf('/') <= 0
-        ? '/'
-        : value.substring(0, value.lastIndexOf('/'));
-    const prefix = endsWithSlash
+  const shouldSuggest = value.startsWith('/') || value.startsWith('~');
+  const endsWithSlash = value.endsWith('/');
+  const browsePath = resolveBrowsePath(value);
+  const normalizedValue = normalizePathValue(value);
+  const prefix = !shouldSuggest
+    ? ''
+    : endsWithSlash
       ? ''
       : value.substring(value.lastIndexOf('/') + 1).toLowerCase();
-    const controller = new AbortController();
-    fetch(`${apiBase}/api/fs/browse?path=${encodeURIComponent(dir)}`, {
-      signal: controller.signal,
-    })
-      .then((r) => r.json())
-      .then((raw) => {
-        const data = raw.data ?? raw;
-        if (!data.entries) return;
-        const matches = data.entries
-          .filter((e: any) => !prefix || e.name.toLowerCase().includes(prefix))
-          .map((e: any) => `${data.path}/${e.name}`);
-        setSuggestions(matches);
-        setSelectedIdx(-1);
-        setShow(matches.length > 0);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [value, apiBase]);
+
+  const { data } = useFileSystemBrowseQuery(browsePath, {
+    enabled: shouldSuggest,
+  });
+
+  const suggestions = useMemo(() => {
+    if (!shouldSuggest || !browsePath) {
+      return [];
+    }
+    const items: Array<{
+      badge: string;
+      label: string;
+      path: string;
+      variant: 'exact' | 'directory';
+    }> = [];
+    const seen = new Set<string>();
+    const hasExactParentMatch =
+      !endsWithSlash &&
+      !!prefix &&
+      (data?.entries ?? []).some(
+        (entry) => entry.isDirectory && entry.name.toLowerCase() === prefix,
+      );
+
+    if (hasExactParentMatch) {
+      const exactPath = normalizedValue;
+      if (exactPath && !seen.has(exactPath)) {
+        seen.add(exactPath);
+        items.push({
+          path: exactPath,
+          label: getPathLabel(exactPath),
+          badge: 'folder',
+          variant: 'exact',
+        });
+      }
+    }
+
+    for (const entry of data?.entries ?? []) {
+      if (!entry.isDirectory) continue;
+      if (prefix && !entry.name.toLowerCase().includes(prefix)) continue;
+
+      const path = buildSuggestionPath(browsePath, entry.name);
+      if (seen.has(path)) continue;
+      seen.add(path);
+      items.push({
+        path,
+        label: entry.name,
+        badge: entry.name.toLowerCase() === prefix ? 'folder' : 'match',
+        variant: 'directory',
+      });
+    }
+
+    return items;
+  }, [
+    browsePath,
+    data?.entries,
+    endsWithSlash,
+    normalizedValue,
+    prefix,
+    shouldSuggest,
+  ]);
+
+  const show = !userDismissed && suggestions.length > 0;
+
+  useEffect(() => {
+    setSelectedIdx(-1);
+    if (suggestions.length > 0) {
+      setUserDismissed(false);
+    }
+  }, [suggestions]);
 
   const pick = (path: string) => {
     pickingRef.current = true;
     onChange(`${path}/`);
-    setShow(true);
+    setUserDismissed(false);
     inputRef.current?.focus();
     setTimeout(() => {
       pickingRef.current = false;
@@ -76,7 +164,6 @@ export function PathAutocomplete({
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!show || suggestions.length === 0) {
       if (e.key === 'Enter') {
-        setShow(false);
         onSubmit?.();
       }
       return;
@@ -89,88 +176,90 @@ export function PathAutocomplete({
       setSelectedIdx((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      if (suggestions.length === 1) {
-        pick(suggestions[0]);
+      const exactSuggestion = suggestions.find(
+        (suggestion) => suggestion.variant === 'exact',
+      );
+      if (exactSuggestion) {
+        pick(exactSuggestion.path);
+      } else if (suggestions.length === 1) {
+        pick(suggestions[0].path);
       } else if (suggestions.length > 1) {
         setSelectedIdx((i) => (i + 1) % suggestions.length);
       }
     } else if (e.key === 'Enter') {
       if (selectedIdx >= 0) {
         e.preventDefault();
-        pick(suggestions[selectedIdx]);
+        pick(suggestions[selectedIdx].path);
       } else {
-        setShow(false);
-        onSubmit?.();
+        const exactSuggestion = suggestions.find(
+          (suggestion) => suggestion.variant === 'exact',
+        );
+        if (exactSuggestion) {
+          e.preventDefault();
+          pick(exactSuggestion.path);
+        } else if (suggestions.length === 1) {
+          e.preventDefault();
+          pick(suggestions[0].path);
+        } else {
+          setUserDismissed(true);
+          onSubmit?.();
+        }
       }
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      setShow(false);
+      setUserDismissed(true);
       inputRef.current?.blur();
     }
   };
 
   return (
-    <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+    <div className="path-autocomplete">
       <input
         ref={inputRef}
-        className={className ?? 'editor-input'}
+        className={className ?? 'editor-input path-autocomplete__input'}
         type="text"
         value={value}
         onChange={(e) => {
           onChange(e.target.value);
-          setShow(true);
+          setUserDismissed(false);
         }}
         onKeyDown={onKeyDown}
         onBlur={() =>
           setTimeout(() => {
             if (!pickingRef.current) {
-              setShow(false);
+              setUserDismissed(true);
               onBlur?.();
             }
           }, 200)
         }
-        onFocus={() => suggestions.length > 0 && setShow(true)}
+        onFocus={() => setUserDismissed(false)}
         placeholder={placeholder}
         disabled={disabled}
       />
-      {show && suggestions.length > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            right: 0,
-            zIndex: 100,
-            background: 'var(--bg-secondary, #1e1e1e)',
-            border: '1px solid var(--border-primary)',
-            borderRadius: '0 0 8px 8px',
-            maxHeight: 200,
-            overflowY: 'auto',
-          }}
-        >
-          {suggestions.map((s, i) => (
-            <div
-              key={s}
-              onMouseDown={() => pick(s)}
-              style={{
-                padding: '6px 12px',
-                cursor: 'pointer',
-                fontSize: '0.85rem',
-                fontFamily: 'monospace',
-                color: 'var(--text-primary, #ccc)',
-                background:
-                  i === selectedIdx
-                    ? 'var(--bg-hover, #2a2a2a)'
-                    : 'transparent',
-              }}
+      {show && (
+        <div className="path-autocomplete__dropdown">
+          {suggestions.map((suggestion, i) => (
+            <button
+              key={suggestion.path}
+              className={`path-autocomplete__option${i === selectedIdx ? ' path-autocomplete__option--selected' : ''}`}
+              onMouseDown={() => pick(suggestion.path)}
+              type="button"
             >
-              📁 {s.split('/').pop()}
-              <span
-                style={{ opacity: 0.4, marginLeft: 8, fontSize: '0.75rem' }}
-              >
-                {s}
+              <span className="path-autocomplete__icon">📁</span>
+              <span className="path-autocomplete__content">
+                <span className="path-autocomplete__label-row">
+                  <span className="path-autocomplete__label">
+                    {suggestion.label}
+                  </span>
+                  <span className="path-autocomplete__badge">
+                    {suggestion.badge}
+                  </span>
+                </span>
+                <span className="path-autocomplete__path">
+                  {suggestion.path}
+                </span>
               </span>
-            </div>
+            </button>
           ))}
         </div>
       )}

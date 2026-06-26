@@ -1,28 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useConnectionsQuery,
+  useGlobalKnowledgeStatusQuery,
+  useSaveConnectionMutation,
+  useTestVectorDbConnectionMutation,
+} from '@stallion-ai/sdk';
 import { useState } from 'react';
-import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
+import { connectionTypeLabel } from '../utils/execution';
+import {
+  findModelConnectionById,
+  getKnowledgeInventory,
+} from './connectionInventory';
 import './KnowledgeConnectionView.css';
-
-interface ProviderConnection {
-  id: string;
-  type: string;
-  name: string;
-  config: Record<string, unknown>;
-  enabled: boolean;
-  capabilities: ('llm' | 'embedding' | 'vectordb')[];
-}
-
-interface KnowledgeStatus {
-  vectorDb: { id: string; name: string; type: string; enabled: boolean } | null;
-  embedding: {
-    id: string;
-    name: string;
-    type: string;
-    enabled: boolean;
-  } | null;
-  stats: { totalDocuments: number; totalChunks: number; projectCount: number };
-}
+import './editor-layout.css';
 
 function IconDatabase() {
   return (
@@ -63,36 +53,19 @@ function IconGlobe() {
 }
 
 export function KnowledgeConnectionView() {
-  const { apiBase } = useApiBase();
   const { navigate } = useNavigation();
-  const qc = useQueryClient();
 
-  const { data: providers = [] } = useQuery<ProviderConnection[]>({
-    queryKey: ['providers'],
-    queryFn: async () => {
-      const res = await fetch(`${apiBase}/api/providers`);
-      const json = await res.json();
-      return json.success ? json.data : [];
-    },
-  });
+  const { data: connections = [] } = useConnectionsQuery();
+  const { data: status } = useGlobalKnowledgeStatusQuery();
 
-  const { data: status } = useQuery<KnowledgeStatus | null>({
-    queryKey: ['knowledge-status-global'],
-    queryFn: async () => {
-      try {
-        const res = await fetch(`${apiBase}/api/knowledge/status`);
-        const json = await res.json();
-        return json.success ? json.data : null;
-      } catch {
-        return null;
-      }
-    },
-  });
-
-  const vectorDb = providers.find((p) => p.capabilities.includes('vectordb'));
-  const embeddingProvider = providers.find(
-    (p) => p.enabled && p.capabilities.includes('embedding'),
-  );
+  const { vectorDb: fallbackVectorDb, embeddingProvider: fallbackEmbedding } =
+    getKnowledgeInventory(connections);
+  const vectorDb =
+    findModelConnectionById(connections, status?.vectorDb?.id) ??
+    fallbackVectorDb;
+  const embeddingProvider =
+    findModelConnectionById(connections, status?.embedding?.id) ??
+    fallbackEmbedding;
 
   const [dataDir, setDataDir] = useState<string | null>(null);
   const editingDataDir =
@@ -103,37 +76,13 @@ export function KnowledgeConnectionView() {
   } | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!vectorDb) return;
-      const res = await fetch(`${apiBase}/api/providers/${vectorDb.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...vectorDb,
-          config: { ...vectorDb.config, dataDir: editingDataDir },
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Save failed');
-    },
+  const saveMutation = useSaveConnectionMutation({
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['providers'] });
       setDataDir(null);
     },
   });
 
-  const testMutation = useMutation({
-    mutationFn: async () => {
-      if (!vectorDb) return;
-      const res = await fetch(
-        `${apiBase}/api/providers/${vectorDb.id}/test-vectordb`,
-        { method: 'POST' },
-      );
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Test failed');
-      return json.data as { healthy: boolean };
-    },
+  const testMutation = useTestVectorDbConnectionMutation({
     onSuccess: (data) => {
       setTestResult(data ?? null);
       setTestError(null);
@@ -151,6 +100,16 @@ export function KnowledgeConnectionView() {
   return (
     <div className="knowledge-view">
       <div className="knowledge-view__inner">
+        <div className="split-pane__label">
+          <span
+            className="split-pane__label-link"
+            onClick={() => navigate('/connections')}
+          >
+            Connections
+          </span>
+          <span className="split-pane__label-sep"> / </span>
+          <span>Knowledge</span>
+        </div>
         <div className="knowledge-view__header">
           <h2 className="knowledge-view__title">Knowledge</h2>
           <p className="knowledge-view__desc">
@@ -171,7 +130,9 @@ export function KnowledgeConnectionView() {
                   {vectorDb.name}
                 </span>
                 <span className="knowledge-view__card-type">
-                  {vectorDb.type}
+                  {vectorDb.id === 'lancedb-builtin'
+                    ? 'Built-in vector store'
+                    : connectionTypeLabel(vectorDb.type)}
                 </span>
                 <span className="knowledge-view__card-spacer" />
                 <span
@@ -182,11 +143,9 @@ export function KnowledgeConnectionView() {
               </div>
 
               <div className="knowledge-view__field">
-                <label className="knowledge-view__field-label">
-                  Data Directory
-                </label>
+                <label className="editor-label">Data Directory</label>
                 <input
-                  className="knowledge-view__field-input"
+                  className="editor-input"
                   type="text"
                   value={editingDataDir}
                   onChange={(e) => setDataDir(e.target.value)}
@@ -196,14 +155,26 @@ export function KnowledgeConnectionView() {
               <div className="knowledge-view__actions">
                 <button
                   className="editor-btn editor-btn--primary"
-                  onClick={() => saveMutation.mutate()}
+                  onClick={() => {
+                    if (!vectorDb) return;
+                    saveMutation.mutate({
+                      connection: {
+                        ...vectorDb,
+                        config: { ...vectorDb.config, dataDir: editingDataDir },
+                      },
+                      isNew: false,
+                    });
+                  }}
                   disabled={saveMutation.isPending || !dirty}
                 >
                   {saveMutation.isPending ? 'Saving...' : 'Save'}
                 </button>
                 <button
                   className="editor-btn"
-                  onClick={() => testMutation.mutate()}
+                  onClick={() => {
+                    if (!vectorDb) return;
+                    testMutation.mutate(vectorDb.id);
+                  }}
                   disabled={testMutation.isPending}
                 >
                   {testMutation.isPending ? 'Testing...' : 'Test Connection'}
@@ -246,7 +217,7 @@ export function KnowledgeConnectionView() {
                   {embeddingProvider.name}
                 </span>
                 <span className="knowledge-view__card-type">
-                  {embeddingProvider.type}
+                  {connectionTypeLabel(embeddingProvider.type)}
                 </span>
                 <span className="knowledge-view__card-spacer" />
                 <button
@@ -270,7 +241,7 @@ export function KnowledgeConnectionView() {
                 className="knowledge-view__link"
                 onClick={() => navigate('/connections/providers')}
               >
-                Add one in Model Providers →
+                Add one in Model Connections →
               </button>
             </p>
           )}

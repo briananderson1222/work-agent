@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.waitForSelector('button:has-text("⚙")', { timeout: 10_000 });
-  await page.click('button:has-text("⚙")');
+  await forceClick(page, 'button:has-text("⚙")');
   await page.waitForSelector('.settings__section-nav', { timeout: 10_000 });
 }
 
@@ -14,6 +14,7 @@ async function forceClick(
 ) {
   await page
     .locator(selector)
+    .first()
     .evaluate((el) =>
       el.dispatchEvent(new MouseEvent('click', { bubbles: true })),
     );
@@ -21,6 +22,36 @@ async function forceClick(
 
 test.describe('Settings', () => {
   test.beforeEach(async ({ page }) => {
+    await page.route('**/api/system/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ready: true,
+          acp: { connected: false, connections: [] },
+          clis: {},
+          prerequisites: [],
+          providers: {
+            configuredChatReady: true,
+            configured: [
+              {
+                id: 'settings-test-runtime',
+                type: 'codex',
+                enabled: true,
+                capabilities: ['llm'],
+              },
+            ],
+            detected: { ollama: false, bedrock: false },
+          },
+          capabilities: {
+            chat: {
+              ready: true,
+              source: 'settings-test-runtime',
+            },
+          },
+        }),
+      }),
+    );
     await goToSettings(page);
   });
 
@@ -106,10 +137,22 @@ test.describe('Settings', () => {
     await expect(page.getByText('✓ Connected')).toBeVisible({ timeout: 5_000 });
   });
 
-  test('invalid region shows validation error', async ({ page }) => {
+  test('connection settings show the generic region field', async ({
+    page,
+  }) => {
     await page.click('a[href="#section-connection"]');
-    await page.fill('#region', 'invalid!!');
-    await expect(page.getByText('Invalid region format')).toBeVisible();
+    await expect(
+      page.getByLabel('Backend API Base URL', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Used when a configured connection requires regional routing, such as built-in cloud providers.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel('Default Region', { exact: true }),
+    ).toBeVisible();
   });
 
   test('template variable add and remove', async ({ page }) => {

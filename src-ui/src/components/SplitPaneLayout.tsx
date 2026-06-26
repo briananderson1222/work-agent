@@ -21,6 +21,7 @@ interface SplitPaneItem {
   name: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  section?: string;
 }
 
 interface SplitPaneLayoutProps {
@@ -37,6 +38,9 @@ interface SplitPaneLayoutProps {
   sidebarActions?: React.ReactNode;
   /** Show loading spinner in list panel instead of items */
   loading?: boolean;
+  /** Optional custom empty-state copy for the left list panel */
+  listEmptyTitle?: string;
+  listEmptyDescription?: string;
   // Right panel
   children: React.ReactNode;
   emptyIcon?: string;
@@ -63,6 +67,8 @@ export function SplitPaneLayout({
   addLabel = '+ New',
   sidebarActions,
   loading,
+  listEmptyTitle = 'No items yet',
+  listEmptyDescription,
   children,
   emptyIcon = '⬡',
   emptyTitle = 'Nothing selected',
@@ -124,28 +130,40 @@ export function SplitPaneLayout({
               <span className="split-pane__list-empty-icon">
                 {emptyIcon || '📋'}
               </span>
-              <p>No items yet</p>
+              <p className="split-pane__list-empty-title">{listEmptyTitle}</p>
+              {listEmptyDescription && (
+                <p className="split-pane__list-empty-desc">
+                  {listEmptyDescription}
+                </p>
+              )}
             </div>
           ) : (
-            items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`split-pane__item${selectedId === item.id ? ' split-pane__item--selected' : ''}`}
-                onClick={() => onSelect(item.id)}
-              >
-                {item.icon && (
-                  <div className="split-pane__item-icon">{item.icon}</div>
-                )}
-                <div className="split-pane__item-text">
-                  <div className="split-pane__item-name">{item.name}</div>
-                  {item.subtitle && (
-                    <div className="split-pane__item-subtitle">
-                      {item.subtitle}
+            items.map((item, i) => (
+              <React.Fragment key={item.id}>
+                {item.section !== undefined &&
+                  item.section !== items[i - 1]?.section && (
+                    <div className="split-pane__section-header">
+                      {item.section}
                     </div>
                   )}
-                </div>
-              </button>
+                <button
+                  type="button"
+                  className={`split-pane__item${selectedId === item.id ? ' split-pane__item--selected' : ''}`}
+                  onClick={() => onSelect(item.id)}
+                >
+                  {item.icon && (
+                    <div className="split-pane__item-icon">{item.icon}</div>
+                  )}
+                  <div className="split-pane__item-text">
+                    <div className="split-pane__item-name">{item.name}</div>
+                    {item.subtitle && (
+                      <div className="split-pane__item-subtitle">
+                        {item.subtitle}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              </React.Fragment>
             ))
           )}
         </div>

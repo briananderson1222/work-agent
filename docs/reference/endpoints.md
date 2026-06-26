@@ -73,15 +73,9 @@ POST /api/agents/default/chat
 
 > **Update**: `ToolManagementView.tsx` uses `/integrations` (GET), `/agents` (GET), `/agents/:slug/tools` (GET and POST), making integration management 3/9 in use rather than 1/7.
 
-### Layout Management (5/5)
+### Layout Management
 
-| Endpoint | Method | Status | Used By |
-|----------|--------|--------|---------|
-| `/layouts` | GET | ✅ in-use | `LayoutsContext.tsx`, `LayoutView.tsx` |
-| `/layouts/:slug` | GET | ✅ in-use | `LayoutsContext.tsx`, `LayoutEditorView.tsx` |
-| `/layouts` | POST | ✅ in-use | `LayoutsContext.tsx`, `LayoutView.tsx` |
-| `/layouts/:slug` | PUT | ✅ in-use | `LayoutsContext.tsx` |
-| `/layouts/:slug` | DELETE | ✅ in-use | `LayoutsContext.tsx` |
+Standalone `/layouts` endpoints were removed. Layout management is project-scoped under `/api/projects/:slug/layouts`.
 
 ### Workflow Management (1/5)
 
@@ -110,6 +104,21 @@ POST /api/agents/default/chat
 |----------|--------|--------|---------|
 | `/config/app` | GET | ✅ in-use | `ConfigContext.tsx` |
 | `/config/app` | PUT | ✅ in-use | `ConfigContext.tsx` |
+
+### Connections (8/8)
+
+| Endpoint | Method | Status | Used By |
+|----------|--------|--------|---------|
+| `/api/connections` | GET | ✅ in-use | `ConnectionsHub.tsx`, `useConnectionsQuery()` |
+| `/api/connections/models` | GET | ✅ in-use | `ProviderSettingsView.tsx`, `KnowledgeConnectionView.tsx`, `NewChatModal.tsx`, `AgentEditorRuntimeTab.tsx`, `useModelConnectionsQuery()` |
+| `/api/connections/runtimes` | GET | ✅ in-use | `RuntimeConnectionView.tsx`, `ConnectionsHub.tsx`, `NewChatModal.tsx`, `useChatDockViewModel.ts`, `ChatDockTabBar.tsx`, `AgentEditorBasicTab.tsx`, `AgentEditorRuntimeTab.tsx`, `useRuntimeConnectionsQuery()` |
+| `/api/connections/:id` | GET | ✅ in-use | `RuntimeConnectionView.tsx`, `useConnectionQuery()` |
+| `/api/connections` | POST | ✅ in-use | `useSaveConnectionMutation()` (new connection path) |
+| `/api/connections/:id` | PUT | ✅ in-use | `RuntimeConnectionView.tsx`, `ProviderSettingsView.tsx`, `KnowledgeConnectionView.tsx`, `useSaveConnectionMutation()` |
+| `/api/connections/:id` | DELETE | ✅ in-use | `RuntimeConnectionView.tsx`, `ProviderSettingsView.tsx`, `useDeleteConnectionMutation()` |
+| `/api/connections/:id/test` | POST | ✅ in-use | `RuntimeConnectionView.tsx`, `ProviderSettingsView.tsx`, `useTestConnectionMutation()` |
+
+> **Runtime catalog note**: `/api/connections/runtimes` currently exposes runtime-scoped model metadata on `config`, including `provider`, `providerLabel`, `modelOptions`, and `fallbackModelOptions`. Current runtime/model UI surfaces read those fields directly.
 
 ### Bedrock Models (1/4)
 
@@ -323,7 +332,7 @@ These endpoints are called by the frontend but not yet documented in `api.md`:
 | `/projects/:slug/layouts` | GET | ✅ in-use | `useProjectLayoutsQuery` hook |
 | `/projects/:slug/layouts` | POST | ✅ in-use | `ProjectsView.tsx` (add layout to project) |
 | `/projects/:slug/layouts/:layoutSlug` | GET | ✅ in-use | `LayoutView.tsx` |
-| `/projects/:slug/layouts/:layoutSlug` | PUT | ✅ in-use | `LayoutEditorView.tsx` |
+| `/projects/:slug/layouts/:layoutSlug` | PUT | ✅ in-use | `Project-scoped layout editor flows` |
 | `/projects/:slug/layouts/:layoutSlug` | DELETE | ✅ in-use | `ProjectsView.tsx` (remove layout) |
 | `/projects/layouts/available` | GET | ✅ in-use | `ProjectsView.tsx` (available layout sources) |
 | `/projects/:slug/layouts/from-plugin` | POST | ✅ in-use | `ProjectsView.tsx` (add layout from plugin) |
@@ -372,11 +381,12 @@ We implemented a custom `/api/agents/:slug/chat` endpoint instead of using the f
 | React Context | Endpoints Used |
 |---------------|----------------|
 | `AgentsContext` | `/api/agents`, `/agents` (POST/PUT/DELETE) |
-| `LayoutsContext` | `/layouts` (GET/POST/PUT/DELETE), `/layouts/:slug` |
+| `LayoutsContext` | removed during project-layout convergence |
 | `ConversationsContext` | `/agents/:slug/conversations`, `/agents/:slug/conversations/:id/messages`, `/agents/:slug/tools`, `/api/agents/:slug/chat` |
 | `ActiveChatsContext` | `/agents/:slug/conversations` |
 | `StatsContext` | `/agents/:slug/conversations/:id/stats` |
 | `ConfigContext` | `/config/app` (GET/PUT) |
+| `Connections` views + query hooks | `/api/connections`, `/api/connections/models`, `/api/connections/runtimes`, `/api/connections/:id`, `/api/connections/:id/test` |
 | `ModelsContext` | `/bedrock/models` |
 | `AppDataContext` | `/bedrock/models` |
 | `AnalyticsContext` | `/api/analytics/usage`, `/api/analytics/achievements`, `/api/analytics/rescan` |
@@ -392,6 +402,10 @@ We implemented a custom `/api/agents/:slug/chat` endpoint instead of using the f
 |------------------|----------------|
 | `useServerEvents.ts` | `/events` (SSE) |
 | `useBranding.ts` | `/api/branding` |
+| `useConnectionsQuery()` / `useConnectionQuery()` | `/api/connections`, `/api/connections/:id` |
+| `useModelConnectionsQuery()` | `/api/connections/models` |
+| `useRuntimeConnectionsQuery()` | `/api/connections/runtimes` |
+| `useSaveConnectionMutation()` / `useDeleteConnectionMutation()` / `useTestConnectionMutation()` | `/api/connections`, `/api/connections/:id`, `/api/connections/:id/test` |
 | `useSystemStatus.ts` | `/api/system/status`, `/api/system/verify-bedrock` |
 | `useServerCapabilities.ts` | `/api/system/capabilities` |
 | `useScheduler*.ts` | `/scheduler/jobs`, `/scheduler/stats`, `/scheduler/status`, `/scheduler/providers`, `/scheduler/events`, `/scheduler/jobs/:target/*`, `/scheduler/runs/output`, `/scheduler/open` |
@@ -400,6 +414,10 @@ We implemented a custom `/api/agents/:slug/chat` endpoint instead of using the f
 | `useSlashCommands.ts` | `/acp/commands/:agentSlug` |
 | `PluginManagementView.tsx` | `/api/plugins` (GET/DELETE), `/api/plugins/preview`, `/api/plugins/install`, `/api/plugins/check-updates`, `/api/plugins/:name/update`, `/api/plugins/:name/providers`, `/api/plugins/:name/overrides` (PUT), `/api/plugins/reload`, `/api/fs/browse` |
 | `PluginRegistry.ts` | `/api/plugins`, `/api/plugins/:name/bundle.js`, `/api/plugins/:name/bundle.css` |
+| `ConnectionsHub.tsx` | `/api/connections` |
+| `RuntimeConnectionView.tsx` | `/api/connections/runtimes`, `/api/connections/:id`, `/api/connections/:id/test` |
+| `ProviderSettingsView.tsx` / `KnowledgeConnectionView.tsx` | `/api/connections/models`, `/api/connections/:id`, `/api/connections/:id/test` |
+| `NewChatModal.tsx`, `ChatDockTabBar.tsx`, `useChatDockViewModel.ts`, `AgentEditorBasicTab.tsx`, `AgentEditorRuntimeTab.tsx` | `/api/connections/models`, `/api/connections/runtimes` |
 | `ToolsView.tsx` | `/integrations`, `/api/registry/integrations`, `/api/registry/integrations/install`, `/api/registry/integrations/:id` |
 | `ToolManagementView.tsx` | `/integrations`, `/agents`, `/agents/:slug/tools` (GET/POST) |
 | `SettingsView.tsx` | `/api/system/status`, `/api/system/core-update` (GET/POST) |
@@ -410,8 +428,7 @@ We implemented a custom `/api/agents/:slug/chat` endpoint instead of using the f
 | `ACPConnectionsSection.tsx` | `/acp/connections` (GET/POST/PUT/DELETE) |
 | `UserDetailModal.tsx` | `/api/users/:alias` |
 | `OnboardingGate.tsx` / `Header.tsx` | `/api/system/status` |
-| `LayoutView.tsx` | `/layouts` (POST) |
-| `LayoutEditorView.tsx` | `/api/agents`, `/layouts/:slug` |
+| `LayoutView.tsx` | `/api/projects/:slug/layouts/:layoutSlug` |
 
 ---
 

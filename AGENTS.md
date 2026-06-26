@@ -1,25 +1,95 @@
 # Agent Notes
 
+## Strategy & Goals
+
+Read `docs/strategy/` before starting feature work. Key documents:
+
+- **[docs/strategy/constitution.md](docs/strategy/constitution.md)** — Project identity and non-negotiables
+- **[docs/strategy/differentiators.md](docs/strategy/differentiators.md)** — What makes Stallion different (tiered assessment)
+- **[docs/strategy/roadmap.md](docs/strategy/roadmap.md)** — Phased execution plan with tasks
+- **[docs/strategy/execution-pattern.md](docs/strategy/execution-pattern.md)** — How to pick up and progress work
+- **[docs/strategy/competitive-landscape.md](docs/strategy/competitive-landscape.md)** — Competitor analysis and steal list
+
+### Available Workflows
+
+These workflows are defined in `.claude/commands/` (Claude Code picks them up as slash commands). Any AI agent can read and follow the instructions in those files directly.
+
+| Workflow | File | Purpose |
+|----------|------|---------|
+| Ideate | `.claude/commands/ideate.md` | Pull inspiration from competitor repos, suggest improvements |
+| Competitive Scan | `.claude/commands/competitive-scan.md` | Scan landscape for new tools and features |
+| Differentiation Check | `.claude/commands/differentiation-check.md` | Audit codebase against differentiators.md |
+| Adoption Blockers | `.claude/commands/adoption-blockers.md` | Walk through first-run experience, find friction |
+
+## Active Work
+
+The **Entity Hierarchy & Navigation Restructure** is the current initiative.
+See `docs/plans/plan-entity-hierarchy.md` for the full plan and
+`docs/design/entity-hierarchy.md` for design decisions.
+
+### Entity hierarchy
+
+- **Managed agents** (Bedrock + Strands/VoltAgent): Stallion owns everything — prompt, skills, tools, commands, model.
+- **Connected agents** (Claude, Codex): Native runtime owns behavior. Stallion owns abstraction (model, effort, thinking).
+- **ACP agents**: External runtime connections. Predetermined capabilities.
+- Agent editor tabs vary by type: managed gets Basic|Skills|Tools|Commands, connected gets Basic|Runtime, ACP gets Basic|Connection.
+- Skills and integrations are managed-agent capabilities only.
+- Projects scope which agents are available via `ProjectConfig.agents`.
+- "Prompts" renamed to "Playbooks" (`/api/playbooks`, `usePlaybooksQuery`). Old `/api/prompts` kept as compat alias.
+- Registry page (`/registry`) is the unified browse/install surface for agents, skills, integrations, plugins.
+- Sidebar: Projects, Agents, Playbooks, Registry, Connections, Plugins, Schedule, Monitoring.
+
+### Connected agents (merged from feature/connected-agents-hardening)
+
+- `ConnectionService` manages model + runtime connections
+- Provider adapters: Bedrock, Claude, Codex (in `src-server/providers/adapters/`)
+- `AgentExecutionConfig` on `AgentSpec` for runtime selection
+- Orchestration service for session lifecycle
+
+## Task Completion Requirements
+
+All of the following must pass before a task is considered complete:
+
+1. `npx biome check src-server/ src-ui/ packages/` — no lint or format errors
+2. `npx tsc --noEmit` — no type errors
+3. `npm test` — all unit tests pass
+4. If UI changes: `npm run verify:e2e:full` unless the task is explicitly scoped to a narrower Playwright lane
+
+For local pre-commit-style validation, `npm run verify:static` runs the lint,
+manifest, typecheck, and unit-test gate without launching Stallion. `npm run
+verify` is the no-shortcuts gate and includes the full Playwright coverage
+contract.
+
+Never skip these gates. If a gate fails, fix the issue before marking done.
+
 ## Stallion CLI
 
 Always use `./stallion` to manage the app — never raw npm scripts, `node esbuild.config.mjs`, or `npx vite build` directly. The CLI handles build orchestration (server + UI) in the correct order.
 
 ```bash
-./stallion --help              # Discover all commands and flags
-./stallion start               # Start (auto-builds if needed)
-./stallion start --clean --force  # Wipe and rebuild from scratch
-./stallion stop                # Stop running processes
+./stallion --help
+./stallion start --instance=agent-smoke --temp-home --clean --force --port=3242 --ui-port=5274
+./stallion stop --instance=agent-smoke
 ```
+
+Use `--temp-home` for routine agent smoke runs so cleanup stays out of your main `~/.stallion-ai` home. Deleting the default home now requires `--allow-default-home-clean` in addition to `--force`.
 
 ### Port rules
 
-Default ports (3141 server, 3000 UI) are **reserved for user testing**. Agents must always use unique ports:
+Default ports (3141 server, 3000 UI) are **reserved for user testing**. Agents must always use unique ports and a stable instance name:
 
 ```bash
-./stallion start --clean --force --port=3242 --ui-port=5274
+./stallion start --instance=agent-smoke --temp-home --clean --force --port=3242 --ui-port=5274
 ```
 
-Pick ports that won't collide with other agents running concurrently.
+Pick ports that won't collide with other agents running concurrently. Multiple Stallion instances may run from the same checkout at the same time as long as their reserved port ranges do not overlap.
+
+Do **not** stop or disturb a sibling instance from the same checkout just to satisfy that shared-build guard. If another agent-owned instance is live, prefer one of these paths instead:
+- start a new instance with a distinct instance name and non-overlapping ports
+- use targeted per-instance cleanup/start-clean flows on that instance only
+- reuse existing build artifacts for verification when that is enough
+
+Stopping a sibling instance is only acceptable when the task is explicitly about that instance or the user specifically asks for it. The remaining truly shared-checkout lane is repo-wide mutation such as `stallion upgrade` (`git pull`, `npm install`, rebuilds), which still needs extra caution around sibling instances.
 
 ### Playwright tests
 
@@ -28,6 +98,12 @@ The `playwright.config.ts` reads `PW_BASE_URL` from the environment. Run tests a
 ```bash
 PW_BASE_URL=http://localhost:<ui-port> npx playwright test tests/<feature>.spec.ts
 ```
+
+The full Playwright coverage contract is `npm run verify:e2e:full`. It runs the
+product, smoke-live, extended, audit, screenshot, and Android buckets. Every
+top-level or Android Playwright spec must be assigned to exactly one bucket in
+`tests/e2e-manifest.mjs`; update that manifest when adding, moving, or deleting
+specs.
 
 Tests live in `tests/` and follow these conventions:
 - `import { test, expect } from '@playwright/test'`
@@ -104,3 +180,8 @@ All `spawn()` and `execSync()` calls MUST include `windowsHide: true` to prevent
 ### Observability (OTel)
 
 Every new feature MUST include OpenTelemetry instrumentation. Import instruments from `src-server/telemetry/metrics.ts` and record counters/histograms for meaningful operations (CRUD, lifecycle events, durations). If a new metric instrument is needed, add it to `metrics.ts` following the existing `stallion.<domain>.<metric>` naming convention.
+
+<!-- veritas:governance-block:start -->
+This repo uses Veritas for AI governance. Read `.veritas/GOVERNANCE.md` before making changes.
+After changes, run `veritas shadow run` and address any FAIL lines before finishing.
+<!-- veritas:governance-block:end -->

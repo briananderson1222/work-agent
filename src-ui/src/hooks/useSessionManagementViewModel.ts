@@ -1,6 +1,6 @@
+import { conversationQueries } from '@stallion-ai/sdk';
 import { useQueries } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { useApiBase } from '../contexts/ApiBaseContext';
 
 interface Agent {
   slug: string;
@@ -27,21 +27,11 @@ export function useSessionManagementViewModel(
   agents: Agent[],
   enabled: boolean = true,
 ) {
-  const { apiBase } = useApiBase();
   // Fetch conversations for all agents using useQueries
   const queries = useQueries({
     queries: agents.map((agent) => ({
-      queryKey: ['conversations', agent.slug],
-      queryFn: async () => {
-        const response = await fetch(
-          `${apiBase}/agents/${agent.slug}/conversations`,
-        );
-        const result = await response.json();
-        if (!result.success) throw new Error(result.error);
-        return result.data;
-      },
+      ...conversationQueries.list(agent.slug),
       enabled: enabled && !!agent.slug,
-      staleTime: 0,
     })),
   });
 
@@ -63,7 +53,10 @@ export function useSessionManagementViewModel(
           const dash = agent.slug.indexOf('-');
           agentContext = dash > 0 ? agent.slug.substring(0, dash) : 'acp';
           agentLabel = dash > 0 ? agent.slug.substring(dash + 1) : agent.name;
-        } else if (agent.slug.includes(':')) {
+        } else if (
+          agent.slug.includes(':') &&
+          !agent.slug.startsWith('__runtime:')
+        ) {
           agentType = 'layout';
           const [ws, ag] = agent.slug.split(':', 2);
           agentContext = ws;

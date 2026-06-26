@@ -17,12 +17,107 @@
 ## Running Tests
 
 ```bash
+npm run verify:static             # pre-commit lane: lint, manifest lint, typecheck, unit
+npm run verify                    # no-shortcuts local gate: verify:static plus full Playwright coverage
 npm test                          # vitest watch mode
 npx vitest run                    # single run
 npm run test:coverage             # with coverage report
-npx playwright test               # e2e
-npx playwright test tests/foo.spec.ts  # single e2e
+npm run install:playwright        # install repo-local Chromium once
+npm run install:playwright:ci     # install Chromium plus OS dependencies for CI runners
+npm run test:e2e:product          # promoted product Playwright suite via ./stallion temp-home instance
+npm run test:e2e:smoke-live       # live app smoke via ./stallion temp-home instance
+npm run test:e2e:extended         # non-default extended Playwright bucket
+npm run test:e2e:audit            # audit-style Playwright bucket
+npm run test:e2e:screenshot       # screenshot/visual artifact bucket
+npm run verify:e2e:full           # no-shortcuts E2E evidence gate across all buckets plus Android
+PLAYWRIGHT_BROWSERS_PATH=0 npx playwright test               # e2e
+PLAYWRIGHT_BROWSERS_PATH=0 npx playwright test tests/foo.spec.ts  # single e2e
+npm run test:connected-agents         # focused connected-agents server suite
 ```
+
+`test:e2e:product` and `test:e2e:smoke-live` allocate non-default ports,
+start a temporary `./stallion` instance, set `PW_BASE_URL`/`STALLION_PORT`, run
+Playwright with repo-local browsers, and stop the instance in cleanup. Use these
+scripts for verification claims instead of ad hoc default-port runs.
+
+Playwright spec ownership is tracked in `tests/e2e-manifest.mjs`. Add every new
+`tests/**/*.spec.ts` file to exactly one bucket when it is introduced. The
+`npm run verify:static` lane validates manifest ownership without starting
+Stallion. `npm run verify` and CI's Full Playwright Coverage job run
+`npm run verify:e2e:full`; use that evidence for any no-shortcuts full-coverage
+claim.
+
+## Durable Verification Lanes
+
+For roadmap work that changes product behavior, prefer adding or extending a named verification lane rather than relying on ad hoc manual checks.
+
+Recommended lane types:
+
+1. **Hermetic startup smoke**
+   - prefer `./stallion start --temp-home` (or a temporary `STALLION_AI_DIR` when you need an explicit path)
+   - scrub env vars in the child process instead of changing the developer's shell
+   - prove first-run behavior without depending on the current machine state
+
+2. **Adapter registration integration**
+   - prove runtime/provider adapters register through the shared registry path
+   - prefer temp fixtures or temp plugins
+
+3. **Onboarding e2e**
+   - prove setup launcher, doctor guidance, and reaching a chat-capable path
+
+4. **Cross-runtime smoke**
+   - managed agent path
+   - connected agent path
+   - ACP path
+
+5. **Platform-control smoke**
+   - exercise at least one real `stallion-control` action end to end
+
+6. **CLI parity integration**
+   - prove route-backed product surfaces remain reachable through `stallion`
+   - prefer HTTP-backed vitest command tests for breadth, then add targeted browser or live-app checks only where the CLI contract depends on full runtime behavior
+
+The goal is persistent regression protection. If a test only proves something once and cannot be rerun meaningfully later, it is not enough on its own.
+
+For CLI parity work, prefer:
+
+- one shared HTTP command-contract suite covering multiple CLI families when the requests are mechanically similar
+- dedicated route tests when a route family has unusual response shape or lifecycle behavior
+- command reference updates in `docs/reference/cli.md` in the same change as the implementation
+
+## Connected Agents Verification
+
+Use these terms consistently when adding connected-agents coverage:
+
+- `Contract test`: provider-native event/request mapping into canonical runtime events
+- `Integration test`: Hono route or orchestration service boundary with real collaborators
+- `E2E test`: browser-driven flow using route interception or mocked EventSource delivery
+- `Smoke test`: real running app via `./stallion`
+
+Focused automation:
+
+```bash
+npm run test:connected-agents
+PW_BASE_URL=http://localhost:5274 PLAYWRIGHT_BROWSERS_PATH=0 \
+  npx playwright test \
+  tests/orchestration-provider-picker.spec.ts \
+  tests/orchestration-chat-flow.spec.ts \
+  tests/orchestration-recovery.spec.ts
+```
+
+Live local gate:
+
+```bash
+./stallion start --instance=connected-agents-smoke --temp-home --clean --force --port=3242 --ui-port=5274
+PW_BASE_URL=http://localhost:5274 PLAYWRIGHT_BROWSERS_PATH=0 \
+  npx playwright test \
+  tests/orchestration-provider-picker.spec.ts \
+  tests/orchestration-chat-flow.spec.ts \
+  tests/orchestration-recovery.spec.ts
+./stallion stop --instance=connected-agents-smoke
+```
+
+Use `--temp-home` for routine local gates. Shared-build actions (`--clean`, `fresh`, `--build`, and self-update) will refuse while sibling instances from the same checkout are still live.
 
 ## Shared Test Utilities
 
@@ -143,6 +238,14 @@ Every new feature or bug fix MUST include tests. This is not optional.
 | New UI component/hook | Playwright e2e test for the user flow |
 | Bug fix | Regression test that fails without the fix |
 | Refactor | Existing tests still pass (no new tests needed) |
+
+### Connected Agents Checklist
+
+- Adapter changes update the provider contract tests in `src-server/providers/__tests__/`
+- Orchestration changes update service, event-store, and route coverage
+- UI/state changes update provider-picker, chat-flow, or recovery Playwright specs
+- Session recovery changes must prove both restore and fail-closed behavior
+- Provider-specific prerequisite or option changes must be asserted end-to-end
 
 ### SSE Test Helper
 

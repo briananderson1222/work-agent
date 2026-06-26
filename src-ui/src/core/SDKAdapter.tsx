@@ -1,24 +1,26 @@
+import type { LayoutDefinition } from '@stallion-ai/contracts/layout';
 import {
   _setApiBase,
   _setLayoutContext,
   _setProviderFunctions,
   SDKProvider,
-  useLayoutsQuery,
+  useProjectLayoutQuery,
+  useProjectLayoutsQuery,
 } from '@stallion-ai/sdk';
 import { type ReactNode, useEffect } from 'react';
-import {
-  useActiveChatActions,
-  useCreateChatSession,
-  useOpenConversation,
-  useSendMessage,
-} from '../contexts/ActiveChatsContext';
+import { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useConversations } from '../contexts/ConversationsContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useToast } from '../contexts/ToastContext';
-import type { StandaloneLayoutConfig } from '../types';
+import {
+  useCreateChatSession,
+  useLaunchChat,
+  useOpenConversation,
+  useSendMessage,
+} from '../hooks/useActiveChatSessions';
 import {
   configureProvider,
   getActiveProviderId,
@@ -30,7 +32,7 @@ import {
 interface SDKAdapterProps {
   children: ReactNode;
   authToken?: string;
-  layout?: StandaloneLayoutConfig;
+  layout?: LayoutDefinition;
 }
 
 /**
@@ -62,14 +64,25 @@ export function SDKAdapter({ children, layout }: SDKAdapterProps) {
 
   // Get all the core contexts
   const agents = useAgents();
-  const { data: layouts = [] } = useLayoutsQuery();
-  const conversations = useConversations(layout?.slug || '');
   const navigation = useNavigation();
+  const { selectedProject, selectedProjectLayout } = navigation;
+  const { data: layouts = [] } = useProjectLayoutsQuery(selectedProject || '', {
+    enabled: !!selectedProject,
+  });
+  const { data: activeLayout } = useProjectLayoutQuery(
+    selectedProject || '',
+    selectedProjectLayout || '',
+    {
+      enabled: !!selectedProject && !!selectedProjectLayout,
+    },
+  );
+  const conversations = useConversations(layout?.slug || '');
   const toast = useToast();
   const sendMessage = useSendMessage(apiBase);
   const createChatSession = useCreateChatSession();
   const activeChatActions = useActiveChatActions();
   const openConversation = useOpenConversation(apiBase);
+  const launchChat = useLaunchChat(apiBase);
   const auth = useAuth();
 
   // Create SDK context value with injected contexts
@@ -88,12 +101,17 @@ export function SDKAdapter({ children, layout }: SDKAdapterProps) {
         useCreateChatSession: () => createChatSession,
         useActiveChatActions: () => activeChatActions,
         useOpenConversation: () => openConversation,
+        useLaunchChat: () => launchChat,
       },
     },
     hooks: {
       // Add other hooks as needed
     },
   };
+
+  sdkValue.contexts.layouts.useLayout = () => ({
+    data: activeLayout?.config ?? layout,
+  });
 
   return <SDKProvider value={sdkValue as any}>{children as any}</SDKProvider>;
 }

@@ -11,12 +11,24 @@ registerCommand(
     sessionId,
     autocomplete,
     updateChat,
+    bindingStatus,
   }) => {
     try {
       if (!agent) {
         addEphemeralMessage(sessionId, {
           role: 'system',
           content: 'No agent found.',
+        });
+        autocomplete.closeAll();
+        updateChat(sessionId, { input: '' });
+        return;
+      }
+
+      if (!bindingStatus?.capabilityState.tool_execution) {
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          content:
+            'Tool inventory is unavailable for this binding. This chat is not using a tool-capable Stallion agent runtime.',
         });
         autocomplete.closeAll();
         updateChat(sessionId, { input: '' });

@@ -2,36 +2,40 @@
  * Provider registry — generic workspace-scoped store with backward-compat wrappers
  */
 
-import { execSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { resolveHomeDir } from '../utils/paths.js';
+import type { ProviderKind } from '@stallion-ai/contracts/provider';
+import type { ProviderAdapterShape } from './adapter-shape.js';
 import {
+  BuiltinIntegrationRegistryProvider,
   DefaultAgentRegistryProvider,
   DefaultAuthProvider,
   DefaultBrandingProvider,
-  DefaultIntegrationRegistryProvider,
   DefaultSettingsProvider,
   DefaultUserDirectoryProvider,
   DefaultUserIdentityProvider,
 } from './defaults.js';
+import { createIntegrationRegistryProvider } from './integration-registry-provider.js';
 import type {
+  IACPConnectionRegistryProvider,
   IAgentRegistryProvider,
   IAuthProvider,
   IBrandingProvider,
   IIntegrationRegistryProvider,
+  INotificationProvider,
   IPluginRegistryProvider,
+  IProviderAdapterRegistry,
   ISettingsProvider,
   ISkillRegistryProvider,
   IUserDirectoryProvider,
   IUserIdentityProvider,
-} from './types.js';
+} from './provider-interfaces.js';
+import { PROVIDER_TYPE_META } from './provider-interfaces.js';
 
 // ── Generic Store ──────────────────────────────────────
 
 interface ProviderEntry {
   provider: any;
   source: string;
+  builtin: boolean;
 }
 
 // type -> workspace -> entry  (workspace '*' = global)
@@ -43,25 +47,20 @@ const additiveStore = new Map<string, ProviderEntry[]>();
 export function registerProvider(
   type: string,
   provider: any,
-  opts?: { layout?: string; source?: string },
+  opts?: { layout?: string; source?: string; builtin?: boolean },
 ): void {
   const ws = opts?.layout ?? '*';
   const source = opts?.source ?? 'unknown';
-  // For additive types, push to array
-  if (
-    type === 'pluginRegistry' ||
-    type === 'agentRegistry' ||
-    type === 'integrationRegistry' ||
-    type === 'notification' ||
-    type === 'skillRegistry'
-  ) {
+  const builtin = opts?.builtin ?? false;
+  // For additive types, push to array.
+  if (PROVIDER_TYPE_META[type] === 'additive') {
     if (!additiveStore.has(type)) additiveStore.set(type, []);
-    additiveStore.get(type)!.push({ provider, source });
+    additiveStore.get(type)!.push({ provider, source, builtin });
     return;
   }
   // Singleton types
   if (!store.has(type)) store.set(type, new Map());
-  store.get(type)!.set(ws, { provider, source });
+  store.get(type)!.set(ws, { provider, source, builtin });
 }
 
 export function getProvider<T>(type: string, layout?: string): T | null {
@@ -88,6 +87,70 @@ export function listProviders(type: string): ProviderEntry[] {
 export function clearAll(): void {
   store.clear();
   additiveStore.clear();
+}
+
+/**
+ * Clear plugin-provided entries only, preserving built-in registrations
+ * (e.g. provider adapters registered during core initialization).
+ */
+export function clearPluginProviders(): void {
+  store.clear();
+  for (const [type, entries] of additiveStore) {
+    const builtIn = entries.filter((entry) => entry.builtin);
+    if (builtIn.length > 0) additiveStore.set(type, builtIn);
+    else additiveStore.delete(type);
+  }
+}
+
+// ── Provider Adapters ──────────────────────────────────
+
+export function registerProviderAdapter(adapter: ProviderAdapterShape): void {
+  const existing = additiveStore.get('providerAdapter') ?? [];
+  additiveStore.set(
+    'providerAdapter',
+    existing.filter(
+      (entry) =>
+        (entry.provider as ProviderAdapterShape).provider !== adapter.provider,
+    ),
+  );
+  registerProvider('providerAdapter', adapter, {
+    source: adapter.provider,
+    builtin: adapter.metadata.builtin ?? false,
+  });
+}
+
+export function registerProviderAdapters(
+  adapters: ProviderAdapterShape[],
+): void {
+  for (const adapter of adapters) {
+    registerProviderAdapter(adapter);
+  }
+}
+
+export function getProviderAdapters(): ProviderAdapterShape[] {
+  return listProviders('providerAdapter').map(
+    (entry) => entry.provider as ProviderAdapterShape,
+  );
+}
+
+export function getProviderAdapter(
+  provider: ProviderKind,
+): ProviderAdapterShape | undefined {
+  return getProviderAdapters().find((adapter) => adapter.provider === provider);
+}
+
+export function createProviderAdapterRegistry(): IProviderAdapterRegistry {
+  return {
+    register(adapter) {
+      registerProviderAdapter(adapter);
+    },
+    get(provider) {
+      return getProviderAdapter(provider);
+    },
+    list() {
+      return getProviderAdapters();
+    },
+  };
 }
 
 // ── Auth ───────────────────────────────────────────────
@@ -151,138 +214,26 @@ export function registerIntegrationRegistryProvider(
   registerProvider('integrationRegistry', provider);
 }
 
+export function registerACPConnectionRegistryProvider(
+  provider: IACPConnectionRegistryProvider,
+  source = provider.id ?? 'acpConnectionRegistry',
+  builtin = false,
+) {
+  registerProvider('acpConnectionRegistry', provider, { source, builtin });
+}
+
 export function getIntegrationRegistryProvider(): IIntegrationRegistryProvider {
   const entries = listProviders('integrationRegistry');
-  if (entries.length === 0) return new DefaultIntegrationRegistryProvider();
-
   const providers = entries.map(
-    (e) => e.provider as IIntegrationRegistryProvider,
+    (entry) => entry.provider as IIntegrationRegistryProvider,
   );
-
-  // Scan on-disk integrations (plugin-bundled + manually added)
-  function readDiskIntegrations(): import('@stallion-ai/shared').RegistryItem[] {
-    const dir = join(resolveHomeDir(), 'integrations');
-    if (!existsSync(dir)) return [];
-    const items: import('@stallion-ai/shared').RegistryItem[] = [];
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const defPath = join(dir, entry.name, 'integration.json');
-      if (!existsSync(defPath)) continue;
-      try {
-        const def = JSON.parse(readFileSync(defPath, 'utf-8'));
-        let commandExists = false;
-        if (def.command) {
-          try {
-            const cmd =
-              process.platform === 'win32'
-                ? `where ${def.command}`
-                : `which ${def.command}`;
-            execSync(cmd, { stdio: 'pipe', windowsHide: true });
-            commandExists = true;
-          } catch (e) {
-            console.debug('Command not found for integration:', def.command, e);
-          }
-        }
-        items.push({
-          id: def.id || entry.name,
-          displayName: def.displayName || entry.name,
-          description: def.description || '',
-          installed: true,
-          status: commandExists ? 'connected' : 'missing binary',
-        });
-      } catch (e) {
-        console.debug('Failed to read integration definition:', entry.name, e);
-      }
-    }
-    return items;
+  if (entries.length === 0) {
+    return createIntegrationRegistryProvider([
+      new BuiltinIntegrationRegistryProvider(),
+    ]);
   }
-
-  return {
-    async listAvailable() {
-      const results = await Promise.all(
-        entries.map(async (e) => {
-          const items = await (
-            e.provider as IIntegrationRegistryProvider
-          ).listAvailable();
-          return items.map((item) => ({ ...item, source: e.source }));
-        }),
-      );
-      // Merge disk integrations first (they take priority as "installed")
-      const diskItems = readDiskIntegrations();
-      const seen = new Set<string>();
-      const merged: import('@stallion-ai/shared').RegistryItem[] = [];
-      for (const item of diskItems) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-      for (const item of results.flat()) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-      return merged;
-    },
-    async listInstalled() {
-      const results = await Promise.all(
-        providers.map((p) => p.listInstalled()),
-      );
-      const diskItems = readDiskIntegrations();
-      const seen = new Set<string>();
-      const merged: import('@stallion-ai/shared').RegistryItem[] = [];
-      for (const item of diskItems) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-      for (const item of results.flat()) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-      return merged;
-    },
-    async install(id) {
-      for (const p of providers) {
-        const result = await p.install(id);
-        if (result.success) return result;
-      }
-      return { success: false, message: `No provider could install ${id}` };
-    },
-    async uninstall(id) {
-      for (const p of providers) {
-        const result = await p.uninstall(id);
-        if (result.success) return result;
-      }
-      return { success: false, message: `No provider could uninstall ${id}` };
-    },
-    async getToolDef(id) {
-      for (const p of providers) {
-        const def = await p.getToolDef(id);
-        if (def) return def;
-      }
-      return null;
-    },
-    async sync() {
-      await Promise.all(providers.map((p) => p.sync()));
-    },
-    async installByCommand(command) {
-      for (const p of providers) {
-        if (p.installByCommand) {
-          const result = await p.installByCommand(command);
-          if (result.success) return result;
-        }
-      }
-      return {
-        success: false,
-        message: `No provider could install command ${command}`,
-      };
-    },
-  };
+  providers.push(new BuiltinIntegrationRegistryProvider());
+  return createIntegrationRegistryProvider(providers);
 }
 
 // ── Skill Registry ─────────────────────────────────────
@@ -332,10 +283,10 @@ export function getPluginRegistryProviders(): {
 // ── Cross-Provider Prerequisites ───────────────────────
 
 export async function getAllPrerequisites(): Promise<
-  Array<import('@stallion-ai/shared').Prerequisite & { source: string }>
+  Array<import('@stallion-ai/contracts/tool').Prerequisite & { source: string }>
 > {
   const results: Array<
-    import('@stallion-ai/shared').Prerequisite & { source: string }
+    import('@stallion-ai/contracts/tool').Prerequisite & { source: string }
   > = [];
 
   // Walk singleton providers
@@ -394,8 +345,6 @@ export function getSettingsProvider(): ISettingsProvider {
 }
 
 // ── Notification ────────────────────────────────────────
-
-import type { INotificationProvider } from './types.js';
 
 export function registerNotificationProvider(
   provider: INotificationProvider,

@@ -1,28 +1,20 @@
-export interface AgentQuickPrompt {
-  id: string;
-  label: string;
-  prompt: string;
-}
+import type {
+  AgentExecutionConfig,
+  AgentUIConfig,
+  SlashCommand,
+} from '@stallion-ai/contracts/agent';
+import type { ProviderKind } from '@stallion-ai/contracts/provider';
+import type { UIBlock } from '@stallion-ai/contracts/ui-block';
+import type { PlanArtifact } from './utils/planArtifacts';
 
-export interface SlashCommandParam {
-  name: string;
-  description?: string;
-  required?: boolean;
-  default?: string;
-}
-
-export interface SlashCommand {
-  name: string;
-  description?: string;
-  prompt: string;
-  params?: SlashCommandParam[];
-}
-
-export interface AgentUIConfig {
-  component?: string;
-  quickPrompts?: AgentQuickPrompt[];
-  workflowShortcuts?: string[];
-}
+export type {
+  LayoutAction,
+  LayoutDefinition,
+  LayoutDefinitionMetadata,
+  LayoutPrompt,
+  LayoutTab,
+} from '@stallion-ai/contracts/layout';
+export type { WorkflowMetadata } from '@stallion-ai/contracts/runtime';
 
 export interface AgentCommands {
   [commandName: string]: SlashCommand;
@@ -44,6 +36,7 @@ export interface AgentSummary {
     autoApprove?: string[];
     aliases?: Record<string, string>;
   };
+  execution?: AgentExecutionConfig;
   workflowWarnings?: string[];
   // ACP agent capabilities
   supportsAttachments?: boolean;
@@ -68,12 +61,14 @@ export interface ChatMessage {
   timestamp?: number;
   traceId?: string;
   contentParts?: Array<{
-    type: 'text' | 'image' | 'file' | 'tool' | 'reasoning';
+    type: 'text' | 'image' | 'file' | 'tool' | 'reasoning' | 'ui-block';
     content?: string;
     image?: string;
     mediaType?: string;
     url?: string;
     tool?: any;
+    uiBlock?: UIBlock;
+    toolCallId?: string;
   }>;
   attachments?: FileAttachment[];
   toolCalls?: Array<{
@@ -84,11 +79,6 @@ export interface ChatMessage {
     state?: string;
     error?: string;
   }>;
-}
-
-export interface WorkflowMetadata {
-  id: string;
-  label: string;
 }
 
 export type ChatSessionSource = 'manual' | 'prompt' | 'workflow';
@@ -113,12 +103,25 @@ export interface ChatSession {
   createdAt: number;
   updatedAt: number;
   hasUnread: boolean;
+  provider?: ProviderKind;
+  providerOptions?: Record<string, unknown>;
   model?: string;
+  orchestrationProvider?: ProviderKind;
+  orchestrationModel?: string;
+  orchestrationStatus?: string;
   inputHistory: string[];
   abortController?: AbortController;
   projectSlug?: string;
   projectName?: string;
   focusDirectoryId?: string;
+  executionMode?: 'runtime' | 'provider-managed';
+  executionScope?: 'project' | 'global';
+  runtimeConnectionId?: string;
+  providerId?: string;
+  currentModeId?: string | null;
+  planArtifact?: PlanArtifact | null;
+  pendingApprovals?: string[];
+  isProcessingStep?: boolean;
 }
 
 export interface Tool {
@@ -143,30 +146,43 @@ export interface WorkflowFile {
   content?: string;
 }
 
-export type { TemplateVariable } from '@stallion-ai/shared';
-export type AppConfig = Partial<import('@stallion-ai/shared').AppConfig>;
+export type { TemplateVariable } from '@stallion-ai/contracts/config';
+export type AppConfig = Partial<
+  import('@stallion-ai/contracts/config').AppConfig
+>;
 
 export type NavigationView =
-  | { type: 'standalone-layout' }
   | { type: 'agents' }
   | { type: 'agent-detail'; slug: string }
   | { type: 'agent-new' }
   | {
       type: 'agent-edit';
       slug: string;
-      initialTab?: 'basic' | 'model' | 'tools' | 'commands';
+      initialTab?:
+        | 'basic'
+        | 'model'
+        | 'tools'
+        | 'commands'
+        | 'skills'
+        | 'runtime'
+        | 'connection';
     }
   | { type: 'agent-tools'; slug: string }
   | { type: 'workflows'; slug: string }
   | { type: 'skills' }
   | { type: 'prompts' }
+  | { type: 'playbooks' }
   | { type: 'connections' }
   | { type: 'connections-providers' }
   | { type: 'connections-provider-edit'; id: string }
+  | { type: 'connections-runtimes' }
+  | { type: 'connections-runtime-edit'; id: string }
+  | { type: 'connections-acp' }
   | { type: 'connections-tools' }
   | { type: 'connections-tool-edit'; id: string }
   | { type: 'connections-knowledge' }
   | { type: 'plugins' }
+  | { type: 'registry'; tab?: 'agents' | 'skills' | 'integrations' | 'plugins' }
   | { type: 'monitoring' }
   | { type: 'schedule' }
   | { type: 'settings' }
@@ -175,58 +191,6 @@ export type NavigationView =
   | { type: 'project'; slug: string }
   | { type: 'project-new' }
   | { type: 'project-edit'; slug: string }
-  | { type: 'layout'; projectSlug: string; layoutSlug: string }
-  | { type: 'layouts' }
-  | { type: 'layout-new' }
-  | { type: 'layout-edit'; slug: string };
+  | { type: 'layout'; projectSlug: string; layoutSlug: string };
 
 export type DockMode = 'bottom' | 'right' | 'bottom-inline';
-
-// Workspace/Layout types — kept for backward compat with plugins that import from here
-export interface LayoutPrompt {
-  id: string;
-  label: string;
-  prompt: string;
-  agent?: string;
-}
-
-export interface LayoutAction {
-  type: 'prompt' | 'inline-prompt' | 'external' | 'internal';
-  label: string;
-  icon?: string;
-  agent?: string;
-  data: string;
-}
-
-export interface LayoutTab {
-  id: string;
-  label: string;
-  component: string;
-  icon?: string;
-  description?: string;
-  actions?: LayoutAction[];
-  prompts?: (LayoutAction | LayoutPrompt)[];
-}
-
-export interface StandaloneLayoutConfig {
-  name: string;
-  slug: string;
-  icon?: string;
-  description?: string;
-  plugin?: string;
-  requiredProviders?: string[];
-  availableAgents?: string[];
-  defaultAgent?: string;
-  tabs: LayoutTab[];
-  actions?: LayoutAction[];
-  globalPrompts?: LayoutPrompt[];
-}
-
-export interface StandaloneLayoutMetadata {
-  slug: string;
-  name: string;
-  icon?: string;
-  description?: string;
-  plugin?: string;
-  tabCount: number;
-}

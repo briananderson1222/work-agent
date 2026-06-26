@@ -4,13 +4,13 @@ import { pluginRegistry } from '../core/PluginRegistry';
 import type {
   AgentQuickPrompt,
   AgentSummary,
+  LayoutDefinition,
   LayoutTab,
-  StandaloneLayoutConfig,
 } from '../types';
 
 export interface AgentLayoutProps {
   agent?: AgentSummary;
-  layout?: StandaloneLayoutConfig;
+  layout?: LayoutDefinition;
   activeTab?: LayoutTab;
   onLaunchPrompt?: (prompt: AgentQuickPrompt) => void;
   onLaunchWorkflow?: (workflowId: string) => void;

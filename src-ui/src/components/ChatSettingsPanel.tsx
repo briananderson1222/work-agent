@@ -13,6 +13,8 @@ interface ChatSettingsPanelProps {
   setShowToolDetails: (show: boolean) => void;
   dockMode: DockMode;
   onDockModeChange: (mode: DockMode) => void;
+  autoHideEnabled: boolean;
+  setAutoHideEnabled: (v: boolean) => void;
 }
 
 const DOCK_MODE_OPTIONS: { value: DockMode; label: string; desc: string }[] = [
@@ -33,6 +35,8 @@ export function ChatSettingsPanel({
   setShowToolDetails,
   dockMode,
   onDockModeChange,
+  autoHideEnabled,
+  setAutoHideEnabled,
 }: ChatSettingsPanelProps) {
   if (!isOpen) return null;
 
@@ -71,9 +75,8 @@ export function ChatSettingsPanel({
               A−
             </button>
             <button
-              className="chat-settings-modal__btn"
+              className={`chat-settings-modal__btn${chatFontSize === defaultFontSize ? ' chat-settings-modal__btn--muted' : ''}`}
               onClick={() => setChatFontSize(() => defaultFontSize)}
-              style={{ opacity: chatFontSize === defaultFontSize ? 0.5 : 1 }}
             >
               A
             </button>
@@ -116,6 +119,20 @@ export function ChatSettingsPanel({
           </label>
           <p className="chat-settings-modal__hint">
             Allow expanding tool calls to view arguments and results
+          </p>
+        </div>
+
+        <div className="chat-settings-modal__section">
+          <label className="chat-settings-modal__checkbox">
+            <Toggle
+              checked={autoHideEnabled}
+              onChange={setAutoHideEnabled}
+              size="sm"
+            />
+            <span>Auto-hide dock</span>
+          </label>
+          <p className="chat-settings-modal__hint">
+            Collapse dock after 5 seconds of inactivity
           </p>
         </div>
 

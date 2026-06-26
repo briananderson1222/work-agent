@@ -1,8 +1,20 @@
-import { useQueryClient } from '@tanstack/react-query';
+import {
+  useCreateProjectLayoutMutation,
+  useCreateProjectMutation,
+  useFileSystemBrowseQuery,
+  useTemplatesQuery,
+} from '@stallion-ai/sdk';
 import { useEffect, useState } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { PathAutocomplete } from './PathAutocomplete';
+import {
+  getWorkingDirectoryLeaf,
+  inferProjectIconFromPath,
+  inferProjectNameFromPath,
+  normalizeWorkingDirectory,
+} from './project-form-utils';
+import './NewProjectModal.css';
 
 export interface NewProjectModalProps {
   isOpen: boolean;
@@ -19,24 +31,38 @@ function slugify(name: string) {
 export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
   const { apiBase } = useApiBase();
   const { setProject } = useNavigation();
-  const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [directory, setDirectory] = useState('');
+  const [nameTouched, setNameTouched] = useState(false);
+  const [iconTouched, setIconTouched] = useState(false);
   const [addCodingLayout, setAddCodingLayout] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('');
-  const [templates, setTemplates] = useState<
-    Array<{
+  const normalizedDirectory = normalizeWorkingDirectory(directory);
+  const derivedName = inferProjectNameFromPath(normalizedDirectory);
+  const directoryLeaf = getWorkingDirectoryLeaf(normalizedDirectory);
+  const [error, setError] = useState<string | null>(null);
+  const createProjectMutation = useCreateProjectMutation();
+  const createProjectLayoutMutation = useCreateProjectLayoutMutation();
+  const { data: templates = [] } = useTemplatesQuery(undefined, {
+    enabled: isOpen,
+  }) as {
+    data?: Array<{
       id: string;
       name: string;
       icon?: string;
       type: string;
       description?: string;
-    }>
-  >([]);
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+      config?: Record<string, unknown>;
+    }>;
+  };
+  const { refetch: validateDirectory } = useFileSystemBrowseQuery(
+    normalizedDirectory || undefined,
+    { enabled: false },
+  );
+  const submitting =
+    createProjectMutation.isPending || createProjectLayoutMutation.isPending;
 
   useEffect(() => {
     if (!isOpen) {
@@ -44,19 +70,40 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
       setIcon('');
       setDescription('');
       setDirectory('');
+      setNameTouched(false);
+      setIconTouched(false);
       setAddCodingLayout(false);
       setSelectedTemplate('');
       setError(null);
-      setSubmitting(false);
-    } else {
-      fetch(`${apiBase}/api/templates`)
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.success) setTemplates(d.data ?? []);
-        })
-        .catch(() => {});
     }
-  }, [isOpen, apiBase]);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || nameTouched) return;
+    setName(derivedName);
+  }, [derivedName, isOpen, nameTouched]);
+
+  useEffect(() => {
+    if (!isOpen || iconTouched) return;
+
+    if (!normalizedDirectory) {
+      setIcon('');
+      return;
+    }
+
+    let cancelled = false;
+    const timeoutId = window.setTimeout(async () => {
+      const result = await validateDirectory();
+      if (cancelled) return;
+      const entries = result.data?.entries ?? [];
+      setIcon(inferProjectIconFromPath(normalizedDirectory, entries));
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [iconTouched, isOpen, normalizedDirectory, validateDirectory]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,45 +118,35 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
-    setSubmitting(true);
+    const resolvedName = name.trim() || derivedName;
+    if (!resolvedName) return;
     setError(null);
     try {
-      const dir = directory.trim().replace(/\/+$/, '');
+      const dir = normalizedDirectory;
       if (dir) {
-        const check = await fetch(
-          `${apiBase}/api/fs/browse?path=${encodeURIComponent(dir)}`,
-        );
-        if (!check.ok) throw new Error(`Directory not found: ${dir}`);
+        const result = await validateDirectory();
+        if (result.error) {
+          throw result.error;
+        }
       }
-      const body = {
-        name: name.trim(),
-        slug: slugify(name.trim()),
+      const project = await createProjectMutation.mutateAsync({
+        name: resolvedName,
+        slug: slugify(resolvedName),
         icon: icon.trim() || undefined,
         description: description.trim() || undefined,
         workingDirectory: dir || undefined,
-      };
-      const res = await fetch(`${apiBase}/api/projects`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
       });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Create failed');
 
-      const projectSlug = json.data.slug;
+      const projectSlug = project.slug;
 
       if (addCodingLayout && dir) {
-        await fetch(`${apiBase}/api/projects/${projectSlug}/layouts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'coding',
-            name: 'Code',
-            slug: 'code',
-            icon: '🔧',
-            config: { workingDirectory: dir },
-          }),
+        await createProjectLayoutMutation.mutateAsync({
+          projectSlug,
+          type: 'coding',
+          name: 'Coding',
+          slug: 'coding',
+          icon: '🔧',
+          config: { workingDirectory: dir },
         });
       }
 
@@ -117,151 +154,165 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
       if (selectedTemplate) {
         const tmpl = templates.find((t) => t.id === selectedTemplate);
         if (tmpl) {
-          await fetch(`${apiBase}/api/projects/${projectSlug}/layouts`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: tmpl.type,
-              name: tmpl.name,
-              slug: tmpl.name
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, ''),
-              icon: tmpl.icon,
-              config: (tmpl as any).config ?? {},
-            }),
+          await createProjectLayoutMutation.mutateAsync({
+            projectSlug,
+            type: tmpl.type,
+            name: tmpl.name,
+            slug: tmpl.name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-|-$/g, ''),
+            icon: tmpl.icon,
+            config: tmpl.config ?? {},
           });
         }
       }
 
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
       setProject(projectSlug);
       onClose();
     } catch (err: any) {
       setError(err.message);
-    } finally {
-      setSubmitting(false);
     }
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2000,
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          background: 'var(--bg-primary)',
-          border: '1px solid var(--border-primary)',
-          borderRadius: '12px',
-          width: '90%',
-          maxWidth: '500px',
-          padding: '24px',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3
-          style={{
-            margin: '0 0 20px',
-            fontSize: '16px',
-            fontWeight: 700,
-            color: 'var(--text-primary)',
-          }}
-        >
-          New Project
-        </h3>
+    <div className="new-project-modal__overlay" onClick={onClose}>
+      <div className="new-project-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="new-project-modal__header">
+          <div>
+            <p className="new-project-modal__eyebrow">Project Setup</p>
+            <h3 className="new-project-modal__title">New Project</h3>
+            <p className="new-project-modal__subtitle">
+              Start with the workspace folder. The project name follows the
+              selected path until you edit it, and the icon gets a best-effort
+              suggestion from the folder shape.
+            </p>
+          </div>
+          <button
+            className="new-project-modal__close"
+            onClick={onClose}
+            type="button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
 
-        <form onSubmit={handleCreate}>
-          <div className="editor-field">
-            <label className="editor-label">Name *</label>
-            <input
-              className="editor-input"
-              type="text"
-              value={name}
-              placeholder="My Project"
-              autoFocus
-              required
-              onChange={(e) => setName(e.target.value)}
-            />
+        <form className="new-project-modal__form" onSubmit={handleCreate}>
+          <div className="new-project-modal__hero">
+            <section className="new-project-modal__panel new-project-modal__panel--featured">
+              <h4 className="new-project-modal__panel-title">
+                Working directory first
+              </h4>
+              <p className="new-project-modal__panel-copy">
+                Point Stallion at the folder you actually want to work in. The
+                project metadata can be refined after the path is chosen.
+              </p>
+              <div className="editor-field">
+                <label className="editor-label">
+                  Working Directory
+                  <span className="editor-hint"> optional</span>
+                </label>
+                <PathAutocomplete
+                  apiBase={apiBase}
+                  value={directory}
+                  onChange={setDirectory}
+                  placeholder="/path/to/project"
+                  className="editor-input path-autocomplete__input new-project-modal__working-dir-input"
+                />
+              </div>
+              {normalizedDirectory && (
+                <div className="new-project-modal__working-dir-meta">
+                  <span className="new-project-modal__meta-pill">
+                    leaf <code>{directoryLeaf || 'project'}</code>
+                  </span>
+                  <span className="new-project-modal__meta-pill">
+                    create as <code>{derivedName || 'Untitled'}</code>
+                  </span>
+                </div>
+              )}
+            </section>
+
+            <aside className="new-project-modal__panel">
+              <div className="new-project-modal__preview">
+                <span className="new-project-modal__preview-badge">
+                  Preview
+                </span>
+                <div className="new-project-modal__preview-card">
+                  <span className="new-project-modal__preview-icon">
+                    {icon || '📁'}
+                  </span>
+                  <div>
+                    <p className="new-project-modal__preview-name">
+                      {name || derivedName || 'Untitled Project'}
+                    </p>
+                    <p className="new-project-modal__preview-path">
+                      {normalizedDirectory ||
+                        'No working directory selected yet'}
+                    </p>
+                  </div>
+                </div>
+                <p className="new-project-modal__preview-caption">
+                  Use the suggested metadata as a starting point, then override
+                  either field if the folder name is not the right label.
+                </p>
+              </div>
+            </aside>
+          </div>
+
+          <div className="new-project-modal__section-grid">
+            <div className="editor-field">
+              <label className="editor-label">Name *</label>
+              <input
+                className="editor-input"
+                type="text"
+                value={name}
+                placeholder="My Project"
+                required
+                onChange={(e) => {
+                  setNameTouched(true);
+                  setName(e.target.value);
+                }}
+              />
+            </div>
+            <div className="editor-field">
+              <label className="editor-label">Icon</label>
+              <input
+                className="editor-input new-project-modal__icon-input"
+                type="text"
+                value={icon}
+                placeholder="📁"
+                onChange={(e) => {
+                  setIconTouched(true);
+                  setIcon(e.target.value);
+                }}
+              />
+            </div>
           </div>
 
           <div className="editor-field">
             <label className="editor-label">
-              Icon{' '}
-              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                (emoji, optional)
-              </span>
-            </label>
-            <input
-              className="editor-input"
-              type="text"
-              value={icon}
-              placeholder="🚀"
-              onChange={(e) => setIcon(e.target.value)}
-            />
-          </div>
-
-          <div className="editor-field">
-            <label className="editor-label">
-              Description{' '}
-              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                (optional)
-              </span>
+              Description <span className="editor-hint">optional</span>
             </label>
             <textarea
               className="editor-textarea"
               value={description}
-              placeholder="A brief description"
-              rows={2}
+              placeholder="A short note about what lives in this workspace."
+              rows={3}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <div className="editor-field">
-            <label className="editor-label">
-              Working Directory{' '}
-              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                (optional)
-              </span>
-            </label>
-            <PathAutocomplete
-              apiBase={apiBase}
-              value={directory}
-              onChange={setDirectory}
-              placeholder="/path/to/project"
-            />
-          </div>
-
-          {directory.trim() && (
-            <div
-              className="editor-field"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}
-            >
+          {normalizedDirectory && (
+            <div className="new-project-modal__checkbox">
               <input
                 id="add-coding-layout"
                 type="checkbox"
                 checked={addCodingLayout}
                 onChange={(e) => setAddCodingLayout(e.target.checked)}
-                style={{ cursor: 'pointer' }}
               />
-              <label
-                htmlFor="add-coding-layout"
-                style={{
-                  fontSize: '13px',
-                  color: 'var(--text-primary)',
-                  cursor: 'pointer',
-                  margin: 0,
-                }}
-              >
-                Add Coding Layout
+              <label htmlFor="add-coding-layout">
+                Add the default coding layout for this directory
               </label>
             </div>
           )}
@@ -269,16 +320,12 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
           {templates.length > 0 && (
             <div className="editor-field">
               <label className="editor-label">
-                Layout Template{' '}
-                <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                  (optional)
-                </span>
+                Layout Template <span className="editor-hint">optional</span>
               </label>
               <select
                 className="editor-input"
                 value={selectedTemplate}
                 onChange={(e) => setSelectedTemplate(e.target.value)}
-                style={{ cursor: 'pointer' }}
               >
                 <option value="">None</option>
                 {templates.map((t) => (
@@ -292,37 +339,16 @@ export function NewProjectModal({ isOpen, onClose }: NewProjectModalProps) {
             </div>
           )}
 
-          {error && (
-            <div
-              style={{
-                marginBottom: '16px',
-                padding: '10px 14px',
-                background: 'var(--error-bg)',
-                border: '1px solid var(--error-border)',
-                borderRadius: '6px',
-                color: 'var(--error-text)',
-                fontSize: '13px',
-              }}
-            >
-              {error}
-            </div>
-          )}
+          {error && <div className="new-project-modal__error">{error}</div>}
 
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '10px',
-              marginTop: '8px',
-            }}
-          >
+          <div className="new-project-modal__actions">
             <button type="button" className="editor-btn" onClick={onClose}>
               Cancel
             </button>
             <button
               type="submit"
               className="editor-btn editor-btn--primary"
-              disabled={submitting || !name.trim()}
+              disabled={submitting || !(name.trim() || derivedName)}
             >
               {submitting ? 'Creating…' : 'Create'}
             </button>

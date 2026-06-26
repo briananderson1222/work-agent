@@ -3,7 +3,7 @@
  * Handles streaming pipeline setup, handler creation, and SSE output
  */
 
-import type { AgentSpec } from '../domain/types.js';
+import type { AgentSpec } from '@stallion-ai/contracts/agent';
 import type { ApprovalRegistry } from '../services/approval-registry.js';
 import { parseToolName } from '../utils/tool-name-normalizer.js';
 import { CompletionHandler } from './streaming/handlers/CompletionHandler.js';
@@ -87,7 +87,20 @@ export function createElicitationCallback(
       } as unknown as any);
 
       // Wait for user approval
-      return approvalRegistry.register(approvalId);
+      return approvalRegistry.register(approvalId, {
+        metadata: {
+          agentName: agentSpec.name,
+          description:
+            typeof request.toolDescription === 'string'
+              ? request.toolDescription
+              : undefined,
+          server,
+          source: 'runtime',
+          title: toolMapping?.original || toolName,
+          tool,
+          toolName,
+        },
+      });
     }
     return false;
   };

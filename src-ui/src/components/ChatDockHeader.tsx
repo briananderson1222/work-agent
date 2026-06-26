@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
+import { isSessionExecutionActive } from '../utils/execution';
 
 function useIsMobile() {
   const [m, setM] = useState(
@@ -34,6 +35,8 @@ interface ChatDockHeaderProps {
   setPreviousDockOpen: (o: boolean) => void;
   setShowChatSettings: (fn: (prev: boolean) => boolean) => void;
   focusSession: (id: string) => void;
+  isAutoHidden: boolean;
+  resetAutoHide: () => void;
 }
 
 export function ChatDockHeader({
@@ -49,6 +52,8 @@ export function ChatDockHeader({
   setPreviousDockOpen,
   setShowChatSettings,
   focusSession,
+  isAutoHidden,
+  resetAutoHide,
 }: ChatDockHeaderProps) {
   const { isDockOpen, isDockMaximized, setDockState, dockMode } =
     useNavigation();
@@ -59,7 +64,7 @@ export function ChatDockHeader({
   // On mobile, dock is always bottom-positioned regardless of dockMode
   const effectiveRight = !isMobile && dockMode === 'right';
 
-  const activeSessions = sessions.filter((s) => s.status === 'sending');
+  const activeSessions = sessions.filter((s) => isSessionExecutionActive(s));
 
   const touchStartY = useRef<number | null>(null);
   const DRAG_THRESHOLD = 8;
@@ -82,6 +87,10 @@ export function ChatDockHeader({
   );
 
   const handleHeaderClick = () => {
+    if (isAutoHidden) {
+      resetAutoHide();
+      return;
+    }
     if (isDockMaximized) {
       setDockHeight(previousDockHeight);
       setDockState(!isDockOpen, false);
@@ -128,7 +137,7 @@ export function ChatDockHeader({
           title="Chat settings"
         >
           <svg
-            style={{ width: '14px', height: '14px' }}
+            className="chat-dock__icon-svg"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -171,14 +180,7 @@ export function ChatDockHeader({
                     className="chat-dock__activity-item"
                     onClick={() => focusSession(session.id)}
                   >
-                    <span
-                      style={{
-                        flex: 1,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
+                    <span className="chat-dock__activity-label">
                       {session.title}
                     </span>
                     {idx < 9 && (
@@ -205,13 +207,15 @@ export function ChatDockHeader({
               : `Maximize (${maximizeShortcut})`
           }
         >
-          {isDockMaximized
-            ? effectiveRight
-              ? '➡'
-              : '⬇'
-            : effectiveRight
-              ? '⬅'
-              : '⬆'}
+          <span className="chat-dock__maximize-glyph" aria-hidden="true">
+            {isDockMaximized
+              ? effectiveRight
+                ? '➡'
+                : '⬇'
+              : effectiveRight
+                ? '⬅'
+                : '⬆'}
+          </span>
           <span className="chat-dock__subtitle">{maximizeShortcut}</span>
         </button>
         <button
@@ -223,18 +227,7 @@ export function ChatDockHeader({
           title={!isDockOpen ? 'Expand' : 'Collapse'}
         >
           <svg
-            style={{
-              width: '16px',
-              height: '16px',
-              transform: effectiveRight
-                ? isDockOpen
-                  ? 'rotate(270deg)'
-                  : 'rotate(90deg)'
-                : isDockOpen
-                  ? 'rotate(0deg)'
-                  : 'rotate(180deg)',
-              transition: 'transform 0.2s',
-            }}
+            className={`chat-dock__chevron-svg ${effectiveRight ? (isDockOpen ? 'is-right-open' : 'is-right-closed') : isDockOpen ? 'is-open' : 'is-closed'}`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"

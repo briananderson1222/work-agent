@@ -1,14 +1,36 @@
-import { useLayoutQuery } from '@stallion-ai/sdk';
+import type { ConnectionConfig } from '@stallion-ai/contracts/tool';
+import {
+  useModelConnectionsQuery,
+  useProjectLayoutQuery,
+  useProjectQuery,
+  useRuntimeConnectionsQuery,
+} from '@stallion-ai/sdk';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import type { AgentData } from '../contexts/AgentsContext';
+import { useConfig } from '../contexts/ConfigContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
   getRecentAgentSlugs,
   trackRecentAgent,
 } from '../hooks/useRecentAgents';
+import {
+  defaultManagedRuntimeConnection,
+  resolveGlobalProviderManagedExecution,
+  resolveProjectProviderManagedExecution,
+  supportsProviderManagedBinding,
+} from '../utils/execution';
 import { AgentIcon } from './AgentIcon';
+import {
+  buildCodingChatInitialMessage,
+  type CodingChatContextDraft,
+} from './coding-layout/chatContextDraft';
+import {
+  buildNewChatModalViewModel,
+  GLOBAL_CONTEXT,
+  getRecentAgentSlugsForContext,
+} from './new-chat-modal-utils';
 
 interface NewChatModalProps {
   agents: AgentData[];
@@ -18,32 +40,20 @@ interface NewChatModalProps {
     agent: AgentData,
     projectSlug?: string,
     projectName?: string,
+    initialMessage?: string,
   ) => void;
   onClose: () => void;
+  draftContext?: CodingChatContextDraft | null;
 }
 
 /** "Global" sentinel for the context picker */
-const GLOBAL_CONTEXT = '__global__';
-
-interface ContextOption {
-  value: string; // project slug or GLOBAL_CONTEXT
-  label: string;
-  icon?: string;
-  workingDirectory?: string;
-}
-
-interface AgentGroup {
-  label: string;
-  icon?: string;
-  agents: AgentData[];
-}
-
 export function NewChatModal({
   agents,
   projects,
   activeProjectSlug,
   onSelect,
   onClose,
+  draftContext = null,
 }: NewChatModalProps) {
   const [agentSearch, setAgentSearch] = useState('');
   const [selectedAgentIndex, setSelectedAgentIndex] = useState(0);
@@ -52,43 +62,154 @@ export function NewChatModal({
   );
   const [contextSearch, setContextSearch] = useState('');
   const [contextOpen, setContextOpen] = useState(false);
+  const [selectedDraftContextIds, setSelectedDraftContextIds] = useState<
+    string[]
+  >(() => draftContext?.items.map((item) => item.id) || []);
   const contextRef = useRef<HTMLDivElement>(null);
   const agentInputRef = useRef<HTMLInputElement>(null);
 
-  const { selectedLayout } = useNavigation();
-  const { data: layout } = useLayoutQuery(selectedLayout || '', {
-    enabled: !!selectedLayout,
-  });
+  const { selectedProject: activeLayoutProject, selectedProjectLayout } =
+    useNavigation();
+  const appConfig = useConfig();
+  const { data: layout } = useProjectLayoutQuery(
+    activeLayoutProject || '',
+    selectedProjectLayout || '',
+    {
+      enabled: !!activeLayoutProject && !!selectedProjectLayout,
+    },
+  );
+  const { data: runtimeConnections = [] } = useRuntimeConnectionsQuery() as {
+    data?: ConnectionConfig[];
+  };
+  const { data: modelConnections = [] } = useModelConnectionsQuery() as {
+    data?: ConnectionConfig[];
+  };
 
-  const isGlobal = selectedContext === GLOBAL_CONTEXT;
-  const selectedProject = projects.find((p) => p.slug === selectedContext);
-
-  // Build context options: Global + all projects
-  const contextOptions = useMemo<ContextOption[]>(() => {
-    const opts: ContextOption[] = [
-      { value: GLOBAL_CONTEXT, label: 'Global', icon: '🌐' },
-    ];
-    for (const p of projects) {
-      opts.push({
-        value: p.slug,
-        label: p.name,
-        icon: p.icon || '📁',
-        workingDirectory: p.workingDirectory,
-      });
-    }
-    return opts;
-  }, [projects]);
-
-  const filteredContextOptions = useMemo(() => {
-    if (!contextSearch) return contextOptions;
-    const q = contextSearch.toLowerCase();
-    return contextOptions.filter((o) => o.label.toLowerCase().includes(q));
-  }, [contextOptions, contextSearch]);
-
-  const currentContextOption = contextOptions.find(
-    (o) => o.value === selectedContext,
+  // Fetch project config for agent scoping
+  const selectedProjectSlug =
+    selectedContext !== GLOBAL_CONTEXT ? selectedContext : null;
+  const { data: selectedProjectConfig } = useProjectQuery(
+    selectedProjectSlug ?? '',
+    {
+      enabled: !!selectedProjectSlug,
+    },
+  ) as {
+    data?: {
+      agents?: string[];
+      defaultProviderId?: string;
+      defaultModel?: string;
+    };
+  };
+  const projectAgentFilter = selectedProjectConfig?.agents;
+  const globalProviderManagedExecution = useMemo(
+    () => resolveGlobalProviderManagedExecution(appConfig, modelConnections),
+    [appConfig, modelConnections],
+  );
+  const providerManagedExecution = useMemo(
+    () =>
+      selectedProjectSlug
+        ? (resolveProjectProviderManagedExecution(
+            selectedProjectConfig,
+            modelConnections,
+          ) ?? globalProviderManagedExecution)
+        : globalProviderManagedExecution,
+    [
+      globalProviderManagedExecution,
+      modelConnections,
+      selectedProjectConfig,
+      selectedProjectSlug,
+    ],
+  );
+  const managedRuntime = useMemo(
+    () => defaultManagedRuntimeConnection(runtimeConnections),
+    [runtimeConnections],
   );
 
+  const modalAgents = useMemo(() => {
+    if (!providerManagedExecution) {
+      return agents;
+    }
+    return agents.map((agent) =>
+      agent.slug === 'default' && supportsProviderManagedBinding(agent)
+        ? {
+            ...agent,
+            execution: {
+              runtimeConnectionId:
+                agent.execution?.runtimeConnectionId || managedRuntime?.id,
+              modelId: agent.execution?.modelId ?? null,
+              runtimeOptions: {
+                ...(agent.execution?.runtimeOptions ?? {}),
+                executionMode: 'provider-managed',
+                executionScope: providerManagedExecution.executionScope,
+                providerId: providerManagedExecution.providerId,
+                providerKind: providerManagedExecution.provider,
+                displayModel: providerManagedExecution.model,
+              },
+            },
+            model: providerManagedExecution.model,
+          }
+        : agent,
+    );
+  }, [agents, managedRuntime?.id, providerManagedExecution]);
+
+  const providerManagedAgentSlugs = useMemo(() => {
+    if (!providerManagedExecution) {
+      return [];
+    }
+    return modalAgents
+      .filter(
+        (agent) =>
+          agent.execution?.runtimeOptions?.executionMode === 'provider-managed',
+      )
+      .map((agent) => agent.slug);
+  }, [modalAgents, providerManagedExecution]);
+
+  const activeChatsSnapshot = activeChatsStore.getSnapshot();
+
+  const viewModel = useMemo(
+    () =>
+      buildNewChatModalViewModel({
+        agents: modalAgents,
+        projects,
+        runtimeConnections,
+        selectedContext,
+        contextSearch,
+        agentSearch,
+        selectedProjectAgentFilter: projectAgentFilter,
+        layoutAvailableAgents: layout?.availableAgents || [],
+        layoutName: layout?.name,
+        layoutIcon: layout?.icon,
+        providerManagedAgentSlugs,
+        recentSlugs: getRecentAgentSlugsForContext(
+          activeChatsSnapshot,
+          selectedContext,
+          getRecentAgentSlugs(),
+        ),
+      }),
+    [
+      activeChatsSnapshot,
+      agentSearch,
+      modalAgents,
+      contextSearch,
+      layout?.availableAgents,
+      layout?.icon,
+      layout?.name,
+      projectAgentFilter,
+      projects,
+      providerManagedAgentSlugs,
+      runtimeConnections,
+      selectedContext,
+    ],
+  );
+  const {
+    isGlobal,
+    selectedProject,
+    currentContextOption,
+    filteredContextOptions,
+    groups,
+    flatList,
+    compatibilityMessage,
+  } = viewModel;
   // Close context dropdown on outside click
   useEffect(() => {
     if (!contextOpen) return;
@@ -105,102 +226,28 @@ export function NewChatModal({
     if (!contextOpen) agentInputRef.current?.focus();
   }, [contextOpen]);
 
-  const wsAgentSlugs = useMemo(
-    () => new Set(layout?.availableAgents || []),
-    [layout],
-  );
-
-  const { groups, flatList } = useMemo(() => {
-    const filtered = (agents || []).filter(
-      (a) =>
-        a.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
-        a.slug.toLowerCase().includes(agentSearch.toLowerCase()),
+  useEffect(() => {
+    setSelectedDraftContextIds(
+      draftContext?.items.map((item) => item.id) || [],
     );
-
-    const isLayoutAgent = (a: AgentData) => {
-      if (a.source === 'acp') return false;
-      if (wsAgentSlugs.has(a.slug)) return true;
-      if (a.slug.includes(':')) return true;
-      return false;
-    };
-
-    const wsAgents = filtered.filter((a) => isLayoutAgent(a));
-    const globalAgents = filtered.filter(
-      (a) => a.source !== 'acp' && !isLayoutAgent(a),
-    );
-    const acpAgents = filtered.filter((a) => a.source === 'acp');
-
-    // Group ACP agents by connectionName
-    const acpGroups = new Map<string, AgentData[]>();
-    for (const a of acpAgents) {
-      const conn = (a as any).connectionName || 'ACP';
-      if (!acpGroups.has(conn)) acpGroups.set(conn, []);
-      acpGroups.get(conn)!.push(a);
-    }
-
-    // Recent: from active chats + localStorage, scoped to selected context
-    const recentSlugs = getRecentForContext(selectedContext);
-    const recentAgents = agentSearch
-      ? []
-      : (recentSlugs
-          .map((s) => filtered.find((a) => a.slug === s))
-          .filter(Boolean) as AgentData[]);
-    const recentSet = new Set(recentSlugs);
-
-    const groups: AgentGroup[] = [];
-
-    if (recentAgents.length > 0)
-      groups.push({ label: 'Recent', icon: '🕐', agents: recentAgents });
-
-    const showLayoutAgents =
-      isGlobal || (selectedProject?.layoutCount ?? 0) > 0;
-
-    const wsName = layout?.name;
-    if (showLayoutAgents && wsAgents.length > 0)
-      groups.push({
-        label: wsName || 'Layout',
-        icon: layout?.icon,
-        agents: wsAgents.filter((a) => !recentSet.has(a.slug) || !!agentSearch),
-      });
-
-    for (const [conn, connAgents] of acpGroups) {
-      const visible = connAgents.filter(
-        (a) => !recentSet.has(a.slug) || !!agentSearch,
-      );
-      if (visible.length > 0)
-        groups.push({ label: conn, icon: '🔌', agents: visible });
-    }
-
-    if (globalAgents.length > 0)
-      groups.push({
-        label: 'Global',
-        icon: '🌐',
-        agents: globalAgents.filter(
-          (a) => !recentSet.has(a.slug) || !!agentSearch,
-        ),
-      });
-
-    const flatList = groups
-      .filter((g) => g.agents.length > 0)
-      .flatMap((g) => g.agents);
-    return { groups: groups.filter((g) => g.agents.length > 0), flatList };
-  }, [
-    agents,
-    agentSearch,
-    wsAgentSlugs,
-    layout?.icon,
-    layout?.name,
-    selectedContext,
-    isGlobal,
-    selectedProject?.layoutCount,
-  ]);
+  }, [draftContext]);
 
   const handleSelect = (agent: AgentData) => {
     trackRecentAgent(agent.slug);
+    const draftItems =
+      draftContext?.items.filter((item) =>
+        selectedDraftContextIds.includes(item.id),
+      ) || [];
+    const initialMessage = buildCodingChatInitialMessage(draftItems);
     if (isGlobal) {
-      onSelect(agent);
+      onSelect(agent, undefined, undefined, initialMessage || undefined);
     } else if (selectedProject) {
-      onSelect(agent, selectedProject.slug, selectedProject.name);
+      onSelect(
+        agent,
+        selectedProject.slug,
+        selectedProject.name,
+        initialMessage || undefined,
+      );
     }
   };
 
@@ -318,9 +365,56 @@ export function NewChatModal({
             autoFocus
             className="new-chat-modal__search"
           />
+
+          {draftContext && draftContext.items.length > 0 && (
+            <div className="new-chat-modal__draft-context">
+              <div className="new-chat-modal__draft-context-title">
+                {draftContext.title}
+              </div>
+              <div className="new-chat-modal__draft-context-desc">
+                {draftContext.description}
+              </div>
+              <div className="new-chat-modal__draft-context-items">
+                {draftContext.items.map((item) => {
+                  const selected = selectedDraftContextIds.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`new-chat-modal__draft-chip${selected ? ' new-chat-modal__draft-chip--selected' : ''}`}
+                      onClick={() =>
+                        setSelectedDraftContextIds((current) =>
+                          current.includes(item.id)
+                            ? current.filter((value) => value !== item.id)
+                            : [...current, item.id],
+                        )
+                      }
+                    >
+                      <span className="new-chat-modal__draft-chip-label">
+                        {item.label}
+                      </span>
+                      <span className="new-chat-modal__draft-chip-detail">
+                        {item.detail}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="new-chat-modal__list">
+          {compatibilityMessage && (
+            <div className="new-chat-modal__compat-warning">
+              ⚠ {compatibilityMessage}
+            </div>
+          )}
+          {flatList.length === 0 && (
+            <div className="new-chat-modal__group-label">
+              No chat-capable agents or runtimes are ready.
+            </div>
+          )}
           {groups.map((group, gi) => (
             <React.Fragment key={group.label}>
               <div
@@ -364,37 +458,6 @@ function CwdBreadcrumb({ path }: { path: string }) {
       <span className="new-chat-modal__dir-leaf">{leaf}</span>
     </>
   );
-}
-
-/** Get recent agent slugs, optionally scoped to a project context */
-function getRecentForContext(context: string): string[] {
-  // From active chats
-  const chats = activeChatsStore.getSnapshot();
-  const slugs: string[] = [];
-  const isGlobal = context === GLOBAL_CONTEXT;
-
-  const entries = Object.values(chats)
-    .filter((c: any) => {
-      if (!c.agentSlug || !c.messages?.length) return false;
-      if (isGlobal) return !c.projectSlug;
-      return c.projectSlug === context;
-    })
-    .sort((a: any, b: any) => (b.lastActivity || 0) - (a.lastActivity || 0));
-
-  for (const chat of entries) {
-    if (!slugs.includes((chat as any).agentSlug))
-      slugs.push((chat as any).agentSlug);
-    if (slugs.length >= 3) break;
-  }
-
-  // Supplement from localStorage
-  const stored = getRecentAgentSlugs();
-  for (const s of stored) {
-    if (!slugs.includes(s)) slugs.push(s);
-    if (slugs.length >= 5) break;
-  }
-
-  return slugs;
 }
 
 function AgentRow({

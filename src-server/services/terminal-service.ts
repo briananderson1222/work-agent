@@ -1,4 +1,7 @@
-import { execSync } from 'node:child_process';
+import type {
+  TerminalProcessDetail,
+  TerminalProcessSummary,
+} from '@stallion-ai/contracts/orchestration';
 import type { IPtyAdapter, IPtyProcess } from '../domain/pty-adapter.js';
 import type { ITerminalHistoryStore } from '../domain/terminal-history-store.js';
 import type {
@@ -8,6 +11,8 @@ import type {
   TerminalSessionState,
 } from '../domain/terminal-types.js';
 import { terminalOps } from '../telemetry/metrics.js';
+import { resolveTerminalShellCandidates } from './terminal-shells.js';
+import { pollTerminalSubprocessActivity } from './terminal-subprocess-state.js';
 
 const HISTORY_LINE_LIMIT = 5000;
 const PERSIST_DEBOUNCE_MS = 40;
@@ -17,16 +22,11 @@ type SessionEntry = TerminalSessionState & {
   unsubData: (() => void) | null;
   unsubExit: (() => void) | null;
 };
-
-interface ShellCandidate {
-  shell: string;
-  args?: string[];
-}
-
 export class TerminalService {
   private sessions = new Map<string, SessionEntry>();
   private listeners = new Set<(event: TerminalEvent) => void>();
   private historyTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private killTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private subprocessInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -46,6 +46,7 @@ export class TerminalService {
     const sessionId = `${input.projectSlug}:${input.terminalId}`;
     const existing = this.sessions.get(sessionId);
     if (existing?.status === 'running') return this.snapshot(existing);
+    this.clearPendingKill(sessionId);
     terminalOps.add(1, { operation: 'open' });
 
     const history =
@@ -76,7 +77,11 @@ export class TerminalService {
     const env = { ...process.env, ...input.env, TERM: 'xterm-256color' };
     const candidates = input.shell
       ? [{ shell: input.shell, args: input.shellArgs }]
-      : this.resolveShell();
+      : resolveTerminalShellCandidates({
+          configuredShell: this.getTerminalShell?.(),
+          platform: process.platform,
+          env: process.env,
+        });
     let proc: IPtyProcess | null = null;
 
     for (const candidate of candidates) {
@@ -108,6 +113,7 @@ export class TerminalService {
     });
 
     entry.unsubExit = proc.onExit(({ exitCode, signal }) => {
+      this.clearPendingKill(sessionId);
       entry.status = 'exited';
       entry.exitCode = exitCode;
       entry.process = null;
@@ -135,19 +141,25 @@ export class TerminalService {
     const entry = this.sessions.get(sessionId);
     if (!entry) return;
     terminalOps.add(1, { operation: 'close' });
+    this.clearPendingKill(sessionId);
     entry.unsubData?.();
     entry.unsubExit?.();
-    const pid = entry.process?.pid;
-    entry.process?.kill();
-    // SIGKILL fallback for stubborn processes (e.g. kiro-cli with children)
-    if (pid) {
-      setTimeout(() => {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch {
-          /* already dead */
-        }
-      }, 3000);
+    const proc = entry.process;
+    proc?.kill();
+    // SIGKILL fallback for stubborn processes (e.g. kiro-cli with children),
+    // tied to the PTY process object instead of a raw PID.
+    if (proc) {
+      this.killTimers.set(
+        sessionId,
+        setTimeout(() => {
+          this.killTimers.delete(sessionId);
+          try {
+            proc.kill('SIGKILL');
+          } catch {
+            /* already dead */
+          }
+        }, 3000),
+      );
     }
     entry.status = 'exited';
     await this.persistNow(sessionId);
@@ -176,6 +188,24 @@ export class TerminalService {
     return this.open(input);
   }
 
+  listProcessSummaries(): TerminalProcessSummary[] {
+    return [...this.sessions.values()]
+      .map((entry) => this.toProcessSummary(entry))
+      .sort((a, b) => a.sessionId.localeCompare(b.sessionId));
+  }
+
+  readProcess(sessionId: string): TerminalProcessDetail | null {
+    const entry = this.sessions.get(sessionId);
+    if (!entry) {
+      return null;
+    }
+
+    return {
+      process: this.toProcessSummary(entry),
+      history: entry.history,
+    };
+  }
+
   subscribe(cb: (event: TerminalEvent) => void): () => void {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
@@ -183,6 +213,8 @@ export class TerminalService {
 
   async dispose(): Promise<void> {
     if (this.subprocessInterval) clearInterval(this.subprocessInterval);
+    for (const timer of this.killTimers.values()) clearTimeout(timer);
+    this.killTimers.clear();
     await Promise.all([...this.sessions.keys()].map((id) => this.close(id)));
   }
 
@@ -199,6 +231,30 @@ export class TerminalService {
 
   private emit(event: TerminalEvent): void {
     for (const cb of this.listeners) cb(event);
+  }
+
+  private clearPendingKill(sessionId: string): void {
+    const timer = this.killTimers.get(sessionId);
+    if (timer) {
+      clearTimeout(timer);
+      this.killTimers.delete(sessionId);
+    }
+  }
+
+  private toProcessSummary(entry: SessionEntry): TerminalProcessSummary {
+    return {
+      kind: 'terminal',
+      sessionId: entry.sessionId,
+      projectSlug: entry.projectSlug,
+      terminalId: entry.terminalId,
+      cwd: entry.cwd,
+      status: entry.status,
+      pid: entry.pid,
+      exitCode: entry.exitCode,
+      hasRunningSubprocess: entry.hasRunningSubprocess,
+      cols: entry.cols,
+      rows: entry.rows,
+    };
   }
 
   private trimHistory(history: string): string {
@@ -227,78 +283,13 @@ export class TerminalService {
     if (entry) await this.historyStore.save(sessionId, entry.history);
   }
 
-  private resolveShell(): ShellCandidate[] {
-    const candidates: ShellCandidate[] = [];
-    const configured = this.getTerminalShell?.();
-    if (configured) candidates.push({ shell: configured });
-    if (process.env.SHELL) candidates.push({ shell: process.env.SHELL });
-    if (process.platform === 'win32') {
-      if (process.env.COMSPEC) candidates.push({ shell: process.env.COMSPEC });
-      candidates.push(
-        { shell: 'C:\\Program Files\\Git\\bin\\bash.exe' },
-        { shell: 'C:\\Program Files (x86)\\Git\\bin\\bash.exe' },
-        { shell: 'C:\\cygwin64\\bin\\bash.exe' },
-        { shell: 'C:\\cygwin\\bin\\bash.exe' },
-        { shell: 'powershell.exe' },
-        { shell: 'cmd.exe' },
-      );
-    } else {
-      candidates.push(
-        { shell: '/bin/zsh', args: ['-o', 'nopromptsp'] },
-        { shell: '/bin/bash' },
-        { shell: '/bin/sh' },
-      );
-    }
-    return candidates;
-  }
-
   private pollSubprocesses(): void {
     for (const [sessionId, entry] of this.sessions) {
-      if (entry.status !== 'running' || entry.pid == null) continue;
-      try {
-        // Skip subprocess polling on Windows to avoid terminal popups
-        // The node-pty adapter already handles child process lifecycle
-        if (process.platform === 'win32') {
-          // On Windows, use PowerShell Get-Process (no visible window)
-          const psResult = execSync(
-            `powershell -NoProfile -Command "Get-Process -Id ${entry.pid} -ErrorAction SilentlyContinue"`,
-            { stdio: 'pipe' },
-          );
-          const hasChildProcess = psResult.toString().trim().length > 0;
-          if (!entry.hasRunningSubprocess && hasChildProcess) {
-            entry.hasRunningSubprocess = true;
-            this.emit({
-              type: 'activity',
-              sessionId,
-              hasRunningSubprocess: true,
-            });
-          }
-        } else {
-          execSync(`pgrep -P ${entry.pid}`, { stdio: 'ignore' });
-          if (!entry.hasRunningSubprocess) {
-            entry.hasRunningSubprocess = true;
-            this.emit({
-              type: 'activity',
-              sessionId,
-              hasRunningSubprocess: true,
-            });
-          }
-        }
-      } catch (e) {
-        console.debug(
-          'Failed to poll subprocesses for terminal session:',
-          sessionId,
-          e,
-        );
-        if (entry.hasRunningSubprocess) {
-          entry.hasRunningSubprocess = false;
-          this.emit({
-            type: 'activity',
-            sessionId,
-            hasRunningSubprocess: false,
-          });
-        }
-      }
+      pollTerminalSubprocessActivity({
+        sessionId,
+        entry,
+        emit: (event) => this.emit(event),
+      });
     }
   }
 }

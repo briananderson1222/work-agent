@@ -1,50 +1,28 @@
-/**
- * Built-in lightweight scheduler — no external dependencies.
- * In-process cron matching, JSON file persistence, calls local agent chat API for runs.
- */
-
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type {
   AddJobOpts,
-  ISchedulerProvider,
   SchedulerCapability,
   SchedulerJob,
   SchedulerLogEntry,
   SchedulerProviderStats,
   SchedulerProviderStatus,
-} from '../providers/types.js';
+} from '../providers/provider-contracts.js';
+import type { ISchedulerProvider } from '../providers/provider-interfaces.js';
+import { schedulerHealthy } from '../telemetry/metrics.js';
+import { executeSchedulerJobAttempt } from './builtin-scheduler-execution.js';
 import {
-  schedulerHealthy,
-  schedulerJobDuration,
-  schedulerJobRuns,
-} from '../telemetry/metrics.js';
-import { resolveHomeDir } from '../utils/paths.js';
+  getStoredJobStats,
+  getStoredJobView,
+  readSchedulerJobLogs,
+  readSchedulerRunFile,
+  readStoredJobs,
+  type StoredJob,
+  writeStoredJobs,
+} from './builtin-scheduler-storage.js';
 import { cronMatches, nextCronTimes } from './cron.js';
-import { JsonFileStore } from './json-store.js';
 import type { NotificationService } from './notification-service.js';
 import { SSEBroadcaster } from './sse-broadcaster.js';
 
 export { nextCronTimes } from './cron.js';
-
-const DATA_DIR = join(resolveHomeDir(), 'scheduler');
-const JOBS_FILE = join(DATA_DIR, 'jobs.json');
-const LOGS_DIR = join(DATA_DIR, 'logs');
-
-interface StoredJob {
-  name: string;
-  cron?: string;
-  prompt: string;
-  agent?: string;
-  enabled: boolean;
-  openArtifact?: string;
-  notifyStart?: boolean;
-  retryCount?: number;
-  retryDelaySecs?: number;
-  createdAt: string;
-}
-
-const jobStore = new JsonFileStore<StoredJob[]>(JOBS_FILE, []);
 
 // ── Provider ──
 
@@ -116,7 +94,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
   private tick() {
     this.lastTickAt = Date.now();
     const now = new Date();
-    for (const job of jobStore.read()) {
+    for (const job of readStoredJobs()) {
       if (!job.enabled || !job.cron) continue;
       if (!cronMatches(job.cron, now)) continue;
       if (this.running.has(job.name)) {
@@ -125,6 +103,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         this.broadcast({
           event: 'job.missed',
           job: job.name,
+          provider: this.id,
           missedCount: count,
         });
         this.notificationService?.schedule('scheduler', {
@@ -152,113 +131,39 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const id = `${job.name}-${Date.now()}`;
     const startedAt = new Date().toISOString();
     this.running.add(job.name);
-    this.broadcast({ event: 'job.started', job: job.name, id });
-
-    const outFile = join(LOGS_DIR, `${id}.log`);
-    const logStore = new JsonFileStore<SchedulerLogEntry[]>(
-      join(LOGS_DIR, `${job.name}.json`),
-      [],
-    );
+    this.broadcast({
+      event: 'job.started',
+      job: job.name,
+      provider: this.id,
+      id,
+    });
 
     try {
       if (!this.chatFn)
         throw new Error('Scheduler not connected to agent runtime');
-      const agent =
-        job.agent && job.agent !== 'default' ? job.agent : 'default';
-      const JOB_TIMEOUT = 10 * 60_000;
-      const output = await Promise.race([
-        this.chatFn(agent, job.prompt),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(new Error(`Job timed out after ${JOB_TIMEOUT / 60_000}m`)),
-            JOB_TIMEOUT,
-          ),
-        ),
-      ]);
-
-      writeFileSync(outFile, output);
-      const completedAt = new Date().toISOString();
-      const durationSecs =
-        (Date.parse(completedAt) - Date.parse(startedAt)) / 1000;
-
-      schedulerJobRuns.add(1, { job: job.name, status: 'success' });
-      schedulerJobDuration.record(durationSecs * 1000, { job: job.name });
-      logStore.append({
+      const result = await executeSchedulerJobAttempt({
+        job,
         id,
-        job: job.name,
-        startedAt,
-        completedAt,
-        success: true,
-        durationSecs,
-        missedCount: this.missed.get(job.name) || 0,
         manual,
-        output: outFile,
         attempt,
         maxAttempts,
-      });
-      this.broadcast({
-        event: 'job.completed',
-        job: job.name,
-        id,
-        success: true,
-        duration_secs: durationSecs,
-      });
-    } catch (e: any) {
-      writeFileSync(outFile, e.message);
-      const completedAt = new Date().toISOString();
-      const durationSecs =
-        (Date.parse(completedAt) - Date.parse(startedAt)) / 1000;
-      schedulerJobRuns.add(1, { job: job.name, status: 'error' });
-      schedulerJobDuration.record(durationSecs * 1000, { job: job.name });
-
-      const willRetry = (job.retryCount ?? 0) > 0 && attempt < maxAttempts;
-
-      logStore.append({
-        id,
-        job: job.name,
         startedAt,
-        completedAt,
-        success: false,
-        durationSecs,
-        missedCount: this.missed.get(job.name) || 0,
-        manual,
-        output: outFile,
-        error: e.message,
-        attempt,
-        maxAttempts,
+        chatFn: this.chatFn,
+        notificationService: this.notificationService,
+        broadcast: (event) => this.broadcast(event),
+        getMissedCount: () => this.missed.get(job.name) || 0,
       });
 
-      if (willRetry) {
+      if (
+        !result.success &&
+        (job.retryCount ?? 0) > 0 &&
+        attempt < maxAttempts
+      ) {
         const delaySecs = job.retryDelaySecs ?? 0;
-        this.broadcast({
-          event: 'job.retrying',
-          job: job.name,
-          id,
-          error: e.message,
-          attempt,
-          maxAttempts,
-        });
         setTimeout(
           () => this.executeJob(job, manual, attempt + 1),
           delaySecs * 1000,
         );
-      } else {
-        this.broadcast({
-          event: 'job.failed',
-          job: job.name,
-          id,
-          error: e.message,
-        });
-        this.notificationService?.schedule('scheduler', {
-          category: 'job-failure',
-          title: `Job "${job.name}" failed`,
-          body: e.message,
-          priority: 'high',
-          dedupeTag: `scheduler:fail:${job.name}`,
-          actions: [{ id: 'view-logs', label: 'View Logs' }],
-          metadata: { jobName: job.name, link: `/schedule?job=${job.name}` },
-        });
       }
     } finally {
       this.missed.delete(job.name);
@@ -293,26 +198,16 @@ export class BuiltinScheduler implements ISchedulerProvider {
   // ── ISchedulerProvider ──
 
   async listJobs(): Promise<SchedulerJob[]> {
-    return jobStore.read().map((j) => {
-      const logs = new JsonFileStore<SchedulerLogEntry[]>(
-        join(LOGS_DIR, `${j.name}.json`),
-        [],
-      ).read();
-      const lastLog = logs[logs.length - 1];
-      const nextTimes = j.cron && j.enabled ? nextCronTimes(j.cron, 1) : [];
-      return {
-        ...j,
-        provider: this.id,
-        lastRun: lastLog?.startedAt,
-        nextRun: nextTimes[0]?.toISOString(),
-      };
-    });
+    return readStoredJobs().map((job) => ({
+      ...getStoredJobView(job),
+      provider: this.id,
+    }));
   }
 
   async addJob(opts: AddJobOpts): Promise<string> {
     if (!opts.name?.trim()) throw new Error('Job name is required');
     if (!opts.prompt?.trim()) throw new Error('Job prompt is required');
-    const jobs = jobStore.read();
+    const jobs = readStoredJobs();
     if (jobs.some((j) => j.name === opts.name))
       throw new Error(`Job '${opts.name}' already exists`);
     jobs.push({
@@ -320,14 +215,13 @@ export class BuiltinScheduler implements ISchedulerProvider {
       cron: opts.cron,
       prompt: opts.prompt,
       agent: opts.agent,
-      openArtifact: opts.openArtifact,
       notifyStart: opts.notifyStart,
       retryCount: opts.retryCount,
       retryDelaySecs: opts.retryDelaySecs,
       enabled: true,
       createdAt: new Date().toISOString(),
     });
-    jobStore.write(jobs);
+    writeStoredJobs(jobs);
     return `Job '${opts.name}' created`;
   }
 
@@ -335,7 +229,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     target: string,
     opts: Record<string, string | boolean>,
   ): Promise<string> {
-    const jobs = jobStore.read();
+    const jobs = readStoredJobs();
     const job = jobs.find((j) => j.name === target);
     if (!job) throw new Error(`Job '${target}' not found`);
     const PROTECTED = new Set(['name', 'createdAt']);
@@ -343,19 +237,19 @@ export class BuiltinScheduler implements ISchedulerProvider {
       if (PROTECTED.has(k)) continue;
       (job as any)[k] = v;
     }
-    jobStore.write(jobs);
+    writeStoredJobs(jobs);
     return `Job '${target}' updated`;
   }
 
   async removeJob(target: string): Promise<void> {
-    const jobs = jobStore.read();
+    const jobs = readStoredJobs();
     if (!jobs.some((j) => j.name === target))
       throw new Error(`Job '${target}' not found`);
-    jobStore.write(jobs.filter((j) => j.name !== target));
+    writeStoredJobs(jobs.filter((j) => j.name !== target));
   }
 
   async runJob(target: string): Promise<string> {
-    const job = jobStore.read().find((j) => j.name === target);
+    const job = readStoredJobs().find((j) => j.name === target);
     if (!job) throw new Error(`Job '${target}' not found`);
     await this.executeJob(job, true);
     return `Job '${target}' completed`;
@@ -369,56 +263,22 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   async getJobLogs(target: string, count = 20): Promise<SchedulerLogEntry[]> {
-    return new JsonFileStore<SchedulerLogEntry[]>(
-      join(LOGS_DIR, `${target}.json`),
-      [],
-    )
-      .read()
-      .slice(-count);
-  }
-
-  async getRunOutput(target: string): Promise<string> {
-    const logs = new JsonFileStore<SchedulerLogEntry[]>(
-      join(LOGS_DIR, `${target}.json`),
-      [],
-    ).read();
-    const last = logs[logs.length - 1];
-    if (!last?.output) return '';
-    return readFileSync(last.output, 'utf-8');
+    return readSchedulerJobLogs(target, count);
   }
 
   async readRunFile(path: string): Promise<string> {
-    const real = realpathSync(path);
-    const logsReal = realpathSync(LOGS_DIR);
-    if (!real.startsWith(logsReal)) throw new Error('Invalid path');
-    return readFileSync(real, 'utf-8');
+    return readSchedulerRunFile(path);
   }
 
   async getStats(): Promise<SchedulerProviderStats> {
-    return {
-      jobs: jobStore.read().map((j) => {
-        const logs = new JsonFileStore<SchedulerLogEntry[]>(
-          join(LOGS_DIR, `${j.name}.json`),
-          [],
-        ).read();
-        const successes = logs.filter((l) => l.success).length;
-        const total = logs.length;
-        return {
-          name: j.name,
-          total,
-          successes,
-          failures: total - successes,
-          success_rate: total ? Math.round((successes / total) * 100) : 0,
-        };
-      }),
-    };
+    return getStoredJobStats();
   }
 
   async getStatus(): Promise<SchedulerProviderStatus> {
     const tickAge = this.lastTickAt ? Date.now() - this.lastTickAt : null;
     return {
       running: this.timer !== null,
-      jobCount: jobStore.read().length,
+      jobCount: readStoredJobs().length,
       lastTickAt: this.lastTickAt
         ? new Date(this.lastTickAt).toISOString()
         : null,

@@ -13,8 +13,12 @@
  * those hooks into its native lifecycle system. Adding a new framework means
  * implementing the hook wiring, not reimplementing business logic.
  */
-
-import type { AgentSpec, AppConfig } from '../domain/types.js';
+import type {
+  AgentDelegationContext,
+  AgentSpec,
+} from '@stallion-ai/contracts/agent';
+import type { AppConfig } from '@stallion-ai/contracts/config';
+import type { ProviderConnectionConfig } from '@stallion-ai/contracts/tool';
 
 // ── Stream Events ──────────────────────────────────────
 
@@ -126,6 +130,7 @@ export interface InvocationContext {
   conversationId?: string;
   userId?: string;
   traceId?: string;
+  delegation?: AgentDelegationContext;
 }
 
 export interface IAgentHooks {
@@ -172,6 +177,7 @@ export interface AgentCreationConfig {
   usageAggregator?: any;
   modelCatalog?: any;
   approvalRegistry?: any;
+  listProviderConnections?: () => ProviderConnectionConfig[];
   /** Runtime-provided hooks — adapter wires these into native lifecycle */
   hooks?: IAgentHooks;
 }

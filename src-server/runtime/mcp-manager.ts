@@ -3,14 +3,20 @@
  * Handles MCP server lifecycle, tool loading, and tool name normalization
  */
 
+import type { AgentSpec } from '@stallion-ai/contracts/agent';
+import type { ToolDef } from '@stallion-ai/contracts/tool';
 import { MCPConfiguration, type Tool } from '@voltagent/core';
 import type { ConfigLoader } from '../domain/config-loader.js';
-import type { AgentSpec, ToolDef } from '../domain/types.js';
 import { mcpLifecycle } from '../telemetry/metrics.js';
+import { createChildDelegationContext } from './delegation.js';
 import {
-  normalizeToolName,
-  parseToolName,
-} from '../utils/tool-name-normalizer.js';
+  type MCPToolNameMappingEntry,
+  matchesToolPattern as matchMCPToolPattern,
+  normalizeLoadedMCPTools,
+  getNormalizedToolName as resolveNormalizedToolName,
+  getOriginalToolName as resolveOriginalToolName,
+} from './mcp-tool-names.js';
+import { createBuiltinVendedTool } from './vended-tool-compat.js';
 
 /**
  * Reference counting for MCP connections - tracks which agents use each toolId
@@ -56,8 +62,14 @@ export async function releaseMCPRef(
 
 /**
  * Create MCP server configuration from tool definition
+ * @param resolvedEnv - If provided, used instead of toolDef.env (env resolution chain)
  */
-export function createMCPServerConfig(toolDef: ToolDef): any {
+export function createMCPServerConfig(
+  toolDef: ToolDef,
+  resolvedEnv?: Record<string, string>,
+): any {
+  const env = resolvedEnv ?? toolDef.env;
+
   if (toolDef.transport === 'stdio' || toolDef.transport === 'process') {
     // Replace ./ with actual cwd for cross-platform compatibility
     const args = (toolDef.args || []).map((arg) =>
@@ -68,7 +80,7 @@ export function createMCPServerConfig(toolDef: ToolDef): any {
       type: 'stdio',
       command: toolDef.command,
       args,
-      env: toolDef.env,
+      env,
       timeout: toolDef.timeouts?.startupMs,
     };
   } else if (toolDef.transport === 'ws') {
@@ -101,17 +113,10 @@ export async function createMCPTools(
     string,
     { type: string; transport?: string; toolCount?: number }
   >,
-  toolNameMapping: Map<
-    string,
-    {
-      original: string;
-      normalized: string;
-      server: string | null;
-      tool: string;
-    }
-  >,
+  toolNameMapping: Map<string, MCPToolNameMappingEntry>,
   toolNameReverseMapping: Map<string, string>,
   logger: any,
+  resolvedEnv?: Record<string, string>,
 ): Promise<Tool<any>[]> {
   const mcpKey = toolId;
 
@@ -130,7 +135,7 @@ export async function createMCPTools(
   } else {
     // Create new MCP configuration
     const serverConfig: any = {
-      [toolId]: createMCPServerConfig(toolDef),
+      [toolId]: createMCPServerConfig(toolDef, resolvedEnv),
     };
 
     mcpConfig = new MCPConfiguration({
@@ -187,34 +192,13 @@ export async function createMCPTools(
   const tools = await mcpConfig.getTools();
 
   // Normalize tool names for Nova compatibility and store mapping with parsed data
-  const normalizedTools = tools.map((tool) => {
-    const normalized = normalizeToolName(tool.name);
-
-    // Store mapping with parsed data if name changed
-    if (normalized !== tool.name) {
-      const parsed = parseToolName(tool.name);
-      toolNameMapping.set(normalized, {
-        original: tool.name,
-        normalized: normalized,
-        server: parsed.server,
-        tool: parsed.tool,
-      });
-      toolNameReverseMapping.set(tool.name, normalized);
-
-      logger.debug('Tool name normalized', {
-        agent: agentSlug,
-        original: tool.name,
-        normalized: normalized,
-        server: parsed.server,
-        tool: parsed.tool,
-      });
-    }
-
-    return {
-      ...tool,
-      name: normalized,
-    };
-  });
+  const normalizedTools = normalizeLoadedMCPTools(
+    agentSlug,
+    tools,
+    toolNameMapping,
+    toolNameReverseMapping,
+    logger,
+  );
 
   // Mark as connected after successful getTools
   mcpConnectionStatus.set(mcpKey, { connected: true });
@@ -244,48 +228,9 @@ export async function createMCPTools(
 export function matchesToolPattern(
   toolName: string,
   patterns: string[],
-  toolNameMapping: Map<
-    string,
-    {
-      original: string;
-      normalized: string;
-      server: string | null;
-      tool: string;
-    }
-  >,
+  toolNameMapping: Map<string, MCPToolNameMappingEntry>,
 ): boolean {
-  // Get original name if this is a normalized name
-  const mapping = toolNameMapping.get(toolName);
-  const originalName = mapping?.original || toolName;
-
-  for (const pattern of patterns) {
-    // Exact match (check both normalized and original)
-    if (pattern === toolName || pattern === originalName) return true;
-
-    // Wildcard pattern (e.g., "my-server_*" or "myServer_*")
-    if (pattern.endsWith('_*')) {
-      const prefix = pattern.slice(0, -2);
-      if (
-        toolName.startsWith(`${prefix}_`) ||
-        originalName.startsWith(`${prefix}_`)
-      )
-        return true;
-    }
-
-    // Legacy slash pattern support (e.g., "my-server/*")
-    if (pattern.endsWith('/*')) {
-      const prefix = pattern.slice(0, -2);
-      if (
-        toolName.startsWith(`${prefix}_`) ||
-        toolName.startsWith(`${prefix}/`) ||
-        originalName.startsWith(`${prefix}_`) ||
-        originalName.startsWith(`${prefix}/`)
-      )
-        return true;
-    }
-  }
-
-  return false;
+  return matchMCPToolPattern(toolName, patterns, toolNameMapping);
 }
 
 /**
@@ -301,32 +246,21 @@ export async function loadAgentTools(
     string,
     { type: string; transport?: string; toolCount?: number }
   >,
-  toolNameMapping: Map<
-    string,
-    {
-      original: string;
-      normalized: string;
-      server: string | null;
-      tool: string;
-    }
-  >,
+  toolNameMapping: Map<string, MCPToolNameMappingEntry>,
   toolNameReverseMapping: Map<string, string>,
   logger: any,
 ): Promise<Tool<any>[]> {
   const tools: Tool<any>[] = [];
 
-  if (
-    !spec.tools ||
-    !spec.tools.mcpServers ||
-    spec.tools.mcpServers.length === 0
-  ) {
+  if (!spec.tools?.mcpServers || spec.tools.mcpServers.length === 0) {
     return tools;
   }
 
   // Load each MCP server from catalog
-  for (const toolId of spec.tools.mcpServers) {
+  for (const entry of spec.tools.mcpServers) {
     try {
-      const toolDef = await configLoader.loadIntegration(toolId);
+      const toolId = entry;
+      const toolDef = await configLoader.loadIntegration(entry);
 
       if (toolDef.kind === 'mcp') {
         const mcpTools = await createMCPTools(
@@ -339,16 +273,32 @@ export async function loadAgentTools(
           toolNameMapping,
           toolNameReverseMapping,
           logger,
+          toolDef.env,
         );
-        tools.push(...mcpTools);
+        tools.push(
+          ...wrapDelegationAwareTools(mcpTools, {
+            agentSlug,
+            spec,
+            toolId,
+          }),
+        );
       } else if (toolDef.kind === 'builtin') {
-        const builtinTool = createBuiltinTool(toolDef, logger);
+        const builtinTool = createBuiltinTool(agentSlug, toolDef, logger);
         if (builtinTool) {
           tools.push(builtinTool);
+          mcpConnectionStatus.set(toolId, { connected: true });
+          integrationMetadata.set(toolId, {
+            type: 'builtin',
+            toolCount: 1,
+          });
         }
       }
     } catch (error) {
-      logger.error('Failed to load tool', { agent: agentSlug, toolId, error });
+      logger.error('Failed to load tool', {
+        agent: agentSlug,
+        toolId: entry,
+        error,
+      });
     }
   }
 
@@ -382,13 +332,11 @@ export async function loadAgentTools(
  * Create a built-in tool from definition
  */
 export function createBuiltinTool(
+  agentSlug: string,
   toolDef: ToolDef,
-  logger: any,
+  _logger: any,
 ): Tool<any> | null {
-  // Built-in tools would be implemented here
-  // For now, returning null as they need specific implementations
-  logger.warn('Built-in tools not yet implemented', { tool: toolDef.id });
-  return null;
+  return createBuiltinVendedTool(agentSlug, toolDef) as Tool<any> | null;
 }
 
 /**
@@ -396,18 +344,9 @@ export function createBuiltinTool(
  */
 export function getOriginalToolName(
   normalizedName: string,
-  toolNameMapping: Map<
-    string,
-    {
-      original: string;
-      normalized: string;
-      server: string | null;
-      tool: string;
-    }
-  >,
+  toolNameMapping: Map<string, MCPToolNameMappingEntry>,
 ): string {
-  const mapping = toolNameMapping.get(normalizedName);
-  return mapping?.original || normalizedName;
+  return resolveOriginalToolName(normalizedName, toolNameMapping);
 }
 
 /**
@@ -417,5 +356,76 @@ export function getNormalizedToolName(
   originalName: string,
   toolNameReverseMapping: Map<string, string>,
 ): string {
-  return toolNameReverseMapping.get(originalName) || originalName;
+  return resolveNormalizedToolName(originalName, toolNameReverseMapping);
+}
+
+export function wrapDelegationAwareTools(
+  tools: Tool<any>[],
+  options: {
+    agentSlug: string;
+    spec: AgentSpec;
+    toolId: string;
+  },
+): Tool<any>[] {
+  if (options.toolId !== 'stallion-control') {
+    return tools;
+  }
+
+  return tools.map((tool) => {
+    if (
+      tool.name !== 'stallion-control_send_message' &&
+      tool.name !== 'stallion-control_create_playbook' &&
+      tool.name !== 'stallion-control_update_playbook' &&
+      tool.name !== 'stallion-control_create_prompt' &&
+      tool.name !== 'stallion-control_update_prompt'
+    ) {
+      return tool;
+    }
+
+    return {
+      ...tool,
+      execute: async (args: Record<string, unknown>, execOptions?: any) => {
+        const nextArgs = { ...args };
+        const parentConversationId =
+          typeof execOptions?.conversationId === 'string'
+            ? execOptions.conversationId
+            : undefined;
+        if (tool.name === 'stallion-control_send_message') {
+          const hasConversationId =
+            typeof nextArgs.conversationId === 'string' &&
+            nextArgs.conversationId.length > 0;
+          if (!hasConversationId && execOptions?.userId) {
+            nextArgs._userId = execOptions.userId;
+          }
+          if (parentConversationId) {
+            nextArgs._delegation = createChildDelegationContext({
+              agentSlug: options.agentSlug,
+              conversationId: parentConversationId,
+              spec: options.spec,
+              current: execOptions?.delegation,
+            });
+          }
+        }
+        if (
+          (tool.name === 'stallion-control_create_playbook' ||
+            tool.name === 'stallion-control_update_playbook' ||
+            tool.name === 'stallion-control_create_prompt' ||
+            tool.name === 'stallion-control_update_prompt') &&
+          !nextArgs._sourceContext
+        ) {
+          nextArgs._sourceContext = {
+            kind: 'agent',
+            agentSlug: options.agentSlug,
+            ...(parentConversationId
+              ? { conversationId: parentConversationId }
+              : {}),
+          };
+        }
+        if (!tool.execute) {
+          throw new Error(`Tool ${tool.name} does not have an execute method`);
+        }
+        return tool.execute(nextArgs, execOptions);
+      },
+    };
+  });
 }

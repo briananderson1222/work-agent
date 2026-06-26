@@ -3,14 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-// ── Temp dir isolation — set before module loads so constants resolve correctly ──
+// ── Temp dir isolation — respect the shared test home override if present ──
 
-const tempDir = join(tmpdir(), `scheduler-test-${process.pid}`);
-
-vi.mock('node:os', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:os')>();
-  return { ...actual, homedir: () => tempDir };
-});
+const tempDir =
+  process.env.STALLION_AI_DIR ||
+  join(tmpdir(), `scheduler-test-${process.pid}`);
 
 // Mock chatFn for executeJob tests
 let chatFnBehavior: { ok: boolean; text: string } = { ok: true, text: 'done' };
@@ -34,10 +31,8 @@ const mockLogger = {
 };
 
 beforeEach(() => {
-  rmSync(join(tempDir, '.stallion-ai'), { recursive: true, force: true });
-  mkdirSync(join(tempDir, '.stallion-ai', 'scheduler', 'logs'), {
-    recursive: true,
-  });
+  rmSync(join(tempDir, 'scheduler'), { recursive: true, force: true });
+  mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
 });
 
 afterEach(() => {
@@ -289,12 +284,14 @@ describe('BuiltinScheduler', () => {
     expect(logs[0].success).toBe(false);
   });
 
-  test('runJob writes output file readable by getRunOutput', async () => {
+  test('runJob writes output file readable through the provider file guard', async () => {
     chatFnBehavior = { ok: true, text: 'captured output' };
     await scheduler.addJob({ name: 'output-job', prompt: 'test' });
     await scheduler.runJob('output-job');
     await new Promise((r) => setTimeout(r, 50));
-    const output = await scheduler.getRunOutput('output-job');
+    const logs = await scheduler.getJobLogs('output-job');
+    expect(logs[0].output).toBeTruthy();
+    const output = await scheduler.readRunFile(logs[0].output!);
     expect(output).toBe('captured output');
   });
 

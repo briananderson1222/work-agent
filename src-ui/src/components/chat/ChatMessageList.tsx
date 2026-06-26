@@ -4,6 +4,7 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useToolApproval } from '../../hooks/useToolApproval';
 import type { ChatMessage, ChatSession } from '../../types';
+import { isSessionExecutionActive } from '../../utils/execution';
 import { AgentIcon } from '../AgentIcon';
 import { ChatEmptyState } from '../ChatEmptyState';
 import { ReasoningSection } from '../ReasoningSection';
@@ -40,6 +41,7 @@ export function ChatMessageList({
 
   const messages = activeSession.messages || [];
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const isStreaming = isSessionExecutionActive(activeSession);
 
   useEffect(() => {
     if (!isUserScrolledUp && messagesContainerRef.current) {
@@ -97,12 +99,12 @@ export function ChatMessageList({
         style={{ fontSize: `${fontSize}px` }}
         onScroll={handleScroll}
       >
-        {messages.length === 0 ? (
+        {messages.length === 0 && !isStreaming ? (
           (emptyState ?? <ChatEmptyState agentName={activeSession.agentName} />)
         ) : (
           <>
-            {messages.map(renderMessage)}
-            {activeSession.status === 'sending' && (
+            {messages.length > 0 && messages.map(renderMessage)}
+            {isStreaming && (
               <StreamingMessage
                 sessionId={activeSession.id}
                 agentIcon={

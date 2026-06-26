@@ -8,12 +8,16 @@ import { useEffect, useRef } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
+import { pluginRegistry } from '../core/PluginRegistry';
 
 type EventHandler = (data: Record<string, unknown>) => void;
 
 /** Handlers that receive event data (for side-effects beyond query invalidation) */
 const DATA_HANDLERS: Record<string, (data: Record<string, unknown>) => void> = {
   'notification:delivered': (data) => {
+    if (data.category === 'approval-request') {
+      return;
+    }
     const title = data.title as string | undefined;
     if (title) {
       const body = data.body as string | undefined;
@@ -66,6 +70,20 @@ const DATA_HANDLERS: Record<string, (data: Record<string, unknown>) => void> = {
       navigationStore.navigate(path);
     }
   },
+  'build:updated': () => {
+    toastStore.show(
+      'App updated — refresh to get the latest version',
+      undefined,
+      0,
+      [
+        {
+          label: 'Refresh',
+          variant: 'primary',
+          onClick: () => window.location.reload(),
+        },
+      ],
+    );
+  },
 };
 
 const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
@@ -86,18 +104,12 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
     qc.invalidateQueries({ queryKey: ['plugins'] });
     qc.invalidateQueries({ queryKey: ['layouts'] });
     qc.invalidateQueries({ queryKey: ['agents'] });
-    // Hot-reload plugin bundles
-    import('../core/PluginRegistry')
-      .then(({ pluginRegistry }) => pluginRegistry.reload())
-      .catch(() => {});
+    void pluginRegistry.reload().catch(() => {});
   },
   'plugins:updated': (qc) => {
     qc.invalidateQueries({ queryKey: ['plugins'] });
     qc.invalidateQueries({ queryKey: ['layouts'] });
-    // Hot-reload plugin bundles
-    import('../core/PluginRegistry')
-      .then(({ pluginRegistry }) => pluginRegistry.reload())
-      .catch(() => {});
+    void pluginRegistry.reload().catch(() => {});
   },
   'plugins:updates-available': (qc) => {
     qc.invalidateQueries({ queryKey: ['plugin-updates'] });

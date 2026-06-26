@@ -1,5 +1,6 @@
 // Slash command plugin system
 import type { QueryClient } from '@tanstack/react-query';
+import type { BindingStatus } from '../utils/execution';
 
 export type SlashCommandContext = {
   sessionId: string;
@@ -7,6 +8,8 @@ export type SlashCommandContext = {
   agent: any;
   args: string[];
   apiBase: string;
+  availableModels?: Array<{ id: string; name: string; originalId?: string }>;
+  bindingStatus?: BindingStatus;
   updateChat: (sessionId: string, updates: any) => void;
   addEphemeralMessage: (
     sessionId: string,

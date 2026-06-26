@@ -52,6 +52,66 @@ describe('Agent schema validation', () => {
       /Invalid agent configuration:[\s\S]*missing required property 'label'/,
     );
   });
+
+  it('accepts execution metadata for runtime-backed agents', () => {
+    const spec = {
+      name: 'Claude Runtime Chat',
+      prompt: 'You are a project-aware chat assistant.',
+      execution: {
+        runtimeConnectionId: 'claude-runtime',
+        modelId: 'claude-sonnet-4',
+        runtimeOptions: {
+          thinking: true,
+          effort: 'medium',
+        },
+      },
+    };
+
+    expect(() => validator.validateAgentSpec(spec)).not.toThrow();
+  });
+
+  it('accepts an empty prompt for connected runtimes', () => {
+    const spec = {
+      name: 'Codex Runtime Chat',
+      prompt: '',
+      execution: {
+        runtimeConnectionId: 'codex-runtime',
+      },
+    };
+
+    expect(() => validator.validateAgentSpec(spec)).not.toThrow();
+  });
+
+  it('rejects an empty prompt for managed runtimes', () => {
+    const spec = {
+      name: 'Managed Agent',
+      prompt: '',
+      execution: {
+        runtimeConnectionId: 'bedrock-runtime',
+      },
+    };
+
+    expect(() => validator.validateAgentSpec(spec)).toThrowError(
+      /System prompt is required for managed agents/,
+    );
+  });
+});
+
+describe('App schema validation', () => {
+  it('accepts app config without region', () => {
+    const config = {
+      defaultModel: 'claude-sonnet',
+      invokeModel: 'invoke-model',
+      structureModel: 'structure-model',
+      approvalGuardian: {
+        enabled: true,
+        mode: 'enforce',
+        model: 'guardian-model',
+      },
+    };
+
+    expect(() => validator.validateAppConfig(config)).not.toThrow();
+  });
 });
 
 describe('ConfigLoader workflow metadata', () => {

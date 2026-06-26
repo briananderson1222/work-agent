@@ -1,5 +1,6 @@
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ChatSession } from '../types';
+import { isSessionExecutionActive } from '../utils/execution';
 import { AgentBadge } from './AgentBadge';
 import { AgentIcon } from './AgentIcon';
 
@@ -44,6 +45,7 @@ export function SessionTab({
   const modelInfo = isCustomModel
     ? availableModels.find((m) => m.id === session.model)
     : null;
+  const isProcessing = isSessionExecutionActive(session);
 
   return (
     <button
@@ -62,14 +64,14 @@ export function SessionTab({
           }
         }
       }}
-      className={`chat-dock__tab ${isActive ? 'is-active' : ''} ${session.hasUnread ? 'has-unread' : ''} ${session.status === 'sending' ? 'is-processing' : ''}`}
+      className={`chat-dock__tab ${isActive ? 'is-active' : ''} ${session.hasUnread ? 'has-unread' : ''} ${isProcessing ? 'is-processing' : ''}`}
       onClick={onFocus}
       title={tooltip}
     >
       {agent && (
         <AgentIcon agent={agent} size={20} style={{ marginRight: '8px' }} />
       )}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="chat-dock__tab-content">
         <div className="chat-dock__tab-title">
           {session.projectName && (
             <span className="chat-dock__tab-project">
@@ -77,9 +79,7 @@ export function SessionTab({
             </span>
           )}
           {session.title}
-          {session.status === 'sending' && (
-            <span className="chat-dock__tab-badge">●</span>
-          )}
+          {isProcessing && <span className="chat-dock__tab-badge">●</span>}
         </div>
         <div className="chat-dock__tab-agent">
           <AgentBadge
@@ -89,28 +89,13 @@ export function SessionTab({
           />
         </div>
         {modelInfo && (
-          <div
-            style={{
-              fontSize: '9px',
-              color: 'var(--text-muted)',
-              fontStyle: 'italic',
-              marginTop: '2px',
-            }}
-          >
+          <div className="chat-dock__tab-model">
             {modelInfo.name || 'Custom'}
           </div>
         )}
       </div>
       {index < 9 && (
-        <span
-          style={{
-            fontSize: '10px',
-            color: 'var(--text-muted)',
-            flexShrink: 0,
-          }}
-        >
-          ⌘{index + 1}
-        </span>
+        <span className="chat-dock__tab-shortcut">⌘{index + 1}</span>
       )}
       <span
         className="chat-dock__tab-close"
@@ -128,7 +113,6 @@ export function SessionTab({
           }
         }}
         title={`Close (${closeTabShortcut})`}
-        style={{ flexShrink: 0 }}
       >
         ×
       </span>

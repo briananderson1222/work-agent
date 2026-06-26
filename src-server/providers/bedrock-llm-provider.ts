@@ -11,15 +11,15 @@ import type {
   LLMModel,
   LLMStreamChunk,
   LLMStreamOpts,
-} from './types.js';
+} from './model-provider-types.js';
 
 export class BedrockLLMProvider implements ILLMProvider {
   readonly id = 'bedrock';
   readonly displayName = 'Amazon Bedrock';
   private region: string;
 
-  constructor({ region }: { region: string }) {
-    this.region = region;
+  constructor({ region }: { region?: string }) {
+    this.region = region || 'us-east-1';
   }
 
   private getProvider() {
@@ -121,7 +121,7 @@ export class BedrockLLMProvider implements ILLMProvider {
   }
 
   async getPrerequisites(): Promise<
-    import('@stallion-ai/shared').Prerequisite[]
+    import('@stallion-ai/contracts/tool').Prerequisite[]
   > {
     const hasCreds = await checkBedrockCredentials();
     return [

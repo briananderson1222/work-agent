@@ -3,13 +3,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { ConfigLoader } from '../../domain/config-loader.js';
+import type { ProviderAdapterShape } from '../adapter-shape.js';
+import { BedrockAdapter } from '../adapters/bedrock-adapter.js';
 import {
   clearAll,
+  clearPluginProviders,
+  createProviderAdapterRegistry,
   getBrandingProvider,
   getProvider,
+  getProviderAdapter,
+  getProviderAdapters,
   listProviders,
   registerBrandingProvider,
   registerProvider,
+  registerProviderAdapter,
 } from '../registry.js';
 import { resolvePluginProviders } from '../resolver.js';
 
@@ -193,6 +200,83 @@ describe('Provider System', () => {
       expect(entries).toHaveLength(2);
       expect(entries[0].provider).toBe(provider1);
       expect(entries[1].provider).toBe(provider2);
+    });
+
+    it('uses provider metadata for additive types such as acpConnections', () => {
+      const provider1 = { getConnections: () => [{ id: 'kiro' }] };
+      const provider2 = { getConnections: () => [{ id: 'cursor' }] };
+
+      registerProvider('acpConnections', provider1, { source: 'plugin1' });
+      registerProvider('acpConnections', provider2, { source: 'plugin2' });
+
+      const entries = listProviders('acpConnections');
+      expect(entries).toHaveLength(2);
+      expect(entries[0].provider).toBe(provider1);
+      expect(entries[1].provider).toBe(provider2);
+    });
+
+    it('registers and resolves provider adapters by provider kind', () => {
+      const adapter = new BedrockAdapter();
+
+      registerProviderAdapter(adapter);
+
+      expect(getProviderAdapter('bedrock')).toBe(adapter);
+      expect(getProviderAdapters()).toContain(adapter);
+    });
+
+    it('creates a provider adapter registry facade', () => {
+      const adapter: ProviderAdapterShape = new BedrockAdapter();
+      const registry = createProviderAdapterRegistry();
+
+      registry.register(adapter);
+
+      expect(registry.get('bedrock')).toBe(adapter);
+      expect(registry.list()).toEqual([adapter]);
+    });
+
+    it('preserves built-in adapters when clearing plugin providers', () => {
+      const builtInAdapter = new BedrockAdapter();
+      const pluginAdapter = {
+        provider: 'custom-runtime',
+        metadata: {
+          displayName: 'Custom Runtime',
+          description: 'Plugin runtime',
+          capabilities: ['agent-runtime'],
+          runtimeId: 'custom-runtime',
+          builtin: false,
+        },
+        startSession: async () => {
+          throw new Error('not implemented');
+        },
+        sendTurn: async () => {
+          throw new Error('not implemented');
+        },
+        interruptTurn: async () => undefined,
+        respondToRequest: async () => undefined,
+        stopSession: async () => undefined,
+        listSessions: async () => [],
+        hasSession: async () => false,
+        stopAll: async () => undefined,
+        streamEvents: async function* () {},
+      } satisfies ProviderAdapterShape;
+
+      registerProviderAdapter(builtInAdapter);
+      registerProviderAdapter(pluginAdapter);
+
+      clearPluginProviders();
+
+      expect(getProviderAdapters()).toEqual([builtInAdapter]);
+    });
+
+    it('re-registering a provider adapter replaces the existing entry instead of duplicating it', () => {
+      const first = new BedrockAdapter();
+      const second = new BedrockAdapter();
+
+      registerProviderAdapter(first);
+      registerProviderAdapter(second);
+
+      expect(getProviderAdapters()).toEqual([second]);
+      expect(getProviderAdapter('bedrock')).toBe(second);
     });
 
     it('clearAll resets both stores', () => {

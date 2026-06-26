@@ -5,19 +5,21 @@
  * framework-agnostic interfaces in runtime/types.ts.
  */
 
+import type { AgentSpec } from '@stallion-ai/contracts/agent';
 import {
   Agent,
   createHooks,
   type MCPConfiguration,
   Memory,
   type Tool,
+  ToolDeniedError,
 } from '@voltagent/core';
 import type { FileMemoryAdapter } from '../adapters/file/memory-adapter.js';
 import type { ConfigLoader } from '../domain/config-loader.js';
-import type { AgentSpec } from '../domain/types.js';
-import { createBedrockProvider } from '../providers/bedrock.js';
 import type { ApprovalRegistry } from '../services/approval-registry.js';
+import { createVoltAgentManagedModel } from './framework-model-factory.js';
 import * as MCPManager from './mcp-manager.js';
+import { resolveManagedModelBinding } from './runtime-provider-resolution.js';
 import type {
   AgentCreationConfig,
   IAgent,
@@ -106,9 +108,9 @@ class VoltAgentWrapper implements IAgent {
     const result = await this.inner.streamText(input, options);
     return {
       fullStream: result.fullStream as AsyncIterable<IStreamChunk>,
-      text: result.text,
-      usage: result.usage,
-      finishReason: result.finishReason,
+      text: Promise.resolve(result.text),
+      usage: Promise.resolve(result.usage as any),
+      finishReason: Promise.resolve(result.finishReason as any),
     };
   }
 
@@ -146,15 +148,7 @@ export class VoltAgentFramework {
     config: AgentCreationConfig,
     opts: CreateAgentOptions,
   ): Promise<AgentBundle> {
-    // Create Bedrock model
-    const modelId = spec.model || config.appConfig.defaultModel;
-    const resolvedModel = config.modelCatalog
-      ? await config.modelCatalog.resolveModelId(modelId)
-      : modelId;
-    const model = createBedrockProvider({
-      appConfig: config.appConfig,
-      agentSpec: { ...spec, model: resolvedModel },
-    });
+    const model = await this.createModel(spec, config);
 
     // Create memory
     const memory = new Memory({ storage: opts.memoryAdapter });
@@ -181,14 +175,46 @@ export class VoltAgentFramework {
     const sharedHooks = config.hooks;
     const _autoApprove = spec.tools?.autoApprove || [];
     const hooks = createHooks({
-      onToolStart: async ({ tool, context }) => {
+      onToolStart: async ({ tool, context, args, options }) => {
         const currentCount =
           (context.context.get('toolCallCount') as number) || 0;
         context.context.set('toolCallCount', currentCount + 1);
+        const approved = await sharedHooks?.beforeToolCall?.(
+          {
+            toolName: tool.name,
+            toolCallId: options?.toolContext?.callId || '',
+            toolArgs: args,
+          },
+          {
+            agentSlug: slug,
+            conversationId: context.conversationId,
+            userId: context.userId,
+            traceId: (context as any).traceId,
+            delegation: (options as any)?.delegation,
+          },
+        );
+        if (approved === false) {
+          throw new ToolDeniedError({
+            toolName: tool.name,
+            message: `Tool '${tool.name}' is not allowed in this delegated child session.`,
+            code: 'TOOL_FORBIDDEN',
+            httpStatus: 403,
+          });
+        }
         sharedHooks?.afterToolCall?.(
-          { toolName: tool.name, toolCallId: '', toolArgs: {} },
+          {
+            toolName: tool.name,
+            toolCallId: options?.toolContext?.callId || '',
+            toolArgs: args,
+          },
           {},
-          { agentSlug: slug },
+          {
+            agentSlug: slug,
+            conversationId: context.conversationId,
+            userId: context.userId,
+            traceId: (context as any).traceId,
+            delegation: (options as any)?.delegation,
+          },
         );
       },
       onEnd: async ({ context, output }) => {
@@ -202,6 +228,7 @@ export class VoltAgentFramework {
             conversationId: context.conversationId,
             userId: context.userId,
             traceId: (context as any).traceId,
+            delegation: (context as any).delegation,
           },
           usage: usage
             ? {
@@ -223,16 +250,19 @@ export class VoltAgentFramework {
       memory,
       tools: tools as Tool<any>[],
       hooks,
-      ...(spec.maxSteps || config.appConfig.defaultMaxTurns
-        ? { maxTurns: spec.maxSteps || config.appConfig.defaultMaxTurns }
-        : {}),
       ...(spec.guardrails && {
         temperature: spec.guardrails.temperature,
         maxOutputTokens:
           spec.guardrails.maxTokens ?? config.appConfig.defaultMaxOutputTokens,
         topP: spec.guardrails.topP,
-        maxSteps: spec.guardrails.maxSteps,
       }),
+      // maxSteps controls VoltAgent's agentic loop limit (default: 10).
+      // Priority: agent guardrails > agent spec > app config > high default (no artificial limit).
+      maxSteps:
+        spec.guardrails?.maxSteps ||
+        spec.maxSteps ||
+        config.appConfig.defaultMaxTurns ||
+        200,
       ...(!spec.guardrails && config.appConfig.defaultMaxOutputTokens
         ? { maxOutputTokens: config.appConfig.defaultMaxOutputTokens }
         : {}),
@@ -281,13 +311,16 @@ export class VoltAgentFramework {
     spec: AgentSpec,
     config: AgentCreationConfig,
   ): Promise<any> {
-    const modelId = spec.model || config.appConfig.defaultModel;
-    const resolvedModel = config.modelCatalog
-      ? await config.modelCatalog.resolveModelId(modelId)
-      : modelId;
-    return createBedrockProvider({
+    const binding = await resolveManagedModelBinding(spec, {
       appConfig: config.appConfig,
-      agentSpec: { ...spec, model: resolvedModel },
+      listProviderConnections: config.listProviderConnections,
+      modelCatalog: config.modelCatalog,
+    });
+    return createVoltAgentManagedModel({
+      providerConnection: binding.providerConnection,
+      modelId: binding.modelId,
+      spec,
+      appConfig: config.appConfig,
     });
   }
 

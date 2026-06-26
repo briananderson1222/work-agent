@@ -1,8 +1,11 @@
+import type { ConnectionConfig } from '@stallion-ai/contracts/tool';
+import { useRuntimeConnectionsQuery } from '@stallion-ai/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import { useModels } from '../contexts/ModelsContext';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import type { ChatSession } from '../types';
+import { canAgentStartChat } from '../utils/execution';
 import { SessionTab } from './SessionTab';
 
 interface ChatDockTabBarProps {
@@ -37,6 +40,10 @@ export function ChatDockTabBar({
   const closeTabShortcut = useShortcutDisplay('dock.closeTab');
   const newChatShortcut = useShortcutDisplay('dock.newChat');
   const openConversationShortcut = useShortcutDisplay('dock.openConversation');
+
+  const { data: runtimeConnections = [] } = useRuntimeConnectionsQuery() as {
+    data?: ConnectionConfig[];
+  };
 
   const tabListRef = useRef<HTMLDivElement>(null);
   const [showScrollButtons, setShowScrollButtons] = useState({
@@ -147,8 +154,11 @@ export function ChatDockTabBar({
           type="button"
           className="chat-dock__new"
           onClick={() => {
-            if (agents.length === 1) {
-              openChatForAgent(agents[0]);
+            const chatReady = agents.filter((a) =>
+              canAgentStartChat(a, runtimeConnections),
+            );
+            if (chatReady.length === 1) {
+              openChatForAgent(chatReady[0]);
             } else {
               setShowNewChatModal(true);
             }

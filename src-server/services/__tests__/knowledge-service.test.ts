@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 vi.mock('../../telemetry/metrics.js', () => ({
   knowledgeOps: { add: vi.fn() },
 }));
-vi.mock('@stallion-ai/shared', async (importOriginal) => {
-  const actual = await importOriginal<any>();
+vi.mock('@stallion-ai/contracts/knowledge', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@stallion-ai/contracts/knowledge')>();
   return {
     ...actual,
     BUILTIN_KNOWLEDGE_NAMESPACES: [
       { id: 'default', label: 'Default', behavior: 'rag' },
+      { id: 'rules', label: 'Rules & Steering', behavior: 'inject' },
     ],
   };
 });
@@ -80,6 +82,7 @@ describe('KnowledgeService — namespace management', () => {
     );
     const ns = svc.listNamespaces('test');
     expect(ns.some((n) => n.id === 'default')).toBe(true);
+    expect(ns.some((n) => n.id === 'rules')).toBe(true);
   });
 
   test('listNamespaces merges builtins with project namespaces', () => {
@@ -145,9 +148,7 @@ describe('KnowledgeService — namespace management', () => {
     const adapter = createMockStorageAdapter();
     adapter.getProject.mockReturnValue({
       slug: 'test',
-      knowledgeNamespaces: [
-        { id: 'custom', label: 'Custom', behavior: 'rag' },
-      ],
+      knowledgeNamespaces: [{ id: 'custom', label: 'Custom', behavior: 'rag' }],
     });
     const svc = new KnowledgeService(
       () => null,
@@ -249,12 +250,24 @@ describe('KnowledgeService — file-first document operations', () => {
       () => embedding as any,
       dir,
     );
-    const meta = await svc.uploadDocument('test', 'test.md', '# Hello\n\nWorld');
+    const meta = await svc.uploadDocument(
+      'test',
+      'test.md',
+      '# Hello\n\nWorld',
+    );
     expect(meta.path).toBe('test.md');
     expect(meta.id).toBeDefined();
 
     // File should exist on disk
-    const filePath = join(dir, 'projects', 'test', 'knowledge', 'default', 'files', 'test.md');
+    const filePath = join(
+      dir,
+      'projects',
+      'test',
+      'knowledge',
+      'default',
+      'files',
+      'test.md',
+    );
     expect(existsSync(filePath)).toBe(true);
     expect(readFileSync(filePath, 'utf-8')).toBe('# Hello\n\nWorld');
   });
@@ -281,8 +294,12 @@ describe('KnowledgeService — file-first document operations', () => {
     await svc.uploadDocument('test', 'note.md', content);
     // Embedding should be called with body only
     const embeddedTexts = embedding.embed.mock.calls[0][0];
-    expect(embeddedTexts.every((t: string) => !t.includes('Secret'))).toBe(true);
-    expect(embeddedTexts.some((t: string) => t.includes('Body content'))).toBe(true);
+    expect(embeddedTexts.every((t: string) => !t.includes('Secret'))).toBe(
+      true,
+    );
+    expect(embeddedTexts.some((t: string) => t.includes('Body content'))).toBe(
+      true,
+    );
   });
 
   test('getDocumentContent reads from disk', async () => {
@@ -303,7 +320,15 @@ describe('KnowledgeService — file-first document operations', () => {
       dir,
     );
     const meta = await svc.uploadDocument('test', 'test.md', '# Hello');
-    const filePath = join(dir, 'projects', 'test', 'knowledge', 'default', 'files', 'test.md');
+    const filePath = join(
+      dir,
+      'projects',
+      'test',
+      'knowledge',
+      'default',
+      'files',
+      'test.md',
+    );
     expect(existsSync(filePath)).toBe(true);
 
     await svc.deleteDocument('test', meta.id, 'default');
@@ -331,7 +356,15 @@ describe('KnowledgeService — file-first document operations', () => {
     expect(updated.metadata?.status).toBe('enhanced');
 
     // File on disk should be updated with frontmatter
-    const filePath = join(dir, 'projects', 'test', 'knowledge', 'default', 'files', 'test.md');
+    const filePath = join(
+      dir,
+      'projects',
+      'test',
+      'knowledge',
+      'default',
+      'files',
+      'test.md',
+    );
     const fileContent = readFileSync(filePath, 'utf-8');
     expect(fileContent).toContain('status: enhanced');
     expect(fileContent).toContain('# Updated');
@@ -367,5 +400,37 @@ describe('KnowledgeService — file-first document operations', () => {
     expect(tree.type).toBe('directory');
     expect(tree.fileCount).toBe(1);
     expect(tree.children?.some((c) => c.name === 'test.md')).toBe(true);
+  });
+
+  test('uploaded documents appear in listDocuments without explicit namespace', async () => {
+    const svc = new KnowledgeService(
+      () => vectorDb as any,
+      () => embedding as any,
+      dir,
+    );
+    await svc.uploadDocument('test', 'readme.md', '# Hello World');
+    const allDocs = await svc.listDocuments('test');
+    expect(allDocs).toHaveLength(1);
+    expect(allDocs[0].filename).toBe('readme.md');
+    expect(allDocs[0].namespace).toBe('default');
+  });
+
+  test('uploading a .md file stores and retrieves content correctly', async () => {
+    const svc = new KnowledgeService(
+      () => vectorDb as any,
+      () => embedding as any,
+      dir,
+    );
+    const content =
+      '# My Notes\n\n- item 1\n- item 2\n\n## Section\n\nSome text here.';
+    const meta = await svc.uploadDocument('test', 'notes.md', content);
+    expect(meta.chunkCount).toBeGreaterThan(0);
+
+    const retrieved = await svc.getDocumentContent('test', meta.id, 'default');
+    expect(retrieved).toBe(content);
+
+    const docs = await svc.listDocuments('test', 'default');
+    expect(docs).toHaveLength(1);
+    expect(docs[0].id).toBe(meta.id);
   });
 });

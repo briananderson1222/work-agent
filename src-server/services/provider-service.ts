@@ -1,6 +1,9 @@
-import type { AppConfig, ProviderConnectionConfig } from '@stallion-ai/shared';
+import type { AppConfig } from '@stallion-ai/contracts/config';
+import type { ProviderConnectionConfig } from '@stallion-ai/contracts/tool';
 import type { IStorageAdapter } from '../domain/storage-adapter.js';
-import type { ILLMProvider } from '../providers/types.js';
+import { createLLMProvider } from '../providers/connection-factories.js';
+import { safeListModels } from '../providers/model-catalog.js';
+import type { ILLMProvider } from '../providers/model-provider-types.js';
 import { providerOps } from '../telemetry/metrics.js';
 
 export class ProviderService {
@@ -54,9 +57,13 @@ export class ProviderService {
       try {
         const project = await this.storageAdapter.getProject(opts.projectSlug);
         if (project.defaultProviderId && project.defaultModel) {
+          const providerId = project.defaultProviderId;
           return {
-            providerId: project.defaultProviderId,
-            model: project.defaultModel,
+            providerId,
+            model: await this.resolveModelForProvider(
+              providerId,
+              project.defaultModel,
+            ),
           };
         }
       } catch (e) {
@@ -69,9 +76,65 @@ export class ProviderService {
     }
 
     const appConfig = await this.getAppConfig();
+    const configuredProviders = this.storageAdapter
+      .listProviderConnections()
+      .filter(
+        (connection) =>
+          connection.enabled && connection.capabilities.includes('llm'),
+      );
+    const fallbackProviderId =
+      appConfig.defaultLLMProvider ??
+      configuredProviders[0]?.id ??
+      'ollama-default';
     return {
-      providerId: appConfig.defaultLLMProvider ?? 'bedrock',
-      model: appConfig.defaultModel,
+      providerId: fallbackProviderId,
+      model: await this.resolveModelForProvider(
+        fallbackProviderId,
+        appConfig.defaultModel,
+      ),
     };
+  }
+
+  private async resolveModelForProvider(
+    providerId: string,
+    preferredModel?: string,
+  ): Promise<string> {
+    const providerConnection = this.storageAdapter
+      .listProviderConnections()
+      .find((connection) => connection.id === providerId);
+
+    if (!providerConnection) {
+      return preferredModel || '';
+    }
+
+    const configuredModel =
+      typeof providerConnection.config?.defaultModel === 'string'
+        ? providerConnection.config.defaultModel.trim()
+        : '';
+    if (configuredModel) {
+      return configuredModel;
+    }
+
+    if (providerConnection.type === 'bedrock') {
+      return preferredModel || '';
+    }
+
+    const provider = createLLMProvider(providerConnection);
+    if (!provider) {
+      return preferredModel || '';
+    }
+
+    const models = await safeListModels(provider);
+    if (models.length === 0) {
+      throw new Error(
+        `No models available for provider '${providerConnection.name || providerId}'`,
+      );
+    }
+
+    if (preferredModel && models.some((model) => model.id === preferredModel)) {
+      return preferredModel;
+    }
+
+    return models[0]!.id;
   }
 }

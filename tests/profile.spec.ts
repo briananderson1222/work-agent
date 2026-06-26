@@ -16,7 +16,16 @@ const MOCK_USAGE = {
     default: { messages: 35, cost: 1.0, conversations: 4 },
     coder: { messages: 7, cost: 0.23, conversations: 1 },
   },
-  byDate: {},
+  byDate: {
+    '2026-04-01': { messages: 2, cost: 0.08, byAgent: { default: 2 } },
+    '2026-04-02': {
+      messages: 4,
+      cost: 0.12,
+      byAgent: { default: 3, coder: 1 },
+    },
+    '2026-04-03': { messages: 1, cost: 0.04, byAgent: { coder: 1 } },
+    '2026-04-04': { messages: 6, cost: 0.2, byAgent: { default: 6 } },
+  },
 };
 
 const MOCK_ACHIEVEMENTS = [
@@ -45,6 +54,31 @@ const MOCK_INSIGHTS = {
   totalToolCalls: 0,
   totalErrors: 0,
   days: 14,
+};
+
+const STATUS_READY = {
+  ready: true,
+  acp: { connected: false, connections: [] },
+  clis: {},
+  prerequisites: [],
+  providers: {
+    configuredChatReady: true,
+    configured: [
+      {
+        id: 'profile-test-runtime',
+        type: 'codex',
+        enabled: true,
+        capabilities: ['llm'],
+      },
+    ],
+    detected: { ollama: false, bedrock: false },
+  },
+  capabilities: {
+    chat: {
+      ready: true,
+      source: 'profile-test-runtime',
+    },
+  },
 };
 
 function setupRoutes(page: import('@playwright/test').Page) {
@@ -82,12 +116,7 @@ function setupRoutes(page: import('@playwright/test').Page) {
     ),
     page.route('**/api/system/status', (route) =>
       route.fulfill({
-        json: {
-          prerequisites: [],
-          bedrock: {},
-          acp: { connections: [] },
-          ready: true,
-        },
+        json: STATUS_READY,
       }),
     ),
     page.route('**/api/system/capabilities', (route) =>
@@ -109,17 +138,44 @@ function setupRoutes(page: import('@playwright/test').Page) {
     page.route('**/api/analytics/rescan', (route) =>
       route.fulfill({ json: { data: MOCK_USAGE } }),
     ),
+    page.route('**/events', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+        body: 'data: {"event":"connected"}\n\n',
+      }),
+    ),
   ]);
 }
 
 test.describe('Profile Page', () => {
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'stallion-connect-connections',
+        JSON.stringify([
+          {
+            id: 'profile-server',
+            name: 'Profile Test Server',
+            url: window.location.origin,
+            lastConnected: Date.now(),
+          },
+        ]),
+      );
+      localStorage.setItem(
+        'stallion-connect-connections-active',
+        'profile-server',
+      );
+    });
     await setupRoutes(page);
   });
 
   test('navigates to profile via header button', async ({ page }) => {
     await page.goto('/');
-    const profileBtn = page.getByRole('button', { name: 'Profile' });
+    const profileBtn = page.getByRole('button', {
+      name: 'Profile',
+      exact: true,
+    });
     await profileBtn.click();
     await expect(page).toHaveURL(/\/profile/);
     await expect(page.locator('.profile-page')).toBeVisible();
@@ -131,6 +187,31 @@ test.describe('Profile Page', () => {
     await expect(page.locator('.profile-hero-subtitle')).toContainText(
       '42 messages',
     );
+    await expect(page.getByLabel('Usage activity overview')).toBeVisible();
+  });
+
+  test('renders chart columns inside the first hero card when activity data exists', async ({
+    page,
+  }) => {
+    await page.goto('/profile');
+
+    const heroCard = page.locator('.profile-container > .profile-card').first();
+    await expect(
+      heroCard.locator('[aria-label="Usage activity overview"]'),
+    ).toBeVisible();
+    await expect(
+      heroCard.locator('.profile-usage-graph__bar').first(),
+    ).toBeVisible();
+  });
+
+  test('renders activity timeline columns when activity data exists', async ({
+    page,
+  }) => {
+    await page.goto('/profile');
+
+    await expect(
+      page.locator('.profile-timeline [data-testid^="chart-col-"]').first(),
+    ).toBeVisible();
   });
 
   test('renders usage stats panel with stat cards', async ({ page }) => {
@@ -208,6 +289,13 @@ test.describe('Profile Page', () => {
               byModel: {},
               byAgent: {},
               byDate: {},
+              rangeSummary: {
+                totalMessages: 0,
+                totalDays: 0,
+                activeDays: 0,
+                avgPerDay: 0,
+                totalCost: 0,
+              },
             },
           },
         });
@@ -218,8 +306,13 @@ test.describe('Profile Page', () => {
     await expect(
       page.getByText('Start your journey with your first message'),
     ).toBeVisible();
+    await expect(page.getByText('No tool usage yet')).toBeVisible();
+    await expect(page.getByText('No agent usage yet')).toBeVisible();
     await expect(page.getByText('No model data yet')).toBeVisible();
     await expect(page.getByText('No agent data yet')).toBeVisible();
+    await expect(
+      page.locator('.profile-container > .profile-card').first(),
+    ).toContainText(/No (usage|activity)/i);
   });
 
   test('mobile layout stacks vertically', async ({ page }) => {
@@ -242,7 +335,8 @@ test.describe('Profile Page', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
     await page.goto('/profile');
-    await page.waitForTimeout(1000);
+    await expect(page.locator('.profile-page')).toBeVisible();
+    await expect(page.locator('.usage-stats-panel')).toBeVisible();
     expect(errors).toEqual([]);
   });
 

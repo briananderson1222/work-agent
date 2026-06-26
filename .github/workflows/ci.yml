@@ -14,84 +14,92 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  fast-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci --legacy-peer-deps
 
-      - name: Build SDK
-        run: cd packages/sdk && npm run build
+      - name: Run fast CI lane
+        id: fast_ci
+        run: npm run ci:fast
 
-      - name: Build Connect
-        run: cd packages/connect && npm run build
+      - name: Veritas report
+        if: always()
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          FAST_CI_RESULT: ${{ steps.fast_ci.outcome }}
+        run: |
+          if [ -n "$BASE_REF" ] && [ -n "$HEAD_REF" ]; then
+            BASELINE_STATUS="unknown"
+            if [ "$FAST_CI_RESULT" = "success" ]; then
+              BASELINE_STATUS="success"
+            elif [ "$FAST_CI_RESULT" = "failure" ]; then
+              BASELINE_STATUS="failed"
+            fi
+            npm exec -- veritas report \
+              --run-id veritas-${{ github.run_id }} \
+              --source-ref "${{ github.event_name }}:${{ github.ref }}" \
+              --baseline-ci-fast-status "$BASELINE_STATUS" \
+              --changed-from "$BASE_REF" \
+              --changed-to "$HEAD_REF" \
+              || true
+          else
+            echo "Skipping Veritas report: no diff range available" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: Typecheck
-        run: npx tsc --noEmit --skipLibCheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Build server
-        run: npm run build:server
-
-      - name: Build UI
-        run: npm run build:ui
-
-      - name: Unit tests
-        run: npm test -- --run
-
-  mobile-playwright:
-    name: Mobile Playwright (Android viewport)
+  connected-agents:
+    name: Connected Agents Verification
     runs-on: ubuntu-latest
-    continue-on-error: true  # Needs full backend stack — tracked for CI improvement
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci --legacy-peer-deps
 
       - name: Build SDK
-        run: cd packages/sdk && npm run build
+        run: npm run build:sdk
 
       - name: Build Connect
-        run: cd packages/connect && npm run build
+        run: npm run build:connect
 
-      - name: Build UI
-        run: npm run build:ui
+      - name: Run connected-agents suite
+        run: npm run test:connected-agents
+
+  playwright-full:
+    name: Full Playwright Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --legacy-peer-deps
 
       - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
+        run: npm run install:playwright:ci
 
-      - name: Start preview server
-        run: npx vite preview --port 5173 --host &
-
-      - name: Wait for server
-        run: npx wait-on http://localhost:5173 --timeout 30000
-
-      - name: Run Android viewport tests
-        run: npx playwright test --project=android --reporter=list,html
-        env:
-          PW_BASE_URL: http://localhost:5173
+      - name: Run full Playwright coverage contract
+        run: npm run verify:e2e:full
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: android-playwright-report
+          name: playwright-full-report
           path: playwright-report/
-          retention-days: 7
-
-  # TODO: Integration tests disabled — plugin install needs devDep handling in CI.
-  # The server builds plugins on install, requiring esbuild in the copied plugin dir.
-  # Re-enable once plugin installer runs `npm install` before `node build.mjs`.
+          retention-days: 14

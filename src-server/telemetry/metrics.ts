@@ -66,6 +66,19 @@ export const pluginSettingsUpdates = meter.createCounter(
     description: 'Plugin settings update events',
   },
 );
+export const pluginServerRequests = meter.createCounter(
+  'stallion.plugin.server_requests',
+  {
+    description: 'Plugin server-module request events',
+  },
+);
+export const pluginServerRequestDuration = meter.createHistogram(
+  'stallion.plugin.server_request_duration',
+  {
+    description: 'Plugin server-module request duration in milliseconds',
+    unit: 'ms',
+  },
+);
 
 // ── CRUD operations ──
 export const agentOps = meter.createCounter('stallion.agent.operations', {
@@ -86,11 +99,84 @@ export const providerOps = meter.createCounter('stallion.provider.operations', {
   description: 'Provider register/remove/health events',
 });
 
+export const providerCatalogOps = meter.createCounter(
+  'stallion.provider.catalog.operations',
+  {
+    description:
+      'Provider runtime catalog discovery events by source and fallback usage',
+  },
+);
+
+export const adapterSessionStartDuration = meter.createHistogram(
+  'stallion.adapter.session_start_duration',
+  {
+    description: 'Provider adapter session start duration',
+    unit: 'ms',
+  },
+);
+
+export const adapterTurnDuration = meter.createHistogram(
+  'stallion.adapter.turn_duration',
+  {
+    description: 'Provider adapter turn duration',
+    unit: 'ms',
+  },
+);
+
+export const orchestrationCommandsDispatched = meter.createCounter(
+  'stallion.orchestration.commands_dispatched',
+  {
+    description: 'Orchestration commands routed to provider adapters',
+  },
+);
+
+export const orchestrationEventsPersisted = meter.createCounter(
+  'stallion.orchestration.events_persisted',
+  {
+    description: 'Canonical orchestration events written to the event store',
+  },
+);
+
+export const orchestrationEventPersistDuration = meter.createHistogram(
+  'stallion.orchestration.event_persist_duration',
+  {
+    description: 'Canonical orchestration event persistence duration',
+    unit: 'ms',
+  },
+);
+
 // ── Notifications ──
 export const notificationOps = meter.createCounter(
   'stallion.notification.operations',
   {
     description: 'Notification schedule/deliver/dismiss events',
+  },
+);
+export const approvalInboxOps = meter.createCounter(
+  'stallion.approval_inbox.operations',
+  {
+    description: 'Approval inbox open/resolve/action events',
+  },
+);
+export const approvalGuardianOps = meter.createCounter(
+  'stallion.approval_guardian.operations',
+  {
+    description:
+      'Guardian review requests and decisions for approval-bound tools',
+  },
+);
+
+// ── Context Safety ──
+export const contextSafetyScans = meter.createCounter(
+  'stallion.context_safety.scans',
+  {
+    description: 'Context safety scan operations',
+  },
+);
+export const contextSafetyFindings = meter.createCounter(
+  'stallion.context_safety.findings',
+  {
+    description: 'Context safety findings by rule and severity',
   },
 );
 
@@ -196,6 +282,16 @@ export const registryOps = meter.createCounter('stallion.registry.operations', {
 });
 
 // ── Skills ──
+export const skillOps = meter.createCounter('stallion.skills.operations', {
+  description: 'Skill CRUD operations',
+});
+export const skillDiscoveryDuration = meter.createHistogram(
+  'stallion.skills.discovery_duration',
+  {
+    description: 'Skill discovery duration',
+    unit: 'ms',
+  },
+);
 export const skillDiscoveries = meter.createCounter(
   'stallion.skill.discoveries',
   {

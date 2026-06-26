@@ -1,62 +1,76 @@
+import type { Skill } from '@stallion-ai/contracts/catalog';
+import { skillToGuidanceAsset } from '@stallion-ai/contracts/guidance-assets';
 import {
-  useInstallSkillMutation,
-  useRegistrySkillsQuery,
-  useSkillContentQuery,
+  useConvertSkillToPlaybookMutation,
+  useCreateLocalSkillMutation,
+  useSkillQuery,
   useSkillsQuery,
   useUninstallSkillMutation,
-  useUpdateSkillMutation,
+  useUpdateLocalSkillMutation,
 } from '@stallion-ai/sdk';
-import type { Skill } from '@stallion-ai/shared';
-import { useMemo, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { useEffect, useMemo, useState } from 'react';
+import { DetailHeader } from '../components/DetailHeader';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
+import { useNavigation } from '../contexts/NavigationContext';
 import { useToast } from '../contexts/ToastContext';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
+import { GuidanceConversionModal } from './GuidanceConversionModal';
+import { GuidanceTabs } from './GuidanceTabs';
 import './editor-layout.css';
 import './page-layout.css';
 import './skills-view.css';
 
+interface SkillForm {
+  name: string;
+  description: string;
+  body: string;
+  tags: string;
+  category: string;
+  agent: string;
+  global: boolean;
+}
+
+const EMPTY_SKILL_FORM: SkillForm = {
+  name: '',
+  description: '',
+  body: '',
+  tags: '',
+  category: '',
+  agent: '',
+  global: false,
+};
+
 export function SkillsView() {
-  const { selectedId, select, deselect } = useUrlSelection('/skills');
+  const {
+    selectedId: rawSelectedId,
+    select,
+    deselect,
+  } = useUrlSelection('/skills');
+  const selectedId = rawSelectedId === 'new' ? null : rawSelectedId;
   const [search, setSearch] = useState('');
+  const [isCreating, setIsCreating] = useState(rawSelectedId === 'new');
+  const [showConvertToPlaybookModal, setShowConvertToPlaybookModal] =
+    useState(false);
+  const [dirty, setDirty] = useState(false);
+  const splitPaneSelectedId = isCreating ? '__new__' : selectedId;
+  const [form, setForm] = useState<SkillForm>(EMPTY_SKILL_FORM);
+  const { navigate } = useNavigation();
   const { showToast } = useToast();
 
   const { data: localRaw = [] } = useSkillsQuery();
-  const { data: registryRaw = [], isLoading } = useRegistrySkillsQuery();
+  const isLoading = false;
 
   const localSkills: Skill[] = localRaw.map((s: any) => ({
     ...s,
     name: s.name || s.id,
     installedVersion: s.version,
-    source: 'local',
+    source: s.source || 'local',
     installed: true,
+    updateAvailable: false,
   }));
 
-  const registrySkills: Skill[] = registryRaw.map((s: any) => ({
-    ...s,
-    name: s.id || s.displayName,
-    source: 'registry',
-    installed: false,
-  }));
-
-  const skills = useMemo(() => {
-    const registryMap = new Map(registrySkills.map((s) => [s.name, s]));
-    const localNames = new Set(localSkills.map((s) => s.name));
-    const merged = localSkills.map((s) => {
-      const reg = registryMap.get(s.name);
-      const updateAvailable =
-        !!reg?.version &&
-        !!s.installedVersion &&
-        reg.version !== s.installedVersion;
-      return { ...s, updateAvailable: updateAvailable ?? false };
-    });
-    for (const s of registrySkills) {
-      if (!localNames.has(s.name))
-        merged.push({ ...s, updateAvailable: s.updateAvailable ?? false });
-    }
-    return merged;
-  }, [localSkills, registrySkills]);
+  const skills = localSkills;
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -69,176 +83,341 @@ export function SkillsView() {
     );
   }, [skills, search]);
 
-  const items = filtered.map((s) => ({
-    id: s.name,
-    name: s.name,
-    subtitle: s.installed ? '✓ Installed' : s.source,
+  const guidanceAssets = useMemo(
+    () => filtered.map(skillToGuidanceAsset),
+    [filtered],
+  );
+
+  const items = guidanceAssets.map((asset) => ({
+    id: asset.name,
+    name: asset.name,
+    subtitle: asset.packaging?.installed
+      ? '✓ Installed'
+      : asset.packaging?.source || asset.source || 'registry',
   }));
 
   const selected = skills.find((s) => s.name === selectedId);
+  const selectedSkillName =
+    !isCreating && selected?.installed ? selected.name : undefined;
+  const { data: selectedSkillDetail } = useSkillQuery(selectedSkillName, {
+    enabled: !!selectedSkillName,
+  });
 
-  const installMutation = useInstallSkillMutation();
+  const createLocalMutation = useCreateLocalSkillMutation();
   const uninstallMutation = useUninstallSkillMutation();
-  const updateMutation = useUpdateSkillMutation();
+  const updateLocalMutation = useUpdateLocalSkillMutation();
+  const convertToPlaybookMutation = useConvertSkillToPlaybookMutation();
+  const { guard, DiscardModal } = useUnsavedGuard(dirty);
 
-  const { data: skillBody } = useSkillContentQuery(
-    selected && !selected.installed ? selected.name : undefined,
-  );
+  useEffect(() => {
+    setIsCreating(rawSelectedId === 'new');
+  }, [rawSelectedId]);
+
+  useEffect(() => {
+    if (isCreating) {
+      setForm(EMPTY_SKILL_FORM);
+      setDirty(false);
+      return;
+    }
+    if (selectedSkillDetail) {
+      setForm({
+        name: selectedSkillDetail.name ?? '',
+        description: selectedSkillDetail.description ?? '',
+        body: selectedSkillDetail.body ?? '',
+        tags: Array.isArray(selectedSkillDetail.tags)
+          ? selectedSkillDetail.tags.join(', ')
+          : '',
+        category: selectedSkillDetail.category ?? '',
+        agent: selectedSkillDetail.agent ?? '',
+        global: !!selectedSkillDetail.global,
+      });
+      setDirty(false);
+    }
+  }, [selectedSkillDetail, isCreating]);
+
+  const tags = form.tags
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+
+  async function handleSaveLocalSkill() {
+    if (!form.name.trim() || !form.body.trim()) {
+      showToast('Name and body are required');
+      return;
+    }
+    const payload = {
+      name: form.name.trim(),
+      body: form.body,
+      description: form.description || undefined,
+      category: form.category || undefined,
+      tags: tags.length > 0 ? tags : undefined,
+      agent: form.agent || undefined,
+      global: form.global || undefined,
+    };
+    try {
+      if (isCreating) {
+        await createLocalMutation.mutateAsync(payload);
+        setIsCreating(false);
+        select(payload.name);
+      } else {
+        await updateLocalMutation.mutateAsync(payload);
+      }
+      setDirty(false);
+      showToast('Skill saved');
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Failed to save skill',
+      );
+    }
+  }
+
+  function updateForm(updates: Partial<SkillForm>) {
+    setForm((current) => ({
+      ...current,
+      ...updates,
+    }));
+    setDirty(true);
+  }
+
+  function handleSelectSkill(id: string) {
+    guard(() => {
+      select(id);
+      setIsCreating(false);
+      setDirty(false);
+    });
+  }
+
+  function handleDeselectSkill() {
+    guard(() => {
+      deselect();
+      setIsCreating(false);
+      setDirty(false);
+    });
+  }
+
+  function handleAddSkill() {
+    guard(() => {
+      select('new');
+      setIsCreating(true);
+      setForm(EMPTY_SKILL_FORM);
+      setDirty(false);
+    });
+  }
+
+  function navigateWithGuard(path: string) {
+    guard(() => navigate(path));
+  }
+
+  const editableLocal =
+    isCreating || (selected?.installed && selected.source === 'local');
+  const hasSelectedSkillBody = !!selectedSkillDetail?.body?.trim();
 
   return (
     <div className="page page--full">
+      <GuidanceTabs active="skills" onNavigate={navigateWithGuard} />
       <SplitPaneLayout
         label="skills"
         title="Skills"
         subtitle="Capabilities available to agents"
         items={items}
         loading={isLoading}
-        selectedId={selectedId}
-        onSelect={select}
-        onDeselect={deselect}
+        selectedId={splitPaneSelectedId}
+        onSelect={handleSelectSkill}
+        onDeselect={handleDeselectSkill}
         onSearch={setSearch}
         searchPlaceholder="Search skills..."
+        onAdd={handleAddSkill}
+        addLabel="+ New Skill"
+        listEmptyTitle="No skills yet"
+        listEmptyDescription="Create a skill to add reusable capabilities that agents can select."
+        sidebarActions={
+          <button
+            className="split-pane__add-btn split-pane__add-btn--secondary"
+            onClick={() => navigateWithGuard('/playbooks')}
+          >
+            Open Playbooks
+          </button>
+        }
         emptyIcon="⚡"
         emptyTitle="No skill selected"
         emptyDescription="Select a skill to view details"
       >
-        {selected && (
+        {(editableLocal || selected) && (
           <div className="skill-detail">
-            <div className="skill-detail__hero">
-              <div className="skill-detail__icon">
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+            <DetailHeader
+              title={isCreating ? 'New Skill' : form.name || 'Edit Skill'}
+              badge={
+                dirty
+                  ? { label: 'unsaved', variant: 'warning' as const }
+                  : undefined
+              }
+            >
+              {!isCreating && selected && (
+                <button
+                  className="editor-btn"
+                  onClick={() => setShowConvertToPlaybookModal(true)}
+                  disabled={!hasSelectedSkillBody}
                 >
-                  {selected.installed ? (
-                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                  ) : (
-                    <>
-                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                      <line x1="12" y1="22.08" x2="12" y2="12" />
-                    </>
-                  )}
-                </svg>
-              </div>
-              <div className="skill-detail__hero-text">
-                <h2 className="skill-detail__name">{selected.name}</h2>
+                  Create Playbook
+                </button>
+              )}
+              {!isCreating && selected && (
+                <button
+                  className="editor-btn editor-btn--danger"
+                  onClick={() =>
+                    uninstallMutation.mutate(selected.name, {
+                      onSuccess: () => {
+                        showToast('Skill removed');
+                        deselect();
+                      },
+                      onError: () => showToast('Failed to remove skill'),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              )}
+              {editableLocal && (
+                <button
+                  className="editor-btn editor-btn--primary"
+                  onClick={handleSaveLocalSkill}
+                  disabled={
+                    createLocalMutation.isPending ||
+                    updateLocalMutation.isPending
+                  }
+                >
+                  {createLocalMutation.isPending ||
+                  updateLocalMutation.isPending
+                    ? 'Saving…'
+                    : isCreating
+                      ? 'Create'
+                      : 'Save'}
+                </button>
+              )}
+            </DetailHeader>
+
+            {!isCreating && selected && (
+              <div className="agent-editor__section">
                 <div className="skill-detail__meta">
-                  {selected.installed ? (
-                    <span className="skill-detail__badge skill-detail__badge--installed">
-                      Installed
-                    </span>
-                  ) : (
-                    <span className="skill-detail__badge skill-detail__badge--registry">
-                      Registry
-                    </span>
-                  )}
-                  {selected.version && (
-                    <span className="skill-detail__badge skill-detail__badge--version">
-                      v{selected.version}
-                    </span>
-                  )}
+                  <span>Source: {selected.source || 'local'}</span>
+                  {selected.path && <span>Path: {selected.path}</span>}
                 </div>
               </div>
-              <div className="skill-detail__actions">
-                {selected.installed ? (
-                  <>
-                    {selected.updateAvailable && (
-                      <button
-                        className="skill-detail__btn skill-detail__btn--install"
-                        disabled={updateMutation.isPending}
-                        onClick={() =>
-                          updateMutation.mutate(selected.name, {
-                            onError: () => showToast('Failed to update skill'),
-                          })
-                        }
-                      >
-                        {updateMutation.isPending ? 'Updating…' : 'Update'}
-                      </button>
-                    )}
-                    <button
-                      className="skill-detail__btn skill-detail__btn--uninstall"
-                      disabled={uninstallMutation.isPending}
-                      onClick={() =>
-                        uninstallMutation.mutate(selected.name, {
-                          onError: () => showToast('Failed to remove skill'),
-                        })
-                      }
-                    >
-                      {uninstallMutation.isPending ? 'Removing…' : 'Uninstall'}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    className="skill-detail__btn skill-detail__btn--install"
-                    disabled={installMutation.isPending}
-                    onClick={() =>
-                      installMutation.mutate(selected.name, {
-                        onError: () => showToast('Failed to install skill'),
-                      })
-                    }
-                  >
-                    {installMutation.isPending ? (
-                      'Installing…'
-                    ) : (
-                      <>
-                        <span className="skill-detail__btn-icon">↓</span>
-                        Install
-                      </>
-                    )}
-                  </button>
-                )}
+            )}
+
+            <div className="agent-editor__section">
+              <div className="editor-field">
+                <label className="editor-label">Name</label>
+                <input
+                  className="editor-input"
+                  value={form.name}
+                  disabled={!isCreating}
+                  onChange={(e) => updateForm({ name: e.target.value })}
+                />
+              </div>
+              <div className="editor-field">
+                <label className="editor-label">Description</label>
+                <input
+                  className="editor-input"
+                  value={form.description}
+                  disabled={!editableLocal}
+                  onChange={(e) => updateForm({ description: e.target.value })}
+                />
+              </div>
+              <div className="editor-field">
+                <label className="editor-label">Body</label>
+                <textarea
+                  className="editor-textarea editor-textarea--tall editor-textarea--mono"
+                  value={form.body}
+                  disabled={!editableLocal}
+                  onChange={(e) => updateForm({ body: e.target.value })}
+                />
               </div>
             </div>
 
-            {selected.tags && selected.tags.length > 0 && (
-              <div className="skill-detail__tags">
-                {selected.tags.map((tag) => (
-                  <span key={tag} className="skill-detail__tag">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {selected.description && (
-              <div className="skill-detail__section">
-                <p className="skill-detail__description">
-                  {selected.description}
-                </p>
-              </div>
-            )}
-
-            {skillBody && (
-              <div className="skill-detail__section skill-detail__body">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {skillBody}
-                </ReactMarkdown>
-              </div>
-            )}
-
-            {selected.path && (
-              <div className="skill-detail__section">
-                <div className="skill-detail__label">Location</div>
-                <code className="skill-detail__path">{selected.path}</code>
-              </div>
-            )}
-
-            {!selected.installed && !skillBody && (
-              <div className="skill-detail__hint">
-                Install this skill, then enable it on any agent from the agent
-                editor.
-              </div>
-            )}
+            <div className="agent-editor__section">
+              <details className="editor__expandable">
+                <summary className="editor__expandable-header">
+                  <span className="editor__section-title">Metadata</span>
+                </summary>
+                <div className="editor__expandable-content">
+                  <div className="editor-field">
+                    <label className="editor-label">Category</label>
+                    <input
+                      className="editor-input"
+                      value={form.category}
+                      disabled={!editableLocal}
+                      onChange={(e) => updateForm({ category: e.target.value })}
+                    />
+                  </div>
+                  <div className="editor-field">
+                    <label className="editor-label">Tags</label>
+                    <input
+                      className="editor-input"
+                      value={form.tags}
+                      disabled={!editableLocal}
+                      onChange={(e) => updateForm({ tags: e.target.value })}
+                    />
+                  </div>
+                  <div className="editor-field">
+                    <label className="editor-label">Agent</label>
+                    <input
+                      className="editor-input"
+                      value={form.agent}
+                      disabled={!editableLocal}
+                      onChange={(e) => updateForm({ agent: e.target.value })}
+                    />
+                  </div>
+                  <div className="editor-field editor-field--row">
+                    <input
+                      type="checkbox"
+                      checked={form.global}
+                      disabled={!editableLocal}
+                      onChange={(e) => updateForm({ global: e.target.checked })}
+                    />
+                    <span className="editor-label">Global</span>
+                  </div>
+                </div>
+              </details>
+            </div>
           </div>
         )}
       </SplitPaneLayout>
+      <GuidanceConversionModal
+        isOpen={showConvertToPlaybookModal}
+        title="Create Playbook From Skill"
+        sourceName={form.name}
+        destinationLabel="Playbook"
+        confirmLabel="Create Playbook"
+        defaultName={form.name}
+        pending={convertToPlaybookMutation.isPending}
+        notes={[
+          'Body, description, tags, category, and scope are copied.',
+          'The Skill remains unchanged.',
+          'The new Playbook records this Skill as its source.',
+        ]}
+        onCancel={() => setShowConvertToPlaybookModal(false)}
+        onConfirm={(playbookName) => {
+          if (!form.name) return;
+          convertToPlaybookMutation.mutate(
+            { name: form.name, playbookName },
+            {
+              onSuccess: (playbook: any) => {
+                setShowConvertToPlaybookModal(false);
+                showToast('Playbook created');
+                navigate(`/playbooks/${encodeURIComponent(playbook.id)}`);
+              },
+              onError: (error) =>
+                showToast(
+                  error instanceof Error
+                    ? error.message
+                    : 'Failed to create playbook',
+                ),
+            },
+          );
+        }}
+      />
+      <DiscardModal />
     </div>
   );
 }

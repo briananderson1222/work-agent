@@ -2,11 +2,12 @@ import { useCallback, useRef, useState } from 'react';
 import {
   useActiveChatActions,
   useActiveChatState,
-  useCancelMessage,
-  useSendMessage,
 } from '../contexts/ActiveChatsContext';
+import { useAgent } from '../contexts/AgentsContext';
 import { useToast } from '../contexts/ToastContext';
 import type { FileAttachment } from '../types';
+import { type BindingStatus, resolveBindingStatus } from '../utils/execution';
+import { useCancelMessage, useSendMessage } from './useActiveChatSessions';
 import { useAutocompleteState } from './useAutocompleteState';
 import { useSlashCommandHandler } from './useSlashCommandHandler';
 import type { SlashCommand } from './useSlashCommands';
@@ -23,6 +24,7 @@ interface UseChatInputOptions {
   agentSlug: string | null;
   conversationId?: string;
   availableModels: Model[];
+  bindingStatus?: BindingStatus;
   agentDefaultModel?: string;
   onSessionMigrate?: (newSessionId: string) => void;
   onAuthError?: () => void;
@@ -34,7 +36,8 @@ export function useChatInput({
   sessionId,
   agentSlug,
   conversationId,
-  availableModels: _availableModels,
+  availableModels,
+  bindingStatus,
   agentDefaultModel,
   onSessionMigrate,
   onAuthError,
@@ -68,10 +71,15 @@ export function useChatInput({
     navigateHistoryDown,
   } = useActiveChatActions();
   const activeChatState = useActiveChatState(sessionId || '');
+  const currentAgent = useAgent(agentSlug || '');
   const cancelMessage = useCancelMessage();
 
   // Slash commands
-  const { commands: slashCommands } = useSlashCommands(agentSlug);
+  const { commands: slashCommands } = useSlashCommands(
+    agentSlug,
+    activeChatState,
+    bindingStatus,
+  );
   const handleSlashCommand = useSlashCommandHandler();
 
   // Wrap slash command handler
@@ -79,10 +87,38 @@ export function useChatInput({
     async (sid: string, command: string) => {
       return handleSlashCommand(sid, command, {
         onInputCleared,
-        autocomplete: { openModel, openNewChat: onOpenNewChat || (() => {}), closeCommand, closeAll },
+        availableModels,
+        bindingStatus:
+          bindingStatus ??
+          resolveBindingStatus({
+            agent: currentAgent,
+            chatState: activeChatState,
+            globalModels: availableModels.map((model) => ({
+              id: model.id,
+              name: model.name,
+              originalId: model.id,
+            })),
+          }),
+        autocomplete: {
+          openModel,
+          openNewChat: onOpenNewChat || (() => {}),
+          closeCommand,
+          closeAll,
+        },
       });
     },
-    [handleSlashCommand, openModel, onOpenNewChat, closeCommand, closeAll, onInputCleared],
+    [
+      handleSlashCommand,
+      openModel,
+      onOpenNewChat,
+      closeCommand,
+      closeAll,
+      onInputCleared,
+      availableModels,
+      bindingStatus,
+      currentAgent,
+      activeChatState,
+    ],
   );
 
   // Send message
@@ -103,6 +139,18 @@ export function useChatInput({
   const input = activeChatState?.input || '';
   const attachments = activeChatState?.attachments || [];
   const currentModel = activeChatState?.model;
+  const resolvedBindingStatus =
+    bindingStatus ??
+    resolveBindingStatus({
+      agent: currentAgent,
+      chatState: activeChatState,
+      globalModels: availableModels.map((model) => ({
+        id: model.id,
+        name: model.name,
+        originalId: model.id,
+      })),
+    });
+  const support = resolvedBindingStatus.capabilityState;
 
   // Handlers
   const handleInputChange = useCallback(
@@ -204,11 +252,22 @@ export function useChatInput({
 
   const handleModelOpen = useCallback(() => {
     if (!sessionId) return;
+    if (!support.model_selection) {
+      showToast('Model selection is unavailable for this binding.', 'warning');
+      return;
+    }
     closeCommand();
     updateChat(sessionId, { input: '/model ' });
     setTimeout(() => openModel(), 0);
     textareaRef.current?.focus();
-  }, [sessionId, updateChat, closeCommand, openModel]);
+  }, [
+    sessionId,
+    support.model_selection,
+    showToast,
+    closeCommand,
+    updateChat,
+    openModel,
+  ]);
 
   const handleCommandSelect = useCallback(
     async (command: SlashCommand) => {
@@ -241,6 +300,7 @@ export function useChatInput({
     input,
     attachments,
     currentModel,
+    canModelSelect: support.model_selection,
     modelQuery,
     commandQuery,
     slashCommands,

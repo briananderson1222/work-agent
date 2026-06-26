@@ -3,6 +3,53 @@ import { useAllActiveChats } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { conversationsStore } from '../contexts/ConversationsContext';
 import type { ChatSession } from '../types';
+import { deriveLatestPlanArtifactFromMessages } from '../utils/planArtifacts';
+
+function buildSessionMessages(
+  chatState: typeof import('../contexts/active-chats-state')['createDefaultChatState'] extends (
+    ...args: any[]
+  ) => infer R
+    ? R
+    : never,
+  backendMessages: any[],
+  sessionStatus: string,
+) {
+  let messages: any[];
+  if (
+    sessionStatus === 'sending' &&
+    chatState.messages &&
+    chatState.messages.length > 0
+  ) {
+    messages = chatState.messages.map((message) => ({
+      ...message,
+      timestamp: message.timestamp || Date.now(),
+      optimistic: true,
+    }));
+  } else {
+    const effectiveBackend =
+      backendMessages.length > 0 ? backendMessages : chatState.messages || [];
+    const optimisticMessages = (chatState.messages || [])
+      .slice(effectiveBackend.length)
+      .map((message) => ({
+        ...message,
+        timestamp: message.timestamp || Date.now(),
+        optimistic: true,
+      }));
+
+    messages = [...effectiveBackend, ...optimisticMessages];
+  }
+
+  const messagesWithTimestamps = messages.map((message, index) => ({
+    ...message,
+    timestamp:
+      message.timestamp || Date.now() - (messages.length - index) * 1000,
+  }));
+
+  return [
+    ...messagesWithTimestamps,
+    ...(chatState.ephemeralMessages || []),
+  ].sort((left, right) => (left.timestamp || 0) - (right.timestamp || 0));
+}
 
 // Hook to get all open tabs (with messages loaded from backend)
 export function useDerivedSessions(
@@ -50,51 +97,16 @@ export function useDerivedSessions(
         ? conversationsSnapshot.messages[messagesKey] || []
         : [];
 
-      // During sending, use chatState.messages as source of truth to avoid race conditions
-      // with fetchMessages updating conversationsSnapshot before chatState.messages is updated
-      let messages: any[];
-      if (
-        sessionStatus === 'sending' &&
-        chatState.messages &&
-        chatState.messages.length > 0
-      ) {
-        // Use optimistic messages during sending
-        messages = chatState.messages.map((m) => ({
-          ...m,
-          timestamp: (m as any).timestamp || Date.now(),
-          optimistic: true,
-        }));
-      } else {
-        // Get optimistic messages (user's message before backend confirms)
-        // Only show optimistic messages that are newer than what backend has
-        const optimisticMessages = (chatState.messages || [])
-          .slice(backendMessages.length) // Only messages after backend count
-          .map((m) => ({
-            ...m,
-            timestamp: (m as any).timestamp || Date.now(),
-            optimistic: true,
-          }));
-
-        // Merge all message sources
-        messages = [...backendMessages, ...optimisticMessages];
-      }
-
-      // Merge backend and ephemeral messages, sort by timestamp
-      const ephemeralMessages = chatState.ephemeralMessages || [];
-
-      // Preserve backend timestamps, only assign fallback for messages without timestamps
-      const messagesWithTimestamps = messages.map((m, index) => ({
-        ...m,
-        timestamp: m.timestamp || Date.now() - (messages.length - index) * 1000, // Fallback: recent timestamps in reverse order
-      }));
-
-      // NOTE: Streaming message is rendered separately via StreamingText component
-      // to bypass React batching and enable smooth character-by-character display
-
-      const allMessages = [
-        ...messagesWithTimestamps,
-        ...ephemeralMessages,
-      ].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+      const allMessages = buildSessionMessages(
+        chatState,
+        backendMessages,
+        sessionStatus,
+      );
+      const latestPlanArtifact =
+        chatState.planArtifact ||
+        deriveLatestPlanArtifactFromMessages(
+          allMessages.filter((message) => !message.ephemeral) as any,
+        );
 
       // Compute isThinking: sending but not actively processing a step
       const isThinking =
@@ -124,10 +136,19 @@ export function useDerivedSessions(
         source: 'manual' as const,
         createdAt: Date.now(),
         updatedAt: Date.now(),
-        model: undefined,
+        provider: chatState.provider,
+        providerOptions: chatState.providerOptions,
+        model: chatState.model,
+        orchestrationProvider: chatState.orchestrationProvider,
+        orchestrationModel: chatState.orchestrationModel,
+        orchestrationStatus: chatState.orchestrationStatus,
         projectSlug: chatState.projectSlug,
         projectName: chatState.projectName,
         focusDirectoryId: chatState.focusDirectoryId,
+        currentModeId: chatState.currentModeId,
+        planArtifact: latestPlanArtifact,
+        pendingApprovals: chatState.pendingApprovals,
+        isProcessingStep: chatState.isProcessingStep,
       });
     }
 

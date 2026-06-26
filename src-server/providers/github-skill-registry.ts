@@ -1,8 +1,11 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { InstallResult, RegistryItem } from '@stallion-ai/shared';
+import type {
+  InstallResult,
+  RegistryItem,
+} from '@stallion-ai/contracts/catalog';
 import { createLogger } from '../utils/logger.js';
-import type { ISkillRegistryProvider } from './types.js';
+import type { ISkillRegistryProvider } from './provider-interfaces.js';
 
 const logger = createLogger({ name: 'skill-registry' });
 
@@ -88,6 +91,7 @@ export class GitHubSkillRegistryProvider implements ISkillRegistryProvider {
               description: metadata.description || '',
               version: metadata.metadata?.version || undefined,
               installed: false,
+              source: 'GitHub',
             });
           } catch (e) {
             logger.warn('Failed to parse remote skill', { dir, error: e });
@@ -96,6 +100,7 @@ export class GitHubSkillRegistryProvider implements ISkillRegistryProvider {
               displayName: dir,
               description: '',
               installed: false,
+              source: 'GitHub',
             });
           }
         }),

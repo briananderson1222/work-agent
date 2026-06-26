@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   useActiveChatActions,
   useActiveChatState,
-  useCreateChatSession,
 } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
+import { useCreateChatSession } from '../hooks/useActiveChatSessions';
 import { useChatInput } from '../hooks/useChatInput';
 import { ChatInputArea } from './ChatInputArea';
 import { ChatMessageList } from './chat/ChatMessageList';

@@ -1,7 +1,10 @@
 node_modules/
 dist/
+dist-pages/
 dist-ui/
+dist-ui-*/
 dist-server/
+dist-server-*/
 dist-desktop/
 coverage/
 
@@ -42,3 +45,11 @@ docs/plans/
 *.tsbuildinfo
 qa-reports/
 docs/audits/
+.omx/
+.fallow/
+
+# Generated Veritas artifacts; commit only curated fixtures/examples.
+.veritas/evidence/
+.veritas/eval-drafts/
+.veritas/evals/
+.veritas/checkins/
